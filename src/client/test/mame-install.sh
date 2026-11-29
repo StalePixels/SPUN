@@ -6,6 +6,9 @@
 #                        picked in the NextZXOS browser, with progress
 #   spun-update.scn.in   the update box at start: Ignore, then Update
 #   spun-error.scn.in    an install that ends .spun with an error
+#   spun-ramdisk.scn.in  the browser's pick of M:, the RAMdisk, is refused
+#   spun-ramdisk-cat.scn.in  a catalogue entry in M:/, then in 0M:/, is refused
+#   spun-ramdisk-start.scn.in  started on M:, the GUI updates an app in C:
 # Needs the e2e users and the test app, so run make e2e in src/web once after
 # a reset. Before the runs it adds the GUI test apps (src/web/e2e/gui-catalogue.mts),
 # a zip for gui024's newest release (29 blocks, 8 files) and one for gui023
@@ -114,6 +117,17 @@ installed() {
     done
 }
 
+# A dot command's error caught by ON ERROR fetches $0000 once, which the
+# harness logs as a reset (spun-error.scn.in); a real reset after boot fails
+reset_check() {
+    if grep -E '^harness: reset t=([89]|[1-9][0-9])\.[0-9]* machine reset' "$run/mame.log"; then
+        echo "reset     machine reset after boot DIFFERENT"
+        status=1
+    else
+        echo "reset     no machine reset after boot MATCH"
+    fi
+}
+
 # The screen checks: the text at the rows BASIC printed it, and nothing else
 basic_screen() {
     local rows=$1; shift
@@ -138,12 +152,15 @@ scenario() {
     scn=${scn//@SPUN@/$spun}
     scn=${scn//@PORT@/$port}
     scn=${scn//@CAT@/$work/old.cat}
+    scn=${scn//@RAMCAT@/$work/ram.cat}
     printf '%s\n' "$scn" > "$work/$name.scn"
 
     (cd "$PINESY_HARNESS" && ./run.py "$work/$name.scn" --keep-image) | tee "$work/run.out" || status=$?
     run=$(sed -n 's/^run dir *//p' "$work/run.out")
     echo "$run" >> "$work/runs.list"
-    python3 "$here/gui-test.py" pointers "$work/$name.scn" "$run" || status=1
+    if grep -qE '^dump [^ ]+ [^ ]+ 4 (pointer|shown|hidden)-' "$work/$name.scn"; then
+        python3 "$here/gui-test.py" pointers "$work/$name.scn" "$run" || status=1
+    fi
     python3 "$here/gui-test.py" ula "$work/$name.scn" "$run" || status=1
     got=$(sed -En 's/^[0-9.]* (SP.*|GET .*)/\1/p' "$work/commands.log")
     "$HDFMONKEY" get "$run/sd.img" /sys/spun.cat "$work/spun.cat" > /dev/null 2>&1 || : > "$work/spun.cat"
@@ -186,12 +203,26 @@ scenario spun-error
 error_run=$run
 check "spun.cat  error" "" "$(cat "$work/spun.cat")"
 basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 "Cannot create a file"
-if grep -E '^harness: reset t=([89]|[1-9][0-9])\.[0-9]* machine reset' "$run/mame.log"; then
-    echo "reset     machine reset after boot DIFFERENT"
-    status=1
-else
-    echo "reset     no machine reset after boot MATCH"
-fi
+reset_check
+
+# A +3DOS drive: refused from the browser and from the catalogue; .spun ends
+# with an error, and spun.cat stays as it was
+scenario spun-ramdisk
+check "spun.cat  ramdisk" "" "$(cat "$work/spun.cat")"
+basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 "SPUNERR 255 40"
+reset_check
+for dir in M:/ 0M:/; do
+    printf 'gui024 %s 1.23 %s\n' "$GUI_OLD" "$dir" > "$work/ram.cat"
+    scenario spun-ramdisk-cat
+    check "spun.cat  ramdisk $dir" "$(cat "$work/ram.cat")" "$(cat "$work/spun.cat")"
+    basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 "SPUNERR 255 40"
+    reset_check
+done
+printf 'gui024 %s 1.23 C:/APPS/\n' "$GUI_OLD" > "$work/ram.cat"
+scenario spun-ramdisk-start
+check "spun.cat  ramdisk start" "gui024 $GUI_SERIAL $GUI_VERSION C:/APPS/" "$(cat "$work/spun.cat")"
+installed "$gui_zip"
+basic_screen 2 SPUNBEFORE1 SPUNSTARTDONE
 
 if [ -n "${SPUN_SNAPSHOTS:-}" ]; then
     mkdir -p "$SPUN_SNAPSHOTS"

@@ -1,0 +1,20 @@
+# A catalogue entry can name a +3DOS drive, for example after an edit by
+# hand: spun.cat (@RAMCAT@) has an older gui024 in M:/ or 0M:/, the form
+# NextZXOS gives for the RAMdisk. Key U in the update box at the GUI's start
+# ends .spun with "Drive has no directories" (check_install_drive in spun.c),
+# and nothing is installed. The handler prints the error code and line: 255
+# for every dot command error, at line 40, the line of .spun.
+put @SPUN@ /dot/SPUN
+put @RAMCAT@ /sys/spun.cat
+autostart PRINT "SPUNBEFORE1": PRINT "SPUNBEFORE2"
+autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NEXT i
+autostart .spun -p @PORT@
+autostart PRINT "SPUNNOERROR"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 30
+mouse 2 move 128 128
+key 16 u
+dump 28.5 0x4000 6912 ula-end
+screen 29 SPUNBEFORE1
+screen 29 SPUNBEFORE2
+screen 29 SPUNERR 255 40

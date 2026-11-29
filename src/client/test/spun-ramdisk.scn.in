@@ -1,0 +1,26 @@
+# A +3DOS drive has no directories, so .spun refuses to install there
+# (check_install_drive in spun.c). Install gui024 from its app page and pick
+# M:, the RAMdisk, in the NextZXOS browser: key D moves it from C: to the next
+# drive. The install ends .spun with "Drive has no directories".
+# The handler prints the error code and line: 255 for every dot command
+# error, at line 40, the line of .spun.
+put @SPUN@ /dot/SPUN
+autostart PRINT "SPUNBEFORE1": PRINT "SPUNBEFORE2"
+autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NEXT i
+autostart .spun -p @PORT@
+autostart PRINT "SPUNNOERROR"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 40
+mouse 2 move 128 128
+key 16 {DOWN}
+key 17 {ENTER}
+mouse 21.5 move 64 12
+@POINTER 22 96 244
+mouse 22.2 press left
+mouse 22.3 release left
+key 26.5 d
+key 28.5 {SPACE}
+dump 38.5 0x4000 6912 ula-end
+screen 39 SPUNBEFORE1
+screen 39 SPUNBEFORE2
+screen 39 SPUNERR 255 40

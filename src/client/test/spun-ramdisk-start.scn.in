@@ -1,0 +1,19 @@
+# .spun started with M:, the RAMdisk, as the current drive: the check of the
+# start-up drive (check_start_drive in spun.c) does not keep it, and the GUI
+# still updates an app in C:. spun.cat (@RAMCAT@) has an older gui024 in
+# C:/APPS/; key U in the update box at the GUI's start installs it.
+put @SPUN@ /dot/SPUN
+put @RAMCAT@ /sys/spun.cat
+autostart PRINT "SPUNBEFORE1"
+autostart CD "m:"
+autostart .spun -p @PORT@
+autostart PRINT "SPUNSTARTDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 50
+noreset 7.5
+mouse 2 move 128 128
+key 16 u
+key 40 q
+dump 49 0x4000 6912 ula-end
+screen 49.5 SPUNBEFORE1
+screen 49.5 SPUNSTARTDONE
