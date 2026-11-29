@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4 - Unreleased
+
+### `.spun`
+
+- Apps no longer install to the RAM disk or to any other +3DOS drive,
+  from the file browser or from an install directory in the list of
+  installed apps.
+- An install with dependencies no longer blanks the screen before
+  each package.
+
 ## 0.9.3 - 20261128
 
 ### CMS

@@ -16,6 +16,7 @@ void spun_gui(void) {
     if(_farWithPointer(BANK_PACKAGES, (far_ptr_fn_t)check_catalogue, NULL)) {
         updateCount = (uint16_t)_far(BANK_PACKAGES, (far_fn_t)updates_count);
     }
+    check_start_drive();
     gui_open();
     if(splashOn) _far(BANK_SCREEN, (far_fn_t)splash);
     _far(BANK_GUI, (far_fn_t)gui_run);

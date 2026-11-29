@@ -85,6 +85,7 @@ unsigned char *core_check(unsigned char *name, uint32_t need);
 
 #ifdef __ZXNEXT
 void check_install_drive(void);
+void check_start_drive(void);
 void gui_end(void);
 #else
 #define check_install_drive()

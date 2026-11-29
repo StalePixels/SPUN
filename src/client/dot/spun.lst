@@ -8,7 +8,7 @@ gui/im2_on.asm
 gui/im2_off.asm
 gui/bank5_move.c
 gui/tiles_give.c
-gui/os_mapping.c
+gui/os_xdpb.c
 gui/sprites_load.c
 gui/pointer_hide.c
 gui/tm_blank.c

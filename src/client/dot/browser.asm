@@ -4,7 +4,7 @@ SECTION code_user
 
 PUBLIC _fileTypes
 PUBLIC _browserHelp
-PUBLIC _dos_mapping
+PUBLIC _dos_xdpb
 
 _fileTypes:
    defb $ff
@@ -14,30 +14,24 @@ _browserHelp:
    defm "K: new dir. EDIT: parent dir."
    defb 0
 
-; unsigned int dos_mapping(unsigned char drive) __z88dk_fastcall
-; IDE_DOS_MAPPING ($00F7) for drive 'A'-'P': hl = unit (4 = RAMdisk, $ff = disk
-; image), $0100 if the drive is not mapped, $ffff on an error.
-_dos_mapping:
+; unsigned int dos_xdpb(unsigned char drive) __z88dk_fastcall
+; DOS_REF_XDPB ($0151) for drive 'A'-'P': hl = 1 if the drive has an XDPB, so is
+; +3DOS; 0 for rc_nodrive ($16), a drive with none, such as FAT; $ffff on another error.
+_dos_xdpb:
    push ix
    push iy
    ld iy,$5c3a                 ; ERR_NR, which IDE_ calls expect in IY
-   ld bc,dosMapBuf             ; bc and hl go in B'C' and H'L' for M_P3DOS
-   exx
-   ld de,$00f7                 ; IDE_DOS_MAPPING
+   ld a,l
+   ld de,$0151                 ; DOS_REF_XDPB
    ld c,7                      ; RAM bank 7
    rst $08
    defb $94                    ; M_P3DOS
    pop iy
    pop ix
-   jr nc,dosMapError
-   ld hl,$0100
+   ld hl,1
+   ret c
+   dec hl
+   cp $16
    ret z
-   ld l,a
-   ld h,0
+   dec hl
    ret
-dosMapError:
-   ld hl,$ffff
-   ret
-
-dosMapBuf:
-   defs 18

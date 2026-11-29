@@ -106,14 +106,36 @@ static void enter_install_dir(void) {
 #endif
 
 #ifdef __ZXNEXT
-// A RAMdisk (unit 4) or a disk image ($ff) has no directories, so nothing can be installed there
-void check_install_drive(void) {
-    unsigned int unit;
+// A +3DOS filespec is [user number][drive letter]:path, which F_GETCWD gives for a +3DOS drive.
+// A path with no drive is on the current one
+static uint8_t path_drive(const unsigned char *path) {
+    while(isdigit(*path)) path++;
+    if(isalpha(path[0]) && path[1] == ':') return toupper(path[0]);
+    return 'A' + (esx_m_getdrv() >> 3);
+}
 
-    if(installDir[1] != ':') return;
-    unit = os_mapping(installDir[0] & ~0x20);
-    if(unit == 0xffff) NBN_Fail(err_browser);
-    if(unit == 4 || unit == 0xff) NBN_Fail(err_no_directories);
+// A drive's type does not change while .spun runs, and with the GUI open each ask hides the
+// tilemap, so the last drive that passed is not asked again
+static uint8_t driveChecked;
+
+// A +3DOS drive, such as the RAMdisk or a .P3D or .DSK image, has no directories, so nothing
+// can be installed there
+void check_install_drive(void) {
+    uint8_t drive = path_drive(installDir);
+    unsigned int p3dos;
+
+    if(drive == driveChecked) return;
+    p3dos = os_xdpb(drive);
+    if(p3dos == 0xffff) NBN_Fail(err_browser);
+    if(p3dos) NBN_Fail(err_no_directories);
+    driveChecked = drive;
+}
+
+// Before the GUI opens the ask needs no swap of the tile area. A drive that fails is only not kept
+void check_start_drive(void) {
+    uint8_t drive = 'A' + (esx_m_getdrv() >> 3);
+
+    if(!os_xdpb(drive)) driveChecked = drive;
 }
 
 // Only a directory is wanted, so the file type list is empty. The start directory is put back,

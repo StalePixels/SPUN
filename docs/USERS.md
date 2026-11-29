@@ -52,7 +52,7 @@ SPUN keeps each screenshot it downloads in `C:/tmp/spun/<appid>/`, and shows it 
 
 ## Where apps install
 
-The first time you install an app, SPUN offers the install directory that the publisher suggested, on drive `C:`. You can accept it, or choose another directory in the NextZXOS file browser. A RAM disk or a disk image cannot hold an app.
+The first time you install an app, SPUN offers the install directory that the publisher suggested, on drive `C:`. You can accept it, or choose another directory in the NextZXOS file browser. SPUN does not install to a +3DOS drive, such as the RAM disk or a mounted `.P3D` or `.DSK` image: these have no directories. This also applies to an update of an app that is on such a drive.
 
 SPUN remembers the directory. An update goes to the same place. If the installed release is the latest, SPUN asks before it installs the same release again. If the installed release is newer than the latest on the server, SPUN does not install.
 
