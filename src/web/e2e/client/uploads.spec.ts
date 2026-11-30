@@ -166,6 +166,39 @@ test("a release with no root .dot file shows no move notice", async ({ page, app
   await expect(page).toHaveURL(new RegExp(`/publish/apps/${id}/releases/1$`));
   await expect(page.getByTestId("zip-entry")).toHaveCount(sampleEntries().length);
   await expect(page.getByTestId("dot-moves")).toHaveCount(0);
+  await expect(page.getByTestId("core-moves")).toHaveCount(0);
+});
+
+test("a root .core folder the Next already has is refused, by name and in any case", async ({ page, apps }) => {
+  const id = await apps.create("CoreClash");
+  const zip = makeZip([...sampleEntries(), { name: "Ql1024.CORE/core.bit", data: Buffer.from("a") }]);
+  await uploadRelease(page, { version: "1.0", file: files.write("clash.zip", zip) });
+  await expectRefused(page, id, "file.coreNameTaken");
+  await expect(page.getByTestId("form-error")).toContainText("Ql1024");
+});
+
+test("a core name ending in a space is refused", async ({ page, apps }) => {
+  const id = await apps.create("CoreEnd");
+  await uploadRelease(page, {
+    version: "1.0",
+    file: files.write("space.zip", makeZip([...sampleEntries(), { name: "mine .core/core.bit", data: Buffer.from("a") }])),
+  });
+  await expectRefused(page, id, "file.coreNameEnd");
+});
+
+test("after an upload, the release page names each root .core folder that will be installed", async ({ page, apps }) => {
+  const id = await apps.create("CoreMove");
+  const zip = makeZip([
+    ...sampleEntries(),
+    { name: "MyCore.core/core.bit", data: Buffer.from("a") },
+    { name: "MyCore.core/core.cfg", data: Buffer.from("b") },
+    { name: "GAME/other.core/core.bit", data: Buffer.from("c") },
+  ]);
+  await uploadRelease(page, { version: "1.0", file: files.write("core.zip", zip) });
+  await expect(page).toHaveURL(new RegExp(`/publish/apps/${id}/releases/1$`));
+  await expect(page.getByTestId("core-move")).toHaveCount(1);
+  await expect(page.getByTestId("core-move")).toContainText("/machines/MyCore");
+  expect(await releaseRow(id, 1)).toMatchObject({ version: "1.0", deleted_at: null });
 });
 
 test("a zip with names a Next cannot use is refused, naming them", async ({ page, apps }) => {

@@ -63,7 +63,7 @@ export async function apiReleaseUpload(
   readForm: () => Promise<FormData> = () => apiForm(request),
 ): Promise<Response> {
   const result = await uploadOwnRelease(userId, appId, readForm);
-  return "error" in result ? apiProblem(result.error) : apiJson(201, { serial: result.serial, dotMoves: result.dotMoves });
+  return "error" in result ? apiProblem(result.error) : apiJson(201, { serial: result.serial, dotMoves: result.dotMoves, coreMoves: result.coreMoves });
 }
 
 export async function apiScreenshotUpload(user: ApiUser, appId: AppId, slot: number, request: NextRequest): Promise<Response> {

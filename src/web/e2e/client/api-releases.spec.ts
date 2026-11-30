@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { makeApiKey, signedFetch, signedJson, type ApiKey } from "../support/api";
 import {
   insertApp,
+  insertCoreOverride,
   insertDotOverride,
   insertUser,
   releaseRow,
@@ -47,7 +48,7 @@ test("upload, read, edit the changelog of and delete a release through the API",
     const zip = makeZip(sampleEntries());
     expect(await upload(page, key, id, { version: "1.0", changelog: "First." }, zip)).toEqual({
       status: 201,
-      body: { serial: 1, dotMoves: [] },
+      body: { serial: 1, dotMoves: [], coreMoves: [] },
     });
     expect(fileSize(releaseFile(client.username, id, 1))).toBe(zip.length);
     expect(await releaseRow(id, 1)).toMatchObject({
@@ -68,12 +69,13 @@ test("upload, read, edit the changelog of and delete a release through the API",
         path: `/${client.username}/${id}-0001.zip`,
         files: sampleEntries().map((entry) => entry.name),
         dotMoves: [],
+        coreMoves: [],
         depends: [],
       },
     });
 
     const historic = await upload(page, key, id, { version: "0.9", releaseDate: "2020-05-17" }, makeZip(sampleEntries()));
-    expect(historic).toEqual({ status: 201, body: { serial: 2, dotMoves: [] } });
+    expect(historic).toEqual({ status: 201, body: { serial: 2, dotMoves: [], coreMoves: [] } });
     expect((await releaseRow(id, 2))?.release_date).toBe("2020-05-17");
 
     const taken = await upload(page, key, id, { version: "1.0" }, makeZip(sampleEntries()));
@@ -157,7 +159,7 @@ test("with an own zip limit of 5 MB, the API takes a zip over 4 MB and refuses o
       body: { error: { code: "file.tooLarge", max: 5 * 1024 * 1024 } },
     });
     const big = makeZip([{ name: "BIG.BIN", data: Buffer.alloc(MAX_UPLOAD_BYTES + 512 * 1024) }]);
-    expect(await upload(page, key, id, { version: "1.0" }, big)).toEqual({ status: 201, body: { serial: 1, dotMoves: [] } });
+    expect(await upload(page, key, id, { version: "1.0" }, big)).toEqual({ status: 201, body: { serial: 1, dotMoves: [], coreMoves: [] } });
     expect(fileSize(releaseFile(client.username, id, 1))).toBe(big.length);
   } finally {
     await setUserUploadLimit(user.id, user.upload_limit_mb);
@@ -196,7 +198,7 @@ test("the API judges a zip by the names the Next uses, refuses a name part endin
     const same = makeZip([...sampleEntries(), { name: "MINE.dot", data: Buffer.from("a"), unicodeName: "MINE.dot" }]);
     expect(await upload(page, key, id, { version: "1.0" }, same)).toEqual({
       status: 201,
-      body: { serial: 1, dotMoves: [{ file: "MINE.dot", to: "C:/dot/MINE" }] },
+      body: { serial: 1, dotMoves: [{ file: "MINE.dot", to: "C:/dot/MINE" }], coreMoves: [] },
     });
   } finally {
     await removeApps([id]);
@@ -231,7 +233,7 @@ test("the API ships a reserved dot command only for an app with an override, and
     });
     expect(await upload(page, key, id, { version: "1.0" }, zip())).toEqual({
       status: 201,
-      body: { serial: 1, dotMoves: [{ file: "SPUN.DOT", to: "C:/dot/SPUN" }] },
+      body: { serial: 1, dotMoves: [{ file: "SPUN.DOT", to: "C:/dot/SPUN" }], coreMoves: [] },
     });
   } finally {
     await removeApps([id, other]);
@@ -268,10 +270,82 @@ test("the API names each root .dot file it will move, and refuses a dot command 
     ]);
     expect(await upload(page, key, id, { version: "1.0" }, zip)).toEqual({
       status: 201,
-      body: { serial: 1, dotMoves: moves },
+      body: { serial: 1, dotMoves: moves, coreMoves: [] },
     });
     const read = await signedJson(page.request, key, "GET", `/api/apps/${id}/releases/1`);
     expect(read.body.dotMoves).toEqual(moves);
+  } finally {
+    await removeApps([id]);
+  }
+});
+
+test("the API ships a reserved core only for an app with an override, and refuses a name ending in a dot or space", async ({
+  page,
+}) => {
+  const key = await makeApiKey(page);
+  const id = await createApp(page, key);
+  const other = await insertApp((await userByUsername(client.username)).id, uniqueTitle("API other"));
+  try {
+    const zip = () => makeZip([...sampleEntries(), { name: "NEXT.CORE/core.bit", data: Buffer.from("a") }]);
+    expect(await upload(page, key, id, { version: "1.0" }, zip())).toEqual({
+      status: 400,
+      body: { error: { code: "file.coreNameTaken", names: ["NEXT"] } },
+    });
+    for (const folder of ["next .core", "next..core"]) {
+      const bad = makeZip([...sampleEntries(), { name: `${folder}/core.bit`, data: Buffer.from("a") }]);
+      expect(await upload(page, key, id, { version: "1.0" }, bad)).toEqual({
+        status: 400,
+        body: { error: { code: "file.coreNameEnd", names: [folder.slice(0, -5)] } },
+      });
+    }
+    expect(await releaseRow(id, 1)).toBeUndefined();
+
+    await insertCoreOverride(id, "next");
+    expect(await upload(page, key, other, { version: "1.0" }, zip()), "another app's override does not count").toEqual({
+      status: 400,
+      body: { error: { code: "file.coreNameTaken", names: ["NEXT"] } },
+    });
+    expect(await upload(page, key, id, { version: "1.0" }, zip())).toEqual({
+      status: 201,
+      body: { serial: 1, dotMoves: [], coreMoves: [{ folder: "NEXT.CORE", to: "/machines/NEXT" }] },
+    });
+  } finally {
+    await removeApps([id, other]);
+  }
+});
+
+test("the API names each root .core folder it will install, once, and refuses a core the Next already has", async ({
+  page,
+}) => {
+  const key = await makeApiKey(page);
+  const id = await createApp(page, key);
+  try {
+    const clash = makeZip([
+      ...sampleEntries(),
+      { name: "Ql.Core/core.bit", data: Buffer.from("a") },
+      { name: "mine.core/core.bit", data: Buffer.from("b") },
+    ]);
+    expect(await upload(page, key, id, { version: "1.0" }, clash)).toEqual({
+      status: 400,
+      body: { error: { code: "file.coreNameTaken", names: ["Ql"] } },
+    });
+    expect(await releaseRow(id, 1)).toBeUndefined();
+    expect(existsSync(releaseFile(client.username, id, 1))).toBe(false);
+
+    const cores = [{ folder: "MyCore.CORE", to: "/machines/MyCore" }];
+    const zip = makeZip([
+      ...sampleEntries(),
+      { name: "MyCore.CORE/core.bit", data: Buffer.from("a") },
+      { name: "MyCore.CORE/core.cfg", data: Buffer.from("b") },
+      { name: "x.core", data: Buffer.from("c") },
+      { name: "GAME/next.core/core.bit", data: Buffer.from("d") },
+    ]);
+    expect(await upload(page, key, id, { version: "1.0" }, zip)).toEqual({
+      status: 201,
+      body: { serial: 1, dotMoves: [], coreMoves: cores },
+    });
+    const read = await signedJson(page.request, key, "GET", `/api/apps/${id}/releases/1`);
+    expect(read.body.coreMoves).toEqual(cores);
   } finally {
     await removeApps([id]);
   }

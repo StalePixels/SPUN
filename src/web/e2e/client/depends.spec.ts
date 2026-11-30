@@ -71,7 +71,7 @@ test("set dependencies, publish them with a release, and republish through the A
     expect((await signedJson(page.request, key, "GET", `/api/apps/${id}`)).body.depends).toEqual([b, c]);
 
     const zip = makeZip(sampleEntries());
-    expect(await upload(page, key, id, "1.0", zip)).toEqual({ status: 201, body: { serial: 1, dotMoves: [] } });
+    expect(await upload(page, key, id, "1.0", zip)).toEqual({ status: 201, body: { serial: 1, dotMoves: [], coreMoves: [] } });
     expect(await releaseDepends(id, 1)).toEqual({ depends: `${b} ${c}`, depends_count: 2 });
     expect((await signedJson(page.request, key, "GET", `/api/apps/${id}/releases/1`)).body.depends).toEqual([b, c]);
 
@@ -86,7 +86,7 @@ test("set dependencies, publish them with a release, and republish through the A
     expect(await republish({ version: "1.0" })).toEqual({ status: 400, body: { error: { code: "version.taken" } } });
     expect(await republish({ version: "1.1", changelog: "No dependencies." })).toEqual({
       status: 201,
-      body: { serial: 2, dotMoves: [] },
+      body: { serial: 2, dotMoves: [], coreMoves: [] },
     });
     expect(readFileSync(releaseFile(client.username, id, 2)).equals(zip)).toBe(true);
     expect(await releaseRow(id, 2)).toMatchObject({ version: "1.1", release_date: todayUtc(), changelog: "No dependencies." });

@@ -249,7 +249,7 @@ function registerWriteTools(server: McpServer, user: ApiUser): void {
     safe(async ({ id, ...body }) =>
       withAppId(id, async (appId) => {
         const result = await republishOwnRelease(user.id, appId, async () => apiRepublishFields(body));
-        return "error" in result ? toolProblem(result.error) : toolValue({ serial: result.serial, dotMoves: result.dotMoves });
+        return "error" in result ? toolProblem(result.error) : toolValue({ serial: result.serial, dotMoves: result.dotMoves, coreMoves: result.coreMoves });
       })),
   );
   server.registerTool(

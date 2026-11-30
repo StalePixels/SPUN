@@ -58,6 +58,8 @@ SPUN remembers the directory. An update goes to the same place. If the installed
 
 If the app has dot commands, SPUN moves them to `C:/dot/` after the install.
 
+If the app has cores, SPUN installs each one to `/machines/` on the drive the app installs to.
+
 ## Dependencies
 
 An app can depend on other apps. Before SPUN installs or updates an app, it installs each dependency that is not installed, and updates each one that has a newer release. The dependencies of a dependency go in first. SPUN asks no question for a dependency: an installed one stays where it is, and a new one goes to the directory that its publisher suggested. A new dependency with no suggested directory goes to the directory of the app that lists it.

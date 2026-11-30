@@ -36,7 +36,7 @@ export function DotOverrides({ appId, names }: { appId: string; names: string[] 
         <Field
           controlId="dotOverride"
           label="Reserved dot command"
-          help="A name the Next ships, or spun. This app's releases may then put it in C:/dot."
+          help="A dot command name, without .dot. When the name is reserved, this app's releases may still put it in C:/dot."
         >
           <Form.Control data-testid="dot-override-add-name" name="name" />
         </Field>

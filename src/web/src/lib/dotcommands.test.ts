@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { checkDotMoves, checkDotOverride, dotMoves, NEXT_DOT_COMMANDS, RESERVED_DOT_COMMANDS } from "./dotcommands";
+import { checkDotMoves, dotMoves } from "./dotcommands";
+
+const RESERVED = ["LS", "NBNGET", "$", "NextPiUI"];
 
 describe("dotMoves", () => {
   it("moves each .dot file at the root to C:/dot, without the extension", () => {
@@ -23,56 +25,44 @@ describe("dotMoves", () => {
 
 describe("checkDotMoves", () => {
   it("accepts names that are not reserved", () => {
-    expect(checkDotMoves(dotMoves(["mytool.dot", "spunky.dot"]))).toBeNull();
-    expect(checkDotMoves([])).toBeNull();
+    expect(checkDotMoves(dotMoves(["mytool.dot", "spunky.dot"]), RESERVED)).toBeNull();
+    expect(checkDotMoves([], RESERVED)).toBeNull();
   });
 
-  it("refuses names the Next ships and spun, in any case, and names each clash", () => {
-    expect(checkDotMoves(dotMoves(["ls.dot", "mine.dot", "Nbnget.DOT", "$.dot", "SPUN.dot"]))).toEqual({
+  it("refuses the names in the list and spun, in any case, and names each clash", () => {
+    expect(checkDotMoves(dotMoves(["ls.dot", "mine.dot", "Nbnget.DOT", "$.dot", "SPUN.dot", "nextpiui.dot"]), RESERVED)).toEqual({
       code: "file.dotCommandTaken",
-      names: ["ls", "Nbnget", "$", "SPUN"],
+      names: ["ls", "Nbnget", "$", "SPUN", "nextpiui"],
+    });
+  });
+
+  it("refuses spun and spunzip with an empty list", () => {
+    expect(checkDotMoves(dotMoves(["spun.dot", "SpunZip.dot", "ls.dot"]), [])).toEqual({
+      code: "file.dotCommandTaken",
+      names: ["spun", "SpunZip"],
     });
   });
 
   it("accepts a reserved name the app has an override for, in any case, and only that name", () => {
-    expect(checkDotMoves(dotMoves(["SPUN.DOT", "nbnget.dot"]), ["spun", "nbnget"])).toBeNull();
-    expect(checkDotMoves(dotMoves(["spun.dot", "ls.dot"]), ["spun"])).toEqual({
+    expect(checkDotMoves(dotMoves(["SPUN.DOT", "nbnget.dot"]), RESERVED, ["spun", "nbnget"])).toBeNull();
+    expect(checkDotMoves(dotMoves(["spun.dot", "ls.dot"]), RESERVED, ["spun"])).toEqual({
       code: "file.dotCommandTaken",
       names: ["ls"],
     });
   });
 
+  it("ignores an override for a name that is not reserved", () => {
+    expect(checkDotMoves(dotMoves(["mytool.dot"]), RESERVED, ["mytool"])).toBeNull();
+  });
+
   it("refuses a name that ends with a dot or a space before .dot, override or not", () => {
-    expect(checkDotMoves(dotMoves(["LS .dot", "ls..dot", "mine.dot", "tool .DOT"]), ["ls"])).toEqual({
+    expect(checkDotMoves(dotMoves(["LS .dot", "ls..dot", "mine.dot", "tool .DOT"]), RESERVED, ["ls"])).toEqual({
       code: "file.dotNameEnd",
       names: ["LS ", "ls.", "tool "],
     });
   });
 
-  it("ignores shipped names below the root", () => {
-    expect(checkDotMoves(dotMoves(["dot/LS.DOT", "bin/unzip.dot"]))).toBeNull();
-  });
-
-  it("holds file names only, no paths or extensions", () => {
-    expect(NEXT_DOT_COMMANDS.length).toBeGreaterThan(0);
-    for (const name of NEXT_DOT_COMMANDS) {
-      expect(name).not.toMatch(/[/.]/);
-    }
-  });
-});
-
-describe("checkDotOverride", () => {
-  it("takes a reserved name in any case, with spaces round it, and stores it in lower case", () => {
-    expect(checkDotOverride(" SPUN ")).toEqual({ ok: true, name: "spun" });
-    expect(checkDotOverride("NbnGet")).toEqual({ ok: true, name: "nbnget" });
-  });
-
-  it("refuses a name that is not reserved", () => {
-    expect(checkDotOverride("mytool")).toEqual({ ok: false, error: { code: "dotOverride.notReserved" } });
-    expect(checkDotOverride("")).toEqual({ ok: false, error: { code: "dotOverride.notReserved" } });
-  });
-
-  it("reserves every name the Next ships, spun and spunzip", () => {
-    expect(RESERVED_DOT_COMMANDS).toEqual([...NEXT_DOT_COMMANDS, "spun", "spunzip"]);
+  it("ignores reserved names below the root", () => {
+    expect(checkDotMoves(dotMoves(["dot/LS.DOT", "bin/unzip.dot"]), RESERVED)).toBeNull();
   });
 });

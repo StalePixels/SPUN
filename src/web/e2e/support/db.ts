@@ -280,6 +280,26 @@ export async function insertDotOverride(appId: string, name: string): Promise<vo
   await query("insert into dot_overrides (app_id, name) values (?, ?)", [appId, name]);
 }
 
+export async function coreOverrideNames(appId: string): Promise<string[]> {
+  const rows = await query<{ name: string }>("select name from core_overrides where app_id = ? order by name", [appId]);
+  return rows.map((row) => row.name);
+}
+
+// Only on an app that the test made.
+export async function insertCoreOverride(appId: string, name: string): Promise<void> {
+  await query("insert into core_overrides (app_id, name) values (?, ?)", [appId, name]);
+}
+
+export async function reservedNameRows(kind: "dot" | "core"): Promise<string[]> {
+  const rows = await query<{ name: string }>("select name from reserved_names where kind = ? order by name", [kind]);
+  return rows.map((row) => row.name);
+}
+
+// Only names that the test reserved.
+export async function removeReservedName(kind: "dot" | "core", name: string): Promise<void> {
+  await query("delete from reserved_names where kind = ? and name = ?", [kind, name]);
+}
+
 export async function setAppVisibility(appId: string, visibility: "listed" | "unlisted" | "secret"): Promise<void> {
   await query("update apps set visibility = ? where id = ?", [visibility, appId]);
 }
@@ -332,7 +352,7 @@ export async function removeApps(appIds: string[]): Promise<void> {
     [appIds],
   );
   await query("delete from app_depends where app_id in (?) or depends_on in (?)", [appIds, appIds]);
-  for (const table of ["aliases", "dot_overrides", "app_categories", "saved_apps", "screenshots", "releases", "features"]) {
+  for (const table of ["aliases", "dot_overrides", "core_overrides", "app_categories", "saved_apps", "screenshots", "releases", "features"]) {
     await query(`delete from ${table} where app_id in (?)`, [appIds]);
   }
   await query("delete from apps where id in (?)", [appIds]);

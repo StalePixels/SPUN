@@ -121,11 +121,21 @@ The CMS refuses a zip with macOS files: anything in a `__MACOSX` directory, a `.
 
 A file at the root of the zip whose name ends `.dot`, in any case, is a dot command. After SPUN installs or updates the app on the Next, it moves each one to `C:/dot/` without the extension: `wifi.dot` goes to `C:/dot/wifi`. A `.dot` file in a directory of the zip stays where it is.
 
-The names of the dot commands the Next already ships, such as `ls`, `cd` and `nbnget`, and `spun`, are reserved. The CMS refuses a zip with a root `.dot` file of a reserved name, in any case (`file.dotCommandTaken`), unless an admin has given the app an override for that name. The error lists those names in `names`. If the user maintains such a command, they ask the SPUN admin for an override.
+Admins keep a list of reserved dot command names, such as `ls`, `cd`, `nbnget` and `spun`. The CMS refuses a zip with a root `.dot` file of a reserved name, in any case (`file.dotCommandTaken`), unless an admin has given the app an override for that name. The error lists those names in `names`. If the user maintains such a command, they ask the SPUN admin for an override.
 
 The CMS also refuses a root `.dot` file whose name ends with a dot or a space before `.dot`, such as `LS .dot` (`file.dotNameEnd`). The error lists those names in `names`.
 
 When the CMS accepts the release, the answer lists each move in `dotMoves`. Tell the user about each one.
+
+### Cores
+
+A folder at the root of the zip whose name ends `.core`, in any case, is a core. After SPUN installs or updates the app on the Next, it puts what is in that folder in `/machines/` on the drive the app installs to, without the extension: `MyCore.core/core.bit` goes to `/machines/MyCore/core.bit`. A file at the root named `x.core` is not a core, and a `.core` folder inside another directory of the zip stays where it is.
+
+Admins keep a list of reserved core names, such as `next`. The CMS refuses a zip with a root `.core` folder of a reserved name, in any case (`file.coreNameTaken`), unless an admin has given the app an override for that name. The error lists those names in `names`. If the user maintains such a core, they ask the SPUN admin for an override.
+
+The CMS also refuses a root `.core` folder whose name ends with a dot or a space before `.core`, such as `next .core` (`file.coreNameEnd`). The error lists those names in `names`.
+
+When the CMS accepts the release, the answer lists each core in `coreMoves`, as `{ folder, to }`. `to` has no drive letter: the drive is the one the app installs to. Tell the user about each one.
 
 ## The upload limit
 

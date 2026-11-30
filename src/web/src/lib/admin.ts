@@ -1,19 +1,19 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { aliases, apps, categories, clientLog, dotOverrides, features, releases, sessions, settings, terms, users } from "@/db/schema";
+import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
 import { isPublic, matches } from "./catalogue";
 import { setAppCategories } from "./categories";
 import { shapeStats, statsDays, type StatsMeasure } from "./clientstats";
 import { appDependsList, dependsApps, neededBy, ownDependsChoices, searchDepends, setDepends, type DependsApp } from "./depends";
-import { checkDotOverride } from "./dotcommands";
 import { db } from "./db";
 import { isDuplicateEntry } from "./dberrors";
 import { isLive, liveFeature, renderArticle } from "./featured";
 import type { Problem } from "./problems";
 import { appSnapshot, notify, releaseSnapshot } from "./notify";
-import { addRelease, appBinStore, notifyRelease, notifyReleaseEdit, type Upload } from "./releases";
+import { addRelease, appBinStore, notifyRelease, notifyReleaseEdit, reservedNameTable, type Upload } from "./releases";
+import { checkOverrideName, checkReservedName, type NameKind, type NameLists } from "./reservednames";
 import { revalidateApp, type AppRevalidation } from "./revalidate";
 import { canChangeTerms, checkAlias, checkVersionUnused, currentTermsOf, type Visibility } from "./rules";
 import { currentUser, isAdmin, requireTerms } from "./session";
@@ -357,7 +357,7 @@ export async function adminListDotOverrides(appId: AppId): Promise<string[]> {
 
 export async function adminAddDotOverride(appId: AppId, input: string): Promise<{ error?: Problem }> {
   await requireAdmin();
-  const checked = checkDotOverride(input);
+  const checked = checkOverrideName("dot", input);
   if (!checked.ok) {
     return { error: checked.error };
   }
@@ -378,6 +378,69 @@ export async function adminAddDotOverride(appId: AppId, input: string): Promise<
 export async function adminRemoveDotOverride(appId: AppId, name: string): Promise<void> {
   await requireAdmin();
   await db().delete(dotOverrides).where(and(eq(dotOverrides.appId, appId), eq(dotOverrides.name, name)));
+}
+
+export async function adminListCoreOverrides(appId: AppId): Promise<string[]> {
+  await requireAdmin();
+  const rows = await db()
+    .select({ name: coreOverrides.name })
+    .from(coreOverrides)
+    .where(eq(coreOverrides.appId, appId))
+    .orderBy(asc(coreOverrides.name));
+  return rows.map((row) => row.name);
+}
+
+export async function adminAddCoreOverride(appId: AppId, input: string): Promise<{ error?: Problem }> {
+  await requireAdmin();
+  const checked = checkOverrideName("core", input);
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  if (!(await adminGetApp(appId))) {
+    return { error: { code: "app.notFound" } };
+  }
+  try {
+    await db().insert(coreOverrides).values({ appId, name: checked.name });
+  } catch (err) {
+    if (isDuplicateEntry(err)) {
+      return { error: { code: "coreOverride.taken" } };
+    }
+    throw err;
+  }
+  return {};
+}
+
+export async function adminRemoveCoreOverride(appId: AppId, name: string): Promise<void> {
+  await requireAdmin();
+  await db().delete(coreOverrides).where(and(eq(coreOverrides.appId, appId), eq(coreOverrides.name, name)));
+}
+
+export async function adminListReservedNames(): Promise<NameLists> {
+  await requireAdmin();
+  return reservedNameTable();
+}
+
+export async function adminAddReservedName(kind: NameKind, input: string): Promise<{ error?: Problem }> {
+  await requireAdmin();
+  const checked = checkReservedName(kind, input, (await reservedNameTable())[kind]);
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  try {
+    await db().insert(reservedNames).values({ kind, name: checked.name });
+  } catch (err) {
+    if (isDuplicateEntry(err)) {
+      return { error: { code: "reservedName.taken" } };
+    }
+    throw err;
+  }
+  return {};
+}
+
+// The app overrides for the name stay: they matter again only if the name is reserved again.
+export async function adminRemoveReservedName(kind: NameKind, name: string): Promise<void> {
+  await requireAdmin();
+  await db().delete(reservedNames).where(and(eq(reservedNames.kind, kind), eq(reservedNames.name, name)));
 }
 
 export async function adminListReleases(appId: AppId) {

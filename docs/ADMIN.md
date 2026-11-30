@@ -61,7 +61,7 @@ The site has no "restore user". "Enable" lets the user log in again, but the app
 - **Dependencies** has the same picker and checks as the publisher's form. Its list of apps to pick from is the owner's apps, and its search finds the owner's secret apps, as if the owner searched. A change reaches the Next only with the app's next release. Under the picker, **Needed by** lists the apps that list this app as a dependency, deleted ones too. The list shows the dependencies as the publishers set them now, which can differ from those of their latest releases.
 - **Screenshots**: add, replace or clear a slot. A deleted app has no Screenshots tab.
 - **Details**: title, description, install directory, minimum core version, categories and visibility. The same fields as the publisher's form.
-- **Names**: aliases and reserved dot commands. See below.
+- **Names**: aliases, dot command overrides and core overrides. See below.
 - **Owner**: move the app to another user who has a username. The app limit does not apply to a move. The release zips and screenshots move to the new owner's directory, so the download paths change.
 - **Delete**, or **Restore** while the app is deleted. See below.
 
@@ -78,9 +78,9 @@ An alias is a short name for an app. `.spun get <alias>` works like `.spun get <
 - You can move an alias to another app. Removing an alias deletes it for good, so the name is free to use again.
 - If the alias `spun` points to a public app, the home page shows the download of the SPUN client from that app.
 
-### Reserved dot commands
+### Overrides
 
-A dot command is a file at the root of a release zip with a name ending `.dot`. The names of the dot commands that the Next ships, and `spun`, are reserved. The site refuses a zip that has one. An override for a name lets the releases of that one app have a dot command with that name. The list of reserved names is in `src/web/src/lib/dotcommands.ts`.
+An override lets the releases of one app have a dot command or a core with a reserved name (see Reserved names). An override can name any dot command or core name, reserved or not; it has an effect only while the name is reserved. The site stores the name in lower case. A name cannot be empty, cannot have `/` or `\` in it, can have at most 16 characters, and cannot end with a dot or a space.
 
 ## Delete and restore
 
@@ -102,10 +102,19 @@ Each release keeps its own `deleted_at`. An app restore brings back only the rel
 
 - A slug: the URL of the category, `/catalogue/<slug>`. It has up to 16 characters from `a-z`, `0-9` and `-`. It cannot be a page of the site, `featured`, or six letters and digits, which is the form of an app id. A change breaks the old URL.
 - A name, up to 32 characters.
-- An install directory, which SPUN suggests to an app in this category.
+- An install directory, which SPUN suggests to an app in this category, with the app's title under it. It can be `/`: the suggestion is then the title at the root of the card.
 - A specificity, a whole number from 0 to 65535. When an app has several categories, SPUN suggests the directory of the category with the highest specificity. On a tie, it suggests the longest directory.
 
 An admin can restore a deleted category. While it is deleted, no other category can use its slug.
+
+## Reserved names
+
+`/admin/reserved` lists the reserved dot command names and the reserved core names. Admins keep both lists. The site refuses a release zip with a dot command (a file at the root with a name ending `.dot`) or a core (a folder at the root with a name ending `.core`) whose name, without the extension, is reserved, in any case, unless the app has an override for that name.
+
+- Add a name to the list of its kind. The name follows the rules of an override name, and keeps the case you type. A name that is in the list already, in any case, is refused.
+- Remove a name to free it. The overrides for that name stay on their apps.
+- `spun` and `spunzip` are SPUN's own dot commands. They are reserved in the code, so the page shows them without a remove button.
+- A change applies to the next upload. Releases that are on the site already are not checked again; Revalidate on an app checks its releases against the lists as they are now.
 
 ## Featured apps
 

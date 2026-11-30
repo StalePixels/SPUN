@@ -3,13 +3,15 @@
 // Proxy misses server actions, so each one calls requireAdmin().
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   adminSearchDepends,
   adminSetDepends,
   adminAddAlias,
   adminAddCategory,
+  adminAddCoreOverride,
   adminAddDotOverride,
+  adminAddReservedName,
   adminClearScreenshot,
   adminCreateFeature,
   adminCreateTerms,
@@ -28,7 +30,9 @@ import {
   adminMoveApp,
   adminPutScreenshot,
   adminRemoveAlias,
+  adminRemoveCoreOverride,
   adminRemoveDotOverride,
+  adminRemoveReservedName,
   adminRenameUser,
   adminRestoreApp,
   adminRestoreCategory,
@@ -54,7 +58,8 @@ import { liveCategories } from "@/lib/categories";
 import type { DependsApp } from "@/lib/depends";
 import { appUploadLimit } from "@/lib/limits";
 import { parseMinCore } from "@/lib/mincore";
-import { appDotOverrides, checkUpload, formFile } from "@/lib/releases";
+import { parseNameKind } from "@/lib/reservednames";
+import { checkUpload, formFile, uploadNames } from "@/lib/releases";
 import { checkScreenshot } from "@/lib/screenshots";
 import {
   dependsFromText,
@@ -64,6 +69,7 @@ import {
   checkCategorySlug,
   checkChangelog,
   checkDescription,
+  checkCategoryInstallDir,
   checkRequiredInstallDir,
   checkPublishAt,
   checkReleaseDate,
@@ -223,7 +229,7 @@ export async function uploadAdminRelease(
     text(formData, "releaseDate"),
     text(formData, "changelog"),
     await formFile(formData.get("file")),
-    await appDotOverrides(appId),
+    await uploadNames(appId),
     await appUploadLimit(appId),
   );
   if (!checked.ok) {
@@ -394,6 +400,29 @@ export async function removeAdminDotOverride(rawId: string, name: string): Promi
   }
 }
 
+export async function addAdminCoreOverride(rawId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const appId = parseAppId(rawId);
+  if (!appId) {
+    return { error: { code: "app.notFound" } };
+  }
+  const { error } = await adminAddCoreOverride(appId, text(formData, "name"));
+  if (error) {
+    return { error };
+  }
+  revalidatePath(appPath(appId, "names"));
+  return { saved: true };
+}
+
+export async function removeAdminCoreOverride(rawId: string, name: string): Promise<void> {
+  await requireAdmin();
+  const appId = parseAppId(rawId);
+  if (appId) {
+    await adminRemoveCoreOverride(appId, name);
+    revalidatePath(appPath(appId, "names"));
+  }
+}
+
 export type RevalidateState = { error?: Problem; result?: AppRevalidation };
 
 export async function revalidateAdminApp(rawId: string): Promise<RevalidateState> {
@@ -514,7 +543,7 @@ export async function deleteAdminUser(userId: string): Promise<FormState> {
 function categoryInput(formData: FormData): { fields: CategoryFields; error: Problem | null } {
   const slug = text(formData, "slug");
   const name = text(formData, "name");
-  const dir = checkRequiredInstallDir(text(formData, "installDir"));
+  const dir = checkCategoryInstallDir(text(formData, "installDir"));
   const specificity = parseSpecificity(text(formData, "specificity"));
   const fields = {
     slug,
@@ -568,6 +597,31 @@ export async function restoreAdminCategory(id: number): Promise<void> {
   await requireAdmin();
   await adminRestoreCategory(id);
   revalidatePath("/admin/categories");
+}
+
+const RESERVED_PATH = "/admin/reserved";
+
+export async function addAdminReservedName(rawKind: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const kind = parseNameKind(rawKind);
+  if (!kind) {
+    notFound();
+  }
+  const { error } = await adminAddReservedName(kind, text(formData, "name"));
+  if (error) {
+    return { error };
+  }
+  revalidatePath(RESERVED_PATH);
+  return { saved: true };
+}
+
+export async function removeAdminReservedName(rawKind: string, name: string): Promise<void> {
+  await requireAdmin();
+  const kind = parseNameKind(rawKind);
+  if (kind) {
+    await adminRemoveReservedName(kind, name);
+    revalidatePath(RESERVED_PATH);
+  }
 }
 
 const FEATURED_PATH = "/admin/featured";

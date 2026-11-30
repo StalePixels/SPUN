@@ -2,8 +2,15 @@
 
 ## 0.9.4 - Unreleased
 
+### CMS
+
+- Apps can include FPGA cores.
+- New category: FPGA Cores.
+- New admin page: Reserved names.
+
 ### `.spun`
 
+- Installs FPGA cores.
 - Apps no longer install to the RAM disk or to any other +3DOS drive,
   from the file browser or from an install directory in the list of
   installed apps.

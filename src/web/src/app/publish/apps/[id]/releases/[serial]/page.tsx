@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { parseAppId } from "@/lib/apps";
-import { dotMoveText } from "@/lib/messages";
+import { coreMoveText, dotMoveText } from "@/lib/messages";
 import { ownReleaseView } from "@/lib/releases";
 import { formatDay, parseSerial } from "@/lib/rules";
 import { requirePublisher } from "@/lib/session";
@@ -85,6 +85,20 @@ export default async function ReleasePage({
                 {release.dotMoves.map((move) => (
                   <li key={move.file} data-testid="dot-move">
                     {dotMoveText(move)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {release.coreMoves.length > 0 && (
+            <div className="alert alert-info mb-4" data-testid="core-moves">
+              <i className="bi bi-info-circle me-1" />
+              Cores
+              <ul className="mb-0 mt-2">
+                {release.coreMoves.map((move) => (
+                  <li key={move.folder} data-testid="core-move">
+                    {coreMoveText(move)}
                   </li>
                 ))}
               </ul>

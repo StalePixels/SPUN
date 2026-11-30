@@ -74,7 +74,7 @@ describe("fieldChanges", () => {
 });
 
 describe("noticeMail", () => {
-  it("a new release: subject, summary, changelog, files, dot moves and links", () => {
+  it("a new release: subject, summary, changelog, files, dot moves, core installs and links", () => {
     const notice: Notice = {
       kind: "releaseUploaded",
       actorId: owner.id,
@@ -83,8 +83,9 @@ describe("noticeMail", () => {
       version: "1.2",
       releaseDate: "2026-10-05",
       changelog: "Fixed the border.\nAdded sound.",
-      files: ["README.TXT", "mygame.dot"],
+      files: ["README.TXT", "mygame.dot", "MyCore.CORE/core.bit"],
       dotMoves: [{ file: "mygame.dot", to: "C:/dot/mygame" }],
+      coreMoves: [{ folder: "MyCore.CORE", to: "/machines/MyCore" }],
     };
     const mail = noticeMail(notice, app, owner, BASE);
     expect(mail.subject).toBe("SPUN: New release: My Game (abc123)");
@@ -95,6 +96,7 @@ describe("noticeMail", () => {
       "  Added sound.",
       "  README.TXT",
       "  mygame.dot -> C:/dot/mygame",
+      "  MyCore.CORE -> /machines/MyCore",
       `  Public page: ${BASE}/catalogue/abc123`,
       `  Admin, app: ${BASE}/admin/apps/abc123`,
       `  Admin, release: ${BASE}/admin/apps/abc123/releases/3`,

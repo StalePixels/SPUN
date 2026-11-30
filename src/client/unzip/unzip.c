@@ -13,6 +13,8 @@ static unsigned char hdr[46];
 static unsigned char local[30];
 static unsigned char tail[256];
 static char path[256];
+static const char *dir;
+static uint16_t dir_base;
 static uint16_t dir_len;
 static uint16_t entries;
 static uint32_t cd_offset;
@@ -81,6 +83,9 @@ static unsigned char next_entry(void) {
     uint16_t got;
     unsigned char r;
 
+    memcpy(path, dir, dir_base);
+    dir_len = dir_base;
+    path[dir_len] = '/';
     if ((r = read_at(cd_pos, hdr, sizeof(hdr)))) return r;
     if (!is_sig(hdr, 1, 2)) return UNZIP_E_FORMAT;
     name_len = get16(hdr + 28);
@@ -117,9 +122,10 @@ static unsigned char check_entry(void) {
 
 // .spun installs a .dot file at the root of the zip as a dot command, in C:/dot without its
 // extension. The name goes in tail, which is free once the directory is found. .spunzip is a
-// plain unzip and builds with UNZIP_NO_DOTS
+// plain unzip and builds with UNZIP_NO_DOTS, which also leaves out core_entry
 #ifdef UNZIP_NO_DOTS
 #define dot_target() false
+#define core_entry() UNZIP_OK
 #else
 static bool dot_target(void) {
     const char *name = path + dir_len + 1;
@@ -130,6 +136,25 @@ static bool dot_target(void) {
     memcpy(tail + 7, name, len - 4);
     tail[len + 3] = 0;
     return true;
+}
+
+// A folder at the root of the zip with a name that ends .core is a core. It extracts to /machines
+// on the install drive, without its extension. next_entry puts the install directory back
+static unsigned char core_entry(void) {
+    char *name = path + dir_len + 1;
+    char *end = strpbrk(name, "/\\");
+    uint16_t drive = dir_len >= 2 && path[1] == ':' ? 2 : 0;
+    uint16_t len;
+
+    if (!end || end - name < 6 || strnicmp(end - 5, ".core", 5)) return UNZIP_OK;
+    len = strlen(end) + 1;
+    memmove(end - 5, end, len);
+    len += end - 5 - name;
+    if (drive + 10 + len > sizeof(path)) return UNZIP_E_PATH;
+    memmove(path + drive + 10, name, len);
+    memcpy(path + drive, "/machines/", 10);
+    dir_len = drive;
+    return UNZIP_OK;
 }
 #endif
 
@@ -285,11 +310,10 @@ unsigned char unzip(const char *zip_path, const char *dir_path, unsigned char fl
 
     opts = flags;
     overwrite_all = flags & UNZIP_YES;
-    dir_len = strlen(dir_path);
-    while (dir_len && dir_path[dir_len - 1] == '/') dir_len--;
-    if (dir_len + 2 >= sizeof(path)) return UNZIP_E_PATH;
-    memcpy(path, dir_path, dir_len);
-    path[dir_len] = '/';
+    dir = dir_path;
+    dir_base = strlen(dir_path);
+    while (dir_base && dir_path[dir_base - 1] == '/') dir_base--;
+    if (dir_base + 2 >= sizeof(path)) return UNZIP_E_PATH;
 
     errno = 0;
     zip = esx_f_open(zip_path, ESX_MODE_READ | ESX_MODE_OPEN_EXIST);
@@ -301,6 +325,7 @@ unsigned char unzip(const char *zip_path, const char *dir_path, unsigned char fl
         if ((r = next_entry()) || skip_entry()) continue;
         if ((r = check_entry())) break;
         junk_entry();
+        if ((r = core_entry())) break;
         if (!(flags & UNZIP_ASK_EACH) && check_existing() == OVERWRITE_CANCEL) r = UNZIP_E_ABORT;
     }
 
@@ -311,6 +336,7 @@ unsigned char unzip(const char *zip_path, const char *dir_path, unsigned char fl
         for (e = 0; r == UNZIP_OK && e < entries; e++) {
             if ((r = next_entry()) || skip_entry()) continue;
             junk_entry();
+            if ((r = core_entry())) continue;
             if (flags & UNZIP_ASK_EACH) {
                 answer = check_existing();
                 if (answer == OVERWRITE_CANCEL) r = UNZIP_E_ABORT;
@@ -342,7 +368,8 @@ unsigned char unzip_view(const char *zip_path, unsigned char flags, void (*entry
     int error;
 
     opts = flags;
-    dir_len = 0;
+    dir = "";
+    dir_base = 0;
     errno = 0;
     zip = esx_f_open(zip_path, ESX_MODE_READ | ESX_MODE_OPEN_EXIST);
     if (errno) return UNZIP_E_READ;

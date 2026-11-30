@@ -5,10 +5,12 @@ import {
   aliasRow,
   appIdsOf,
   appMinCore,
+  coreOverrideNames,
   dotOverrideNames,
   appRow,
   firstLiveCategoryId,
   insertApp,
+  insertCoreOverride,
   insertDotOverride,
   linkCategory,
   insertSession,
@@ -219,7 +221,7 @@ test("aliases: add, refuse bad names and clashes, move to another app, remove", 
   expect(await aliasRow(alias), "a removed alias leaves no row").toBeUndefined();
 });
 
-test("dot command overrides: add in any case, refuse others and repeats, let uploads ship the name, remove", async ({
+test("dot command overrides: add in any case, refuse bad names and repeats, let uploads ship the name, remove", async ({
   page,
   people,
 }) => {
@@ -248,7 +250,7 @@ test("dot command overrides: add in any case, refuse others and repeats, let upl
 
   // Each code differs from the one before, so each wait sees its own submit.
   for (const [name, code] of [
-    ["mytool", "dotOverride.notReserved"],
+    ["tool.", "dotName.nameEnd"],
     ["Spun", "dotOverride.taken"],
   ]) {
     await addOverride(name);
@@ -267,6 +269,58 @@ test("dot command overrides: add in any case, refuse others and repeats, let upl
   await page.goto(`/admin/apps/${id}`);
   await uploadRelease(page, { version: "2.0", file: spunZip() });
   await expect(page.getByTestId("form-error").first()).toHaveAttribute("data-error", "file.dotCommandTaken");
+  expect(await releaseRow(id, 2)).toBeUndefined();
+});
+
+test("core overrides: add in any case, refuse bad names and repeats, let uploads ship the name, remove", async ({
+  page,
+  people,
+}) => {
+  const owner = await people.user();
+  const id = await people.app(owner, "Core overrides");
+  const add = page.getByTestId("core-override-add");
+  const nextZip = () => files.write("next.zip", makeZip([...sampleEntries(), { name: "next.core/core.bit", data: Buffer.from("a") }]));
+
+  async function addOverride(name: string) {
+    await add.getByTestId("core-override-add-name").fill(name);
+    await clickHydrated(add.getByTestId("core-override-add-submit"));
+  }
+
+  await page.goto(`/admin/apps/${id}/names`);
+  await expect(page.getByTestId("core-overrides-none")).toBeVisible();
+  await page.goto(`/admin/apps/${id}`);
+  await uploadRelease(page, { version: "1.0", file: nextZip() });
+  await expect(page.getByTestId("form-error").first()).toHaveAttribute("data-error", "file.coreNameTaken");
+  expect(await releaseRow(id, 1)).toBeUndefined();
+
+  await page.goto(`/admin/apps/${id}/names`);
+  await addOverride("NEXT");
+  await expect(add.getByTestId("form-saved")).toBeVisible();
+  expect(await coreOverrideNames(id)).toEqual(["next"]);
+  await expect(page.getByTestId("core-override-next")).toBeVisible();
+  await expect(page.getByTestId("dot-overrides-none"), "a core override is not a dot override").toBeVisible();
+
+  // Each code differs from the one before, so each wait sees its own submit.
+  for (const [name, code] of [
+    ["core.", "coreName.nameEnd"],
+    ["Next", "coreOverride.taken"],
+  ]) {
+    await addOverride(name);
+    await expect(add.getByTestId("form-error"), name).toHaveAttribute("data-error", code);
+  }
+  expect(await coreOverrideNames(id)).toEqual(["next"]);
+
+  await page.goto(`/admin/apps/${id}`);
+  await uploadRelease(page, { version: "1.0", file: nextZip() });
+  await expect(page).toHaveURL(new RegExp(`/admin/apps/${id}/releases/1$`));
+
+  await page.goto(`/admin/apps/${id}/names`);
+  await clickHydrated(page.getByTestId("core-override-next").getByTestId("core-override-remove"));
+  await expect(page.getByTestId("core-override-next")).toHaveCount(0);
+  expect(await coreOverrideNames(id), "a removed override leaves no row").toEqual([]);
+  await page.goto(`/admin/apps/${id}`);
+  await uploadRelease(page, { version: "2.0", file: nextZip() });
+  await expect(page.getByTestId("form-error").first()).toHaveAttribute("data-error", "file.coreNameTaken");
   expect(await releaseRow(id, 2)).toBeUndefined();
 });
 
@@ -325,6 +379,7 @@ test("revalidate reruns the upload and app checks on the stored app and zips, an
   const release = (serial: number) => page.getByTestId(`revalidate-release-${serial}`);
 
   await insertDotOverride(id, "spun");
+  await insertCoreOverride(id, "ql");
   await adminUpload(page, id, "1.0", 1);
   await page.goto(`/admin/apps/${id}`);
   await uploadRelease(page, {
@@ -334,18 +389,26 @@ test("revalidate reruns the upload and app checks on the stored app and zips, an
   await expect(page).toHaveURL(new RegExp(`/admin/apps/${id}/releases/2$`));
   await adminUpload(page, id, "3.0", 3);
   await adminUpload(page, id, "4.0", 4);
+  await page.goto(`/admin/apps/${id}`);
+  await uploadRelease(page, {
+    version: "5.0",
+    file: files.write("ql.zip", makeZip([...sampleEntries(), { name: "QL.core/core.bit", data: Buffer.from("a") }])),
+  });
+  await expect(page).toHaveURL(new RegExp(`/admin/apps/${id}/releases/5$`));
 
   await page.goto(`/admin/apps/${id}`);
   await clickHydrated(page.getByTestId("revalidate-submit"));
   await expect(result).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("revalidate-app")).toHaveAttribute("data-error", "");
-  for (const serial of [1, 2, 3, 4]) {
+  for (const serial of [1, 2, 3, 4, 5]) {
     await expect(release(serial), `release ${serial}`).toHaveAttribute("data-error", "");
   }
 
   await page.goto(`/admin/apps/${id}/names`);
   await clickHydrated(page.getByTestId("dot-override-spun").getByTestId("dot-override-remove"));
   await expect(page.getByTestId("dot-override-spun")).toHaveCount(0);
+  await clickHydrated(page.getByTestId("core-override-ql").getByTestId("core-override-remove"));
+  await expect(page.getByTestId("core-override-ql")).toHaveCount(0);
   rmSync(releaseFile(owner.username, id, 1));
   writeFileSync(releaseFile(owner.username, id, 3), "not a zip");
   await setReleaseDeleted(id, 4, true);
@@ -358,6 +421,7 @@ test("revalidate reruns the upload and app checks on the stored app and zips, an
   await expect(release(2)).toHaveAttribute("data-error", "file.dotCommandTaken");
   await expect(release(3)).toHaveAttribute("data-error", "file.notZip");
   await expect(release(4), "a deleted release is not checked").toHaveCount(0);
+  await expect(release(5)).toHaveAttribute("data-error", "file.coreNameTaken");
 
   const bare = await insertApp(owner.id, uniqueTitle("No category"));
   await page.goto(`/admin/apps/${bare}`);

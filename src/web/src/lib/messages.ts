@@ -1,3 +1,4 @@
+import type { CoreMove } from "./cores";
 import type { DotMove } from "./dotcommands";
 import type { Problem } from "./problems";
 import {
@@ -30,6 +31,10 @@ export function appLimitText(limit: number | null): string {
 
 export function dotMoveText(move: DotMove): string {
   return `${move.file} will be moved to ${move.to} on install.`;
+}
+
+export function coreMoveText(move: CoreMove): string {
+  return `${move.folder} will be installed to ${move.to} on the install drive.`;
 }
 
 export function problemMessage(problem: Problem): string {
@@ -148,13 +153,32 @@ export function problemMessage(problem: Problem): string {
     case "file.oneDirectory":
       return `All files in the zip are in one directory, ${(problem.names ?? []).join("")}. Put the files at the root of the zip, not in a directory.`;
     case "file.dotCommandTaken":
-      return `The zip has dot commands at its root whose names are reserved for the Next or for SPUN: ${(problem.names ?? []).join(", ")}`;
+      return `The zip has dot commands at its root whose names are reserved: ${(problem.names ?? []).join(", ")}`;
     case "file.dotNameEnd":
       return `These dot commands at the root of the zip have names that end with a dot or a space: ${(problem.names ?? []).join(", ")}`;
-    case "dotOverride.notReserved":
-      return "That name is not a reserved dot command name, so it needs no override.";
     case "dotOverride.taken":
       return "This app already has an override for that name.";
+    case "file.coreNameTaken":
+      return `The zip has cores at its root whose names are reserved: ${(problem.names ?? []).join(", ")}`;
+    case "file.coreNameEnd":
+      return `These cores at the root of the zip have names that end with a dot or a space: ${(problem.names ?? []).join(", ")}`;
+    case "coreOverride.taken":
+      return "This app already has an override for that core name.";
+    case "dotName.missing":
+      return "Enter a dot command name, without .dot.";
+    case "coreName.missing":
+      return "Enter a core name, without .core.";
+    case "dotName.invalidCharacters":
+    case "coreName.invalidCharacters":
+      return "A name cannot have / or \\ in it.";
+    case "dotName.length":
+    case "coreName.length":
+      return `A name can have at most ${max} characters.`;
+    case "dotName.nameEnd":
+    case "coreName.nameEnd":
+      return "A name cannot end with a dot or a space.";
+    case "reservedName.taken":
+      return "That name is reserved already.";
     case "screenshot.missing":
       return "Choose an image file to upload.";
     case "screenshot.tooLarge":

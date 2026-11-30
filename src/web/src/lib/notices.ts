@@ -1,4 +1,5 @@
 import type { AppId } from "./apps";
+import type { CoreMove } from "./cores";
 import type { DotMove } from "./dotcommands";
 
 // The admin notice mails: what happened, as plain data, and the mail text for it.
@@ -19,6 +20,7 @@ export type Notice =
       changelog: string | null;
       files: string[];
       dotMoves: DotMove[];
+      coreMoves: CoreMove[];
     }
   | { kind: "releaseEdited"; actorId: string; appId: AppId; serial: number; version: string; changes: FieldChange[] }
   | { kind: "releaseDeleted"; actorId: string; appId: AppId; serial: number; version: string }
@@ -130,6 +132,10 @@ function details(notice: Notice, app: NoticeApp | null): string[] {
         ...block(
           "Dot command moves:",
           notice.dotMoves.map((move) => `${move.file} -> ${move.to}`),
+        ),
+        ...block(
+          "Core installs:",
+          notice.coreMoves.map((move) => `${move.folder} -> ${move.to}`),
         ),
       ];
     case "releaseEdited":

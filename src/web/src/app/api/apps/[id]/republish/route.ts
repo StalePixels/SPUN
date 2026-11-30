@@ -8,5 +8,5 @@ export const POST = apiRoute<{ id: string }>({ body: "json" }, async ({ request,
     return apiProblem({ code: "app.notFound" });
   }
   const result = await republishOwnRelease(user.id, appId, async () => apiRepublishFields(await apiBody(request)));
-  return "error" in result ? apiProblem(result.error) : apiJson(201, { serial: result.serial, dotMoves: result.dotMoves });
+  return "error" in result ? apiProblem(result.error) : apiJson(201, { serial: result.serial, dotMoves: result.dotMoves, coreMoves: result.coreMoves });
 });

@@ -431,7 +431,7 @@ test("each write tool makes the change its API call makes, with the same answer 
     const again = { version: "1.1", changelog: "Again." };
     expect(await same("republish_app", (id) => ({ id, ...again }), "POST", republishPath, again, pair)).toEqual({
       isError: false,
-      body: { serial: 2, dotMoves: [] },
+      body: { serial: 2, dotMoves: [], coreMoves: [] },
     });
     for (const id of pair) {
       expect(await releaseRow(id, 2)).toMatchObject({ version: "1.1", release_date: todayUtc(), changelog: "Again.", deleted_at: null });
@@ -574,7 +574,7 @@ test("upload_release and upload_screenshot give one-time URLs that answer as the
     expect(Object.keys(release.fields)).toEqual(["file"]);
     expect(release.curl).toBe(`curl -sS -F 'file=@ZIP_PATH' '${release.url}'`);
     const uploaded = await post(release.url, zipFile);
-    expect(uploaded).toEqual({ status: 201, body: { serial: 1, dotMoves: [] } });
+    expect(uploaded).toEqual({ status: 201, body: { serial: 1, dotMoves: [], coreMoves: [] } });
     expect(await viaApi("POST", `/api/apps/${b}/releases`, releaseForm)).toEqual(uploaded);
     for (const id of pair) {
       expect(readFileSync(releaseFile(client.username, id, 1)).equals(zip)).toBe(true);
@@ -659,7 +659,7 @@ test("upload_release and upload_screenshot give one-time URLs that answer as the
     const historic = await ticket("upload_release", { id: a, version: "2.0", releaseDate: "2001-02-03", changelog: "Old one." });
     expect(await post(historic.url, { ...releaseForm, version: "9.9", releaseDate: "", changelog: "Other." })).toEqual({
       status: 201,
-      body: { serial: 2, dotMoves: [] },
+      body: { serial: 2, dotMoves: [], coreMoves: [] },
     });
     expect(await releaseRow(a, 2)).toMatchObject({ version: "2.0", release_date: "2001-02-03", changelog: "Old one." });
 
@@ -668,7 +668,7 @@ test("upload_release and upload_screenshot give one-time URLs that answer as the
     writeFileSync(zipPath, zip);
     const releaseCurl = await ticket("upload_release", { id: a, version: "3.0" });
     const curled = execFileSync("sh", ["-c", releaseCurl.curl.replace("ZIP_PATH", zipPath)], { encoding: "utf8" });
-    expect(JSON.parse(curled)).toEqual({ serial: 3, dotMoves: [] });
+    expect(JSON.parse(curled)).toEqual({ serial: 3, dotMoves: [], coreMoves: [] });
     expect(await releaseRow(a, 3)).toMatchObject({ version: "3.0", release_date: todayUtc(), changelog: null });
 
     // A URL stops working when the user disconnects the client that got it.

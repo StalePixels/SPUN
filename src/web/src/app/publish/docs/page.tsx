@@ -29,9 +29,16 @@ export default async function PublishDocs() {
         <li>
           A dot command is a file at the root of the zip whose name ends <code>.dot</code>, in any case. After the Next
           installs or updates the app, <code>.spun</code> moves it to <code>C:/dot/</code> without the extension:{" "}
-          <code>wifi.dot</code> goes to <code>C:/dot/wifi</code>. The names of the dot commands the Next already has,
-          and <code>spun</code>, are reserved: a zip with such a dot command is refused, unless an admin has given
+          <code>wifi.dot</code> goes to <code>C:/dot/wifi</code>. Admins keep a list of reserved dot command names,
+          such as <code>ls</code> and <code>spun</code>: a zip with such a dot command is refused, unless an admin has given
           the app an override for that name.
+        </li>
+        <li>
+          A core is a folder at the root of the zip whose name ends <code>.core</code>, in any case. After the Next
+          installs or updates the app, <code>.spun</code> puts what is in it in <code>/machines/</code> on the drive the
+          app installs to, without the extension: <code>MyCore.core/core.bit</code> goes to{" "}
+          <code>/machines/MyCore/core.bit</code>. Admins keep a list of reserved core names, such as{" "}
+          <code>next</code>: a zip with such a core is refused, unless an admin has given the app an override for that name.
         </li>
       </ul>
       <h2 className="h5 mt-4">Make the zip</h2>

@@ -1,10 +1,12 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, max } from "drizzle-orm";
-import { appDepends, apps, dotOverrides, releases, users } from "@/db/schema";
+import { appDepends, apps, coreOverrides, dotOverrides, releases, reservedNames, users } from "@/db/schema";
 import { ownedApp, type AppBinStore, type AppId } from "./apps";
 import { db } from "./db";
+import { checkCoreMoves, coreMoves, type CoreMove } from "./cores";
 import { checkDotMoves, dotMoves, type DotMove } from "./dotcommands";
 import type { Problem } from "./problems";
+import type { NameLists } from "./reservednames";
 import {
   checkChangelog,
   checkReleaseDate,
@@ -31,6 +33,7 @@ export type Upload = {
   data: Buffer;
   files: string[];
   dotMoves: DotMove[];
+  coreMoves: CoreMove[];
 };
 
 export type UploadFile = { name: string; data: Buffer };
@@ -45,8 +48,11 @@ export type OwnReleaseView = {
   path: string;
   files: string[] | null;
   dotMoves: DotMove[];
+  coreMoves: CoreMove[];
   depends: string[];
 };
+
+export type UploadNames = { reserved: NameLists; overrides: NameLists };
 
 export type UploadCheck = { ok: true; upload: Upload } | { ok: false; error: Problem };
 
@@ -55,7 +61,7 @@ export async function checkUpload(
   releaseDate: string,
   changelog: string,
   file: UploadFile | null,
-  overrides: string[],
+  names: UploadNames,
   maxBytes: number,
 ): Promise<UploadCheck> {
   const versionError = checkVersion(version);
@@ -81,19 +87,50 @@ export async function checkUpload(
     return { ok: false, error: zip.error };
   }
   const moves = dotMoves(zip.entries);
-  const clash = checkDotMoves(moves, overrides);
+  const clash = checkDotMoves(moves, names.reserved.dot, names.overrides.dot);
   if (clash) {
     return { ok: false, error: clash };
   }
+  const cores = coreMoves(zip.entries);
+  const coreClash = checkCoreMoves(cores, names.reserved.core, names.overrides.core);
+  if (coreClash) {
+    return { ok: false, error: coreClash };
+  }
   return {
     ok: true,
-    upload: { version, day: date.day, changelog: log.changelog, data: file.data, files: zip.entries, dotMoves: moves },
+    upload: {
+      version,
+      day: date.day,
+      changelog: log.changelog,
+      data: file.data,
+      files: zip.entries,
+      dotMoves: moves,
+      coreMoves: cores,
+    },
   };
 }
 
-export async function appDotOverrides(appId: AppId): Promise<string[]> {
-  const rows = await db().select({ name: dotOverrides.name }).from(dotOverrides).where(eq(dotOverrides.appId, appId));
-  return rows.map((row) => row.name);
+export async function reservedNameTable(): Promise<NameLists> {
+  const rows = await db()
+    .select({ kind: reservedNames.kind, name: reservedNames.name })
+    .from(reservedNames)
+    .orderBy(asc(reservedNames.name));
+  return {
+    dot: rows.filter((row) => row.kind === "dot").map((row) => row.name),
+    core: rows.filter((row) => row.kind === "core").map((row) => row.name),
+  };
+}
+
+export async function uploadNames(appId: AppId): Promise<UploadNames> {
+  const dot = await db().select({ name: dotOverrides.name }).from(dotOverrides).where(eq(dotOverrides.appId, appId));
+  const core = await db()
+    .select({ name: coreOverrides.name })
+    .from(coreOverrides)
+    .where(eq(coreOverrides.appId, appId));
+  return {
+    reserved: await reservedNameTable(),
+    overrides: { dot: dot.map((row) => row.name), core: core.map((row) => row.name) },
+  };
 }
 
 export async function uploadRate(userId: string): Promise<Problem | null> {
@@ -116,7 +153,7 @@ export async function uploadOwnRelease(
   userId: string,
   appId: AppId,
   readForm: () => Promise<FormData>,
-): Promise<{ error: Problem } | { serial: number; dotMoves: DotMove[] }> {
+): Promise<{ error: Problem } | { serial: number; dotMoves: DotMove[]; coreMoves: CoreMove[] }> {
   if (!(await ownedApp(userId, appId))) {
     return { error: { code: "app.notFound" } };
   }
@@ -130,7 +167,7 @@ export async function uploadOwnRelease(
     formText(form, "releaseDate"),
     formText(form, "changelog"),
     await formFile(form.get("file")),
-    await appDotOverrides(appId),
+    await uploadNames(appId),
     await uploadLimit(userId),
   );
   if (!checked.ok) {
@@ -141,7 +178,7 @@ export async function uploadOwnRelease(
     return result;
   }
   notifyRelease(userId, appId, result.serial, checked.upload);
-  return { serial: result.serial, dotMoves: checked.upload.dotMoves };
+  return { serial: result.serial, dotMoves: checked.upload.dotMoves, coreMoves: checked.upload.coreMoves };
 }
 
 // A new release from the zip of the latest live release, with today's date. It is checked as an upload is.
@@ -149,7 +186,7 @@ export async function republishOwnRelease(
   userId: string,
   appId: AppId,
   readFields: () => Promise<{ version: string; changelog: string }>,
-): Promise<{ error: Problem } | { serial: number; dotMoves: DotMove[] }> {
+): Promise<{ error: Problem } | { serial: number; dotMoves: DotMove[]; coreMoves: CoreMove[] }> {
   if (!(await ownedApp(userId, appId))) {
     return { error: { code: "app.notFound" } };
   }
@@ -175,7 +212,7 @@ export async function republishOwnRelease(
     "",
     fields.changelog,
     { name: releaseFileName(appId, latest.serial), data },
-    await appDotOverrides(appId),
+    await uploadNames(appId),
     await uploadLimit(userId),
   );
   if (!checked.ok) {
@@ -186,7 +223,7 @@ export async function republishOwnRelease(
     return result;
   }
   notifyRelease(userId, appId, result.serial, checked.upload);
-  return { serial: result.serial, dotMoves: checked.upload.dotMoves };
+  return { serial: result.serial, dotMoves: checked.upload.dotMoves, coreMoves: checked.upload.coreMoves };
 }
 
 export function notifyRelease(actorId: string, appId: AppId, serial: number, upload: Upload): void {
@@ -200,6 +237,7 @@ export function notifyRelease(actorId: string, appId: AppId, serial: number, upl
     changelog: upload.changelog,
     files: upload.files,
     dotMoves: upload.dotMoves,
+    coreMoves: upload.coreMoves,
   });
 }
 
@@ -369,6 +407,7 @@ export async function ownReleaseView(
       path: `/${user.username}/${releaseFileName(appId, serial)}`,
       files: zip?.ok ? zip.entries : null,
       dotMoves: zip?.ok ? dotMoves(zip.entries) : [],
+      coreMoves: zip?.ok ? coreMoves(zip.entries) : [],
       depends: dependsOf(release.depends),
     },
   };

@@ -26,6 +26,7 @@ import {
   termsState,
   TERMS_MAX,
   checkInstallDir,
+  checkCategoryInstallDir,
   checkRequiredInstallDir,
   parseSpecificity,
   suggestInstallDir,
@@ -460,6 +461,16 @@ describe("checkRequiredInstallDir", () => {
   });
 });
 
+describe("checkCategoryInstallDir", () => {
+  it("allows the root, and passes the rest through checkRequiredInstallDir", () => {
+    expect(checkCategoryInstallDir(" / ")).toEqual({ ok: true, installDir: "/" });
+    expect(checkCategoryInstallDir("\\")).toEqual({ ok: true, installDir: "/" });
+    expect(checkCategoryInstallDir(" ")).toEqual({ ok: false, error: { code: "installDir.missing" } });
+    expect(checkCategoryInstallDir("cores/")).toEqual({ ok: true, installDir: "/cores" });
+    expect(checkCategoryInstallDir("/machines")).toEqual({ ok: false, error: { code: "installDir.banned" } });
+  });
+});
+
 describe("parseSpecificity", () => {
   it("reads a whole number, and empty as 0", () => {
     expect(parseSpecificity(" 3 ")).toEqual({ ok: true, specificity: 3 });
@@ -517,6 +528,13 @@ describe("suggestInstallDir", () => {
     expect(suggestInstallDir(deep, "Manic Miner Two")).toBe(`/${"d".repeat(56)}/manic`);
     const full = [{ installDir: `/${"d".repeat(63)}`, specificity: 1 }];
     expect(suggestInstallDir(full, "Manic Miner")).toBe(`/${"d".repeat(63)}`);
+  });
+
+  it("puts the slug at the root for a category with the root as its path", () => {
+    const root = [{ installDir: "/", specificity: 65535 }];
+    expect(suggestInstallDir(root, "Atari ST")).toBe("/atari-st");
+    expect(suggestInstallDir(root, "x".repeat(70))).toBe(`/${"x".repeat(63)}`);
+    expect(suggestInstallDir(root, "!!!")).toBeNull();
   });
 });
 

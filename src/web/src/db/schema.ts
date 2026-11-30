@@ -17,6 +17,7 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 import type { AppId } from "../lib/apps";
+import { NAME_KINDS, NAME_MAX } from "../lib/reservednames";
 import { VISIBILITIES } from "../lib/rules";
 
 // Property names must match what @auth/drizzle-adapter expects.
@@ -146,9 +147,34 @@ export const terms = mysqlTable("terms", {
   deletedAt: timestamp("deleted_at"),
 });
 
+// A dot command or core name that no release may install, unless its app has an override. Admins keep the list.
+export const reservedNames = mysqlTable(
+  "reserved_names",
+  {
+    kind: mysqlEnum("kind", NAME_KINDS).notNull(),
+    name: varchar("name", { length: NAME_MAX }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.name] })],
+);
+
 // A reserved dot command name that the app may ship. Only an admin adds or removes one.
 export const dotOverrides = mysqlTable(
   "dot_overrides",
+  {
+    appId: char("app_id", { length: 6 })
+      .$type<AppId>()
+      .notNull()
+      .references(() => apps.id),
+    name: varchar("name", { length: 16 }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.name] })],
+);
+
+// A reserved core name (a folder in /machines) that the app may ship. Only an admin adds or removes one.
+export const coreOverrides = mysqlTable(
+  "core_overrides",
   {
     appId: char("app_id", { length: 6 })
       .$type<AppId>()

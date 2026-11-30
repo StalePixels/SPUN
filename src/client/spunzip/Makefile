@@ -1,5 +1,5 @@
 # .spunzip: SPUN's unzipper (../unzip) on its own, with the stock .UNZIP's switches.
-# UNZIP_NO_DOTS leaves out .spun's install of .dot files into C:/dot.
+# UNZIP_NO_DOTS leaves out .spun's install of .dot files into C:/dot and of .core folders into /machines.
 UNZIP := ../unzip
 UNZIP_BANK ?= 33
 BUILD_DIR ?= ./BUILD

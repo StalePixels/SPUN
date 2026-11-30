@@ -6,7 +6,7 @@ import { appCategoryList } from "./categories";
 import { db } from "./db";
 import { formatMinCore } from "./mincore";
 import type { Problem } from "./problems";
-import { appDotOverrides, checkUpload } from "./releases";
+import { checkUpload, uploadNames } from "./releases";
 import { releaseFileName, uploadLimitBytes } from "./rules";
 import { readRelease, releasePath } from "./storage";
 
@@ -31,7 +31,7 @@ export async function revalidateApp(appId: AppId): Promise<AppRevalidation | nul
     categories: (await appCategoryList(appId)).map((category) => category.id),
     visibility: app.visibility,
   });
-  const overrides = await appDotOverrides(appId);
+  const names = await uploadNames(appId);
   const rows = await db()
     .select()
     .from(releases)
@@ -45,7 +45,7 @@ export async function revalidateApp(appId: AppId): Promise<AppRevalidation | nul
       release.releaseDate,
       release.changelog ?? "",
       data ? { name: releaseFileName(appId, release.serial), data } : null,
-      overrides,
+      names,
       uploadLimitBytes(app.ownerUploadLimitMb),
     );
     results.push({ serial: release.serial, version: release.version, error: checked.ok ? null : checked.error });

@@ -197,6 +197,11 @@ export function checkRequiredInstallDir(input: string): RequiredInstallDirCheck 
   return { ok: true, installDir: dir.installDir };
 }
 
+// A category may have the root as its directory: its apps are then suggested /<title>.
+export function checkCategoryInstallDir(input: string): RequiredInstallDirCheck {
+  return /^[/\\]+$/.test(input.trim()) ? { ok: true, installDir: "/" } : checkRequiredInstallDir(input);
+}
+
 export const ALIAS_MAX = 16;
 
 const ALIAS_CHAR = /[a-z0-9_-]/;
@@ -360,8 +365,12 @@ export function suggestInstallDir(chosen: PathCategory[], title: string): string
   if (best === null) {
     return null;
   }
-  const slug = installDirSlug(title).slice(0, Math.max(0, INSTALL_DIR_MAX - best.installDir.length - 1)).replace(/-+$/, "");
-  return slug === "" ? best.installDir : `${best.installDir}/${slug}`;
+  const base = best.installDir === "/" ? "" : best.installDir;
+  const slug = installDirSlug(title).slice(0, Math.max(0, INSTALL_DIR_MAX - base.length - 1)).replace(/-+$/, "");
+  if (slug === "") {
+    return base === "" ? null : base;
+  }
+  return `${base}/${slug}`;
 }
 
 export type CategoryChoice = { ok: true; ids: number[] } | { ok: false; error: Problem };

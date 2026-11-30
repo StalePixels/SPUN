@@ -56,6 +56,24 @@ const settings = [
   },
 ];
 
+// The reserved names of sql/0.9.4.sql, as the production database has them.
+const reservedNames = {
+  dot: [
+    "$", "BACKOFF", "BACKON", "BAS2TXT", "BMP2SPR", "BMPCONV", "BMPLOAD", "BROWSE", "BROWSEPREFS", "CD",
+    "CHMOD", "CLEAR", "CONFIG", "CORE", "COWSAY", "CP", "CPM", "CRC32", "DATE", "DEFRAG", "DISPLAYEDGE",
+    "DZX7", "ECHO", "EDITPREFS", "ESPBAUD", "ESPUPDATE", "EXTRACT", "FIND", "GUIDE", "HTTP", "I2CSCAN",
+    "INSTALL", "LFN", "LS", "LSTAP", "MAKELNK", "MAKERUN", "MAKETBU", "MEM", "METADATA", "MKDATA", "MKDIR",
+    "MKSWAP", "MORE", "MV", "NBNGET", "NDAWPLAY", "NEXLOAD", "NEXTVER", "NXMOD", "NXTP", "NextPiUI", "PI2C",
+    "PIGET", "PIPUT", "PIVER", "PLAYPT3", "PLAYVID", "PS2MODE", "QE", "RET", "RM", "RMDIR", "RUN",
+    "SHOWSIMG", "SPREDIT", "SPUI", "STRINGS", "TAPEIN", "TAPEOUT", "TCPPING", "TESTSPR", "TIME", "TOSPRRAM",
+    "TXT2BAS", "UART", "UNINSTALL", "UNZIP", "UUENCODE", "XPER", "asm", "bfind", "boot", "dontrun", "ed",
+    "loadraw", "pisend", "playaky9", "playraw", "playwav", "term", "zed",
+  ],
+  core: [
+    "next", "ql", "ql1024",
+  ],
+};
+
 // The terms must always have a live version, so the reset makes the first one.
 const terms = {
   text: "The SPUN terms and conditions.",
@@ -95,6 +113,11 @@ try {
       description,
       value,
     ]);
+  }
+  for (const [kind, names] of Object.entries(reservedNames)) {
+    for (const name of names) {
+      await connection.query("insert into reserved_names (kind, name) values (?, ?)", [kind, name]);
+    }
   }
   await connection.query("insert into terms (text, text_html, published, publish_at) values (?, ?, true, now())", [
     terms.text,

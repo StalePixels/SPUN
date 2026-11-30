@@ -15,6 +15,8 @@
 static zip_t *archive;
 static zip_int64_t entries;
 static char path[256];
+static const char *dir;
+static uint16_t dir_base;
 static uint16_t dir_len;
 static char dot[256];
 static unsigned char buffer[8192];
@@ -65,6 +67,9 @@ static unsigned char entry_name(zip_uint64_t index) {
     size_t name_len;
 
     if (!name) return zip_result(zip_error_code_zip(zip_get_error(archive)));
+    memcpy(path, dir, dir_base);
+    dir_len = dir_base;
+    path[dir_len] = '/';
     name_len = strlen(name);
     if (name_len == 0 || dir_len + 1 + name_len >= sizeof(path)) return UNZIP_E_PATH;
     memcpy(path + dir_len + 1, name, name_len + 1);
@@ -101,6 +106,25 @@ static bool dot_target(void) {
     if (len < 5 || strpbrk(name, "/\\") || strcasecmp(name + len - 4, ".dot")) return false;
     snprintf(dot, sizeof(dot), "C:/dot/%.*s", (int)(len - 4), name);
     return true;
+}
+
+// The same rule as unzip.c: a folder at the root of the zip that ends .core goes to /machines on the install
+// drive without its extension. entry_name puts the install directory back
+static unsigned char core_entry(void) {
+    char *name = path + dir_len + 1;
+    char *end = strpbrk(name, "/\\");
+    uint16_t drive = dir_len >= 2 && path[1] == ':' ? 2 : 0;
+    size_t len;
+
+    if (!end || end - name < 6 || strncasecmp(end - 5, ".core", 5)) return UNZIP_OK;
+    len = strlen(end) + 1;
+    memmove(end - 5, end, len);
+    len += end - 5 - name;
+    if (drive + 10 + len > sizeof(path)) return UNZIP_E_PATH;
+    memmove(path + drive + 10, name, len);
+    memcpy(path + drive, "/machines/", 10);
+    dir_len = drive;
+    return UNZIP_OK;
 }
 
 static unsigned char check_existing(void) {
@@ -191,11 +215,10 @@ unsigned char unzip(const char *zip_path, const char *dir_path, unsigned char fl
     zip_int64_t e;
 
     overwrite_all = flags & UNZIP_YES;
-    dir_len = strlen(dir_path);
-    while (dir_len && dir_path[dir_len - 1] == '/') dir_len--;
-    if (dir_len + 2 >= sizeof(path)) return UNZIP_E_PATH;
-    memcpy(path, dir_path, dir_len);
-    path[dir_len] = '/';
+    dir = dir_path;
+    dir_base = strlen(dir_path);
+    while (dir_base && dir_path[dir_base - 1] == '/') dir_base--;
+    if (dir_base + 2 >= sizeof(path)) return UNZIP_E_PATH;
 
     errno = 0;
     fd = esxdos_f_open(zip_path, ESXDOS_MODE_R);
@@ -212,10 +235,12 @@ unsigned char unzip(const char *zip_path, const char *dir_path, unsigned char fl
     for (e = 0; r == UNZIP_OK && e < entries; e++) {
         r = entry_name(e);
         if (r == UNZIP_OK) r = check_entry(e);
+        if (r == UNZIP_OK) r = core_entry();
         if (r == UNZIP_OK) r = check_existing();
     }
     for (e = 0; r == UNZIP_OK && e < entries; e++) {
         r = entry_name(e);
+        if (r == UNZIP_OK) r = core_entry();
         if (r == UNZIP_OK) r = extract_entry(e);
     }
     for (e = 0; r == UNZIP_OK && e < entries; e++) {

@@ -59,7 +59,11 @@ You can upload 20 files an hour, releases and screenshots together, or your own 
 
 ### Dot commands
 
-A file at the root of the zip with a name ending `.dot` is a dot command. After the Next unpacks the app, `.spun` moves it to `C:/dot/` without the extension. The names of the dot commands the Next already has, and `spun`, are reserved. The site refuses a zip with a dot command of a reserved name. If your app needs one, ask an admin to give the app an override for that name.
+A file at the root of the zip with a name ending `.dot` is a dot command. After the Next unpacks the app, `.spun` moves it to `C:/dot/` without the extension. Admins keep a list of reserved dot command names, such as `ls` and `spun`. The site refuses a zip with a dot command of a reserved name. If your app needs one, ask an admin to give the app an override for that name.
+
+### Cores
+
+A folder at the root of the zip with a name ending `.core` is a core. When the Next unpacks the app, `.spun` puts what is in that folder in `/machines/` on the drive the app installs to, in a folder named without the extension: `MyCore.core/core.bit` goes to `/machines/MyCore/core.bit`. Admins keep a list of reserved core names, such as `next`. The site refuses a zip with a core of a reserved name. If your app needs one, ask an admin to give the app an override for that name.
 
 ### Dependencies
 
