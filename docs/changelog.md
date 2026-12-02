@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.4 - Unreleased
+## 0.9.4 - 20261202
 
 ### CMS
 
