@@ -3116,6 +3116,8 @@ CopySplit:	push bc
 		ld c,l
 		ld b,h
 		call WriteBlock
+		; WriteBlock returns de = source end when it flushes; CopySlow needs the destination
+		ld de,(OutputBufPos)
 		pop bc
 		ld hl,OutputBuffer
 		ld a,b

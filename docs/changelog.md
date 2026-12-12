@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5 - Unreleased
+
+### `.spun`
+
+- Fixed a hang while unzipping some large files.
+
 ## 0.9.4 - 20261202
 
 ### CMS
