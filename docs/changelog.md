@@ -2,6 +2,10 @@
 
 ## 0.9.5 - Unreleased
 
+### CMS
+
+- A zip with only dot commands and cores at its root is refused.
+
 ### `.spun`
 
 - Fixed a hang while unzipping some large files.

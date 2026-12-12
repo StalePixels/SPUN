@@ -238,6 +238,16 @@ test("a zip with all its files in one directory is refused, naming it", async ({
   await expect(page.getByTestId("form-error")).toContainText("mygame");
 });
 
+test("a zip with only dot commands and cores at its root is refused", async ({ page, apps }) => {
+  const id = await apps.create("OnlyMoves");
+  const zip = makeZip([
+    { name: "MYTOOL.DOT", data: Buffer.from("a") },
+    { name: "MyCore.core/core.bit", data: Buffer.from("a") },
+  ]);
+  await uploadRelease(page, { version: "1.0", file: files.write("onlymoves.zip", zip) });
+  await expectRefused(page, id, "file.installEmpty");
+});
+
 test("a zip over 16 MB unpacked is refused", async ({ page, apps }) => {
   const id = await apps.create("Unpacked");
   const zip = makeZip([{ name: "A.BIN", data: Buffer.from("a"), usize: 16 * 1024 * 1024 + 1 }]);

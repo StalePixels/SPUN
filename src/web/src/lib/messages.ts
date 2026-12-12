@@ -152,6 +152,8 @@ export function problemMessage(problem: Problem): string {
       return `The zip has macOS files that the Next does not need (__MACOSX/, .DS_Store, ._ files). Make the zip again without them: ${(problem.names ?? []).join(", ")}`;
     case "file.oneDirectory":
       return `All files in the zip are in one directory, ${(problem.names ?? []).join("")}. Put the files at the root of the zip, not in a directory.`;
+    case "file.installEmpty":
+      return "The zip has only dot commands and cores at its root. SPUN moves them to C:/dot and /machines, which leaves the app's own directory empty. Add the app's own files.";
     case "file.dotCommandTaken":
       return `The zip has dot commands at its root whose names are reserved: ${(problem.names ?? []).join(", ")}`;
     case "file.dotNameEnd":

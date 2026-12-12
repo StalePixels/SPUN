@@ -54,7 +54,8 @@ export type NextZip = { ok: true; entries: string[] } | { ok: false; error: ZipP
 
 // The rules of the Next's unzipper (src/client/unzip/unzip.c), applied to the
 // raw records in its order, plus entry names in printable ASCII that FAT allows,
-// no macOS files, and files at the root rather than in one parent directory.
+// no macOS files, and files at the root rather than in one parent directory
+// (a lone .core folder is checked as a core).
 // The names are the raw central directory names the unzipper uses.
 export function readNextZip(data: Buffer): NextZip {
   const fail = (error: ZipProblem | Problem): NextZip => ({ ok: false, error });
@@ -118,7 +119,7 @@ export function readNextZip(data: Buffer): NextZip {
   if (twoNames.length > 0) return fail({ code: "file.twoNames", names: [...new Set(twoNames)] });
   if (badNames.length > 0) return fail({ code: "file.badNames", names: [...new Set(badNames)] });
   const tops = new Set(entries.map((name) => name.split(/[/\\]/)[0].toLowerCase()));
-  if (tops.size === 1 && entries.every((name) => /[/\\]/.test(name))) {
+  if (tops.size === 1 && !/^.+\.core$/i.test([...tops][0]) && entries.every((name) => /[/\\]/.test(name))) {
     return fail({ code: "file.oneDirectory", names: [entries[0].split(/[/\\]/)[0]] });
   }
   return { ok: true, entries };

@@ -5,6 +5,7 @@ import { ownedApp, type AppBinStore, type AppId } from "./apps";
 import { db } from "./db";
 import { checkCoreMoves, coreMoves, type CoreMove } from "./cores";
 import { checkDotMoves, dotMoves, type DotMove } from "./dotcommands";
+import { installDirEmpty } from "./installdir";
 import type { Problem } from "./problems";
 import type { NameLists } from "./reservednames";
 import {
@@ -95,6 +96,9 @@ export async function checkUpload(
   const coreClash = checkCoreMoves(cores, names.reserved.core, names.overrides.core);
   if (coreClash) {
     return { ok: false, error: coreClash };
+  }
+  if (installDirEmpty(zip.entries, moves, cores)) {
+    return { ok: false, error: { code: "file.installEmpty" } };
   }
   return {
     ok: true,

@@ -312,4 +312,8 @@ describe("zip check", () => {
     expect((await check(makeZip({ "GAME/MAIN.BAS": Buffer.from("a"), "TOOLS/A.TXT": Buffer.from("b") }))).ok).toBe(true);
     expect((await check(makeZip({ "MAIN.BAS": Buffer.from("a") }))).ok).toBe(true);
   });
+
+  it("leaves a zip that is one .core folder to the core rules", async () => {
+    expect((await check(makeZip({ "MyCore.core/": Buffer.alloc(0), "MyCore.core/core.bit": Buffer.from("a") }))).ok).toBe(true);
+  });
 });

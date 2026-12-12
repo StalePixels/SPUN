@@ -72,6 +72,7 @@ export type ProblemCode =
   | "file.unpackedTooLarge"
   | "file.macFiles"
   | "file.oneDirectory"
+  | "file.installEmpty"
   | "screenshot.missing"
   | "screenshot.tooLarge"
   | "screenshot.notImage"

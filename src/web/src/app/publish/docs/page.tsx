@@ -40,6 +40,10 @@ export default async function PublishDocs() {
           <code>/machines/MyCore/core.bit</code>. Admins keep a list of reserved core names, such as{" "}
           <code>next</code>: a zip with such a core is refused, unless an admin has given the app an override for that name.
         </li>
+        <li>
+          A zip with only dot commands and cores at its root is refused: <code>.spun</code> moves all of them out, which
+          leaves the app&apos;s own directory empty.
+        </li>
       </ul>
       <h2 className="h5 mt-4">Make the zip</h2>
       <p>

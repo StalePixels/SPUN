@@ -65,6 +65,8 @@ A file at the root of the zip with a name ending `.dot` is a dot command. After 
 
 A folder at the root of the zip with a name ending `.core` is a core. When the Next unpacks the app, `.spun` puts what is in that folder in `/machines/` on the drive the app installs to, in a folder named without the extension: `MyCore.core/core.bit` goes to `/machines/MyCore/core.bit`. Admins keep a list of reserved core names, such as `next`. The site refuses a zip with a core of a reserved name. If your app needs one, ask an admin to give the app an override for that name.
 
+The site refuses a zip with only dot commands and cores at its root: `.spun` moves all of them out, which leaves the app's own directory empty.
+
 ### Dependencies
 
 An app can depend on other apps on SPUN, yours or another publisher's. Before `.spun` installs or updates your app, it installs each dependency that is not installed, and updates each one that has a newer release. It does the same for the dependencies of a dependency. An app with no files of its own and only dependencies works as a group: one install gets them all. Give such an app a small zip, for example a text file that says what the group holds.

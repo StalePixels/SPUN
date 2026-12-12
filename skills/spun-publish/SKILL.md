@@ -113,7 +113,7 @@ The CMS also refuses a zip with a name that is not printable ASCII (space to `}`
 
 The Next reads only the name stored in each entry. Some zip tools add a second, Unicode name (the Info-ZIP Unicode Path field). The CMS refuses an entry whose second name differs from its own (`file.twoNames`), and lists those entries in `names`. Plain ASCII names never need one.
 
-The files go at the root of the zip. The CMS refuses a zip whose entries are all inside one top-level directory, such as `mygame/` (`file.oneDirectory`), and gives that directory in `names`. Zip the contents of the directory, not the directory itself.
+The files go at the root of the zip. The CMS refuses a zip whose entries are all inside one top-level directory that is not a `.core` folder, such as `mygame/` (`file.oneDirectory`), and gives that directory in `names`. Zip the contents of the directory, not the directory itself.
 
 The CMS refuses a zip with macOS files: anything in a `__MACOSX` directory, a `.DS_Store` file, or a file whose name starts with `._`, at any depth (`file.macFiles`). The error lists them in `names`, with a `__MACOSX` directory once. On macOS, run this inside the directory to leave them out: `zip -r -X ../mygame.zip . -x '*.DS_Store' '*__MACOSX*' '._*' '*/._*'`.
 
@@ -136,6 +136,10 @@ Admins keep a list of reserved core names, such as `next`. The CMS refuses a zip
 The CMS also refuses a root `.core` folder whose name ends with a dot or a space before `.core`, such as `next .core` (`file.coreNameEnd`). The error lists those names in `names`.
 
 When the CMS accepts the release, the answer lists each core in `coreMoves`, as `{ folder, to }`. `to` has no drive letter: the drive is the one the app installs to. Tell the user about each one.
+
+### Something must stay in the install directory
+
+The CMS refuses a zip with only dot commands and cores at its root (`file.installEmpty`): SPUN moves all of them out, which leaves the app's own directory empty. The zip needs at least one other file or directory, such as a README.
 
 ## The upload limit
 
