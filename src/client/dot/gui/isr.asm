@@ -11,6 +11,8 @@ PUBLIC _mouse_btn
 PUBLIC _mouse_last_x
 PUBLIC _mouse_last_y
 PUBLIC _ptr_hide
+PUBLIC pad_on
+PUBLIC pad_last
 
 ; 16 vectors at the top of main memory, so on a 32-byte boundary, and the mouse
 ; variables below them; the stack starts below those (REGISTER_SP = $BFD8)
@@ -27,6 +29,9 @@ defc POINTER_PATTERN = 63
 ; Rows 1-30 of the tilemap: rows 0 and 31 are outside the picture on a 60 Hz display
 defc POINTER_TOP = 8
 defc POINTER_BOTTOM = 247
+; Frames a held direction waits before it repeats, then between repeats
+defc PAD_DELAY = 20
+defc PAD_REPEAT = 4
 
 _isr_ula:
    push af
@@ -115,6 +120,10 @@ y_set:
    in a,(c)
    ld (_mouse_btn),a
 
+   ld a,(pad_on)
+   or a
+   call nz,pad
+
    ld bc,$303B
    xor a
    out (c),a
@@ -140,4 +149,84 @@ moved:
    ld (_ptr_hide),a
    pop af
    ret
+
+; Joystick 1 as a mouse: a direction moves the pointer half a tilemap cell, 2 pixels across or 4
+; down, and B or C presses the left button. The port is active high, the mouse buttons active low
+pad:
+   ld bc,$001F
+   in a,(c)
+   ld e,a
+   and $30
+   jr z,pad_dir
+   ld hl,_mouse_btn
+   res 1,(hl)
+pad_dir:
+   ld a,e
+   and $0F
+   ld hl,pad_last
+   cp (hl)
+   ld (hl),a
+   jr z,pad_held
+   or a
+   ret z
+   ld a,PAD_DELAY
+   ld (pad_wait),a
+   jr pad_step
+pad_held:
+   or a
+   ret z
+   ld hl,pad_wait
+   dec (hl)
+   ret nz
+   ld (hl),PAD_REPEAT
+pad_step:
+   call moved
+   ld hl,(_ptr_x)
+   bit 0,e
+   jr z,pad_left
+   ld bc,2
+   add hl,bc
+   ld bc,320
+   push hl
+   or a
+   sbc hl,bc
+   pop hl
+   jr c,pad_x
+   ld hl,319
+   jr pad_x
+pad_left:
+   bit 1,e
+   jr z,pad_x
+   ld bc,-2
+   add hl,bc
+   jr c,pad_x
+   ld hl,0
+pad_x:
+   ld (_ptr_x),hl
+
+   ld a,(_ptr_y)
+   bit 2,e
+   jr z,pad_up
+   add a,4
+   cp POINTER_BOTTOM + 1
+   jr c,pad_y
+   ld a,POINTER_BOTTOM
+   jr pad_y
+pad_up:
+   bit 3,e
+   jr z,pad_y
+   sub 4
+   cp POINTER_TOP
+   jr nc,pad_y
+   ld a,POINTER_TOP
+pad_y:
+   ld (_ptr_y),a
+   ret
+
+SECTION bss_user
+
+; Set by im2_on when NR 0x05 puts joystick 1 on port 0x1F
+pad_on:   defb 0
+pad_last: defb 0
+pad_wait: defb 0
 

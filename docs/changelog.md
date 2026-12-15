@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### `.spun`
+
+- A Mega Drive pad moves the pointer in steps of half a character; B
+  and C click.
+
 ## 0.9.5 - 20261212
 
 ### CMS
