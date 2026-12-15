@@ -3,8 +3,8 @@
 
 bool tilemapIn;
 
-// Tile definitions 32-255 (0-31 would be the system variables) and the 80x32 map (NR 0x6F, 0x6E)
-static const struct bank5_area tileAreas[TILE_AREAS] = { { 0x5D00, 224 * 8 }, { 0x6C00, GUI_COLUMNS * GUI_ROWS * 2 } };
+// Tile definitions 30-255 (0-29 would be NextZXOS's data) and the 80x32 map (NR 0x6F, 0x6E)
+static const struct bank5_area tileAreas[TILE_AREAS] = { { 0x5CF0, 226 * 8 }, { 0x6C00, GUI_COLUMNS * GUI_ROWS * 2 } };
 
 bool tiles_give(void) {
     if(!tilemapIn) return false;

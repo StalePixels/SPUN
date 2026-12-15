@@ -4,8 +4,9 @@ import mysql, { type RowDataPacket } from "mysql2/promise";
 // The catalogue for the MAME tests of the .spun GUI (src/client/test/mame-gui.sh
 // and mame-app.sh): more public apps than one SPLIST page holds, owned by the e2e
 // client and admin, with release rows (no zip) and set download counts. gui024,
-// the newest, has three releases with changelogs for the app page test; the
-// others have one release each. gui024 is also in four of the categories that the
+// the newest, has three releases with changelogs for the app page test; gui022
+// has twelve, more than the app page shows, for its scrollbar; the others have
+// one release each. gui024 is also in four of the categories that the
 // reset seeds, and gui003, gui005, gui011 and gui024 are in Games. "add" puts them in
 // the e2e database, after removing any left from an earlier run; "remove" takes
 // them out again. The ids are fixed, so a later run finds them.
@@ -47,6 +48,15 @@ function releases(n: number, two: string): GuiRelease[] {
   // 16 characters is the longest version.
   const version = n === 5 ? "2026.10.02-beta1" : `1.${n}`;
   const latest = { version, date: `2026-01-${two}` };
+  if (n === 22) {
+    const older = Array.from({ length: 11 }, (_, index) => ({
+      serial: index + 1,
+      version: `0.${index + 1}`,
+      date: `2025-12-${String(index + 1).padStart(2, "0")}`,
+      changelog: null,
+    }));
+    return [...older, { serial: 12, ...latest, changelog: null }];
+  }
   if (n !== 24) {
     return [{ serial: 1, ...latest, changelog: null }];
   }

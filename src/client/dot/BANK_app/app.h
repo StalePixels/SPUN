@@ -33,6 +33,13 @@ struct gui_button;
 #define REL_HEAD_ROW        TEXT_ROW
 #define REL_ROW             (REL_HEAD_ROW + 1)
 #define REL_ROWS            (TEXT_END - REL_ROW)
+#define REL_SCROLLS         (releaseRows > REL_ROWS)
+#define REL_SEL_WIDTH       (REL_BAR_WIDTH - REL_SCROLLS)
+#define REL_SCROLL_COL      (GUI_COLUMNS - 1)
+#define REL_SCROLL_UP       30
+#define REL_SCROLL_DOWN     31
+#define REL_SCROLL_TRACK    0xB0
+#define REL_SCROLL_THUMB    0xDB
 #define HINT_ROW            27
 #define CLOG_ROW            5
 #define CLOG_ROWS           (BUTTON_ROW - 1 - CLOG_ROW)
@@ -72,6 +79,8 @@ bool app_show(bool pictures) __z88dk_fastcall;
 void info_draw(void);
 void releases_draw(void);
 void release_select(uint8_t sel) __z88dk_fastcall;
+uint8_t releases_thumb(void);
+void releases_scroll(uint8_t row) __z88dk_fastcall;
 void thumb_rect(uint8_t slot, struct l2_target *rect);
 uint8_t thumb_at(void);
 unsigned char *thumbs_load(bool load) __z88dk_fastcall;

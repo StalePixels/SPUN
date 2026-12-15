@@ -2,12 +2,13 @@
 # to the test server, which logs every command. mame-app.sh fills in @SPUN@
 # and @PORT@ and expands the @ lines (gui-test.py): @ROWS and @ROWSEL check the
 # list, @APP the app page and @CLOG a changelog page, against the server's own
-# replies; @LAYER2 dumps Layer 2 and its palette, which mame-app.sh checks
+# replies (@APP T APPID [SEL [TOP]]: release SEL selected, release TOP at the
+# top of the column); @LAYER2 dumps Layer 2 and its palette, which mame-app.sh checks
 # against the thumbnail and NXI files; @POINTER checks the pointer position.
 # The test data: gui-catalogue.mts and gui-screenshots.mts. gui024 has
 # screenshots in slots 1 (320x256), 2 (256x192), 3 (320x256) and 5 (256x192),
 # none in slot 4, and three releases; gui023 has no screenshots; gui022 has
-# one in every slot. The e2e client app is first in the list, gui024 second,
+# one in every slot, and twelve releases. The e2e client app is first in the list, gui024 second,
 # gui023 third and gui022 fourth.
 # Network reads run at real speed: a 320x256 NXI takes several seconds.
 put @SPUN@ /dot/SPUN
@@ -15,7 +16,7 @@ autostart OUT 9275,67: OUT 9531,16: OUT 9275,64: OUT 9531,5: OUT 9275,65: OUT 95
 autostart .spun -p @PORT@
 autostart PRINT "SPUNAPPDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 103
+seconds 122
 noreset 7.5
 mouse 2 move 128 128
 
@@ -26,7 +27,7 @@ mouse 2 move 128 128
 # also be as it was, up to BASIC's variables (VARS, system variable $5C4B),
 # which the FOR loop changes
 layer2 7.6 before
-dump 7.6 0x5D00 1792 tiles-before
+dump 7.6 0x5CF0 1808 tiles-before
 dump 7.6 0x6C00 5120 map-before
 dump 7.6 0x5C4B 28 sysvars-before
 
@@ -97,12 +98,59 @@ key 85 {ENTER}
 @APP 91.5 gui022
 @LAYER2 91.5 all page gui022
 
-key 92 b
-key 94.5 q
-layer2 100.5 after
-dump 100.5 0x5D00 1792 tiles-after
-dump 100.5 0x6C00 5120 map-after
-dump 100.5 0x5C4B 28 sysvars-after
-screen 101.4 SPUNAPPDONE
+# gui022's twelve releases do not fit in the column's eight rows: @APP checks
+# the scrollbar in column 79 and the selection bar, which stops at column 78.
+# Down three times selects the fourth release
+key 92 {DOWN}{DOWN}{DOWN}
+@APP 93.5 gui022 3
 
-snap 15.5 23.5 27 30 32.5 35.5 41.5 48.5 53.5 56.5 63.5 67.5 70.5 73.5 78.5 80.5 83.5 91.5 95.5 101.4
+# A click on the down arrow (row 23) scrolls one row and opens no changelog.
+# The selection is still in view, so it stays
+mouse 94 move 30 68
+@POINTER 94.5 318 188
+mouse 94.7 press left
+mouse 94.8 release left
+@APP 96 gui022 3 1
+
+# A click on the track under the thumb (row 21) pages down, here to the end.
+# The selection has gone off the top, so it moves to the top row
+mouse 96.5 move 30 84
+@POINTER 97 318 172
+mouse 97.2 press left
+mouse 97.3 release left
+@APP 98.5 gui022 4 4
+
+# The up arrow (row 16) scrolls one row back; the selection stays
+mouse 99 move 30 124
+@POINTER 99.5 318 132
+mouse 99.7 press left
+mouse 99.8 release left
+@APP 101 gui022 4 3
+
+# The track over the thumb (row 17) pages up, here to the top; the selection
+# stays
+mouse 101.5 move 30 116
+@POINTER 102 318 140
+mouse 102.2 press left
+mouse 102.3 release left
+@APP 103.5 gui022 4 0
+
+# A click on the third release, at column 78 beside the scrollbar, still opens
+# its changelog (serial 10). EDIT goes back, with that release selected
+mouse 104 move 26 108
+@POINTER 104.5 314 148
+mouse 104.7 press left
+mouse 104.8 release left
+@CLOG 107 gui022 10
+key 107.5 {EDIT}
+@APP 110 gui022 2 0
+
+key 111 b
+key 113.5 q
+layer2 119.5 after
+dump 119.5 0x5CF0 1808 tiles-after
+dump 119.5 0x6C00 5120 map-after
+dump 119.5 0x5C4B 28 sysvars-after
+screen 120.4 SPUNAPPDONE
+
+snap 15.5 23.5 27 30 32.5 35.5 41.5 48.5 53.5 56.5 63.5 67.5 70.5 73.5 78.5 80.5 83.5 91.5 98.5 114.5 120.4

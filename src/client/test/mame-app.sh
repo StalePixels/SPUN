@@ -79,21 +79,23 @@ def word(sysvars, address):
     return int.from_bytes(sysvars[address - 0x5C4B:address - 0x5C4B + 2], 'little')
 before, after = read('tiles-before'), read('tiles-after')
 vars_ = min(word(read('sysvars-before'), 0x5C4B), word(read('sysvars-after'), 0x5C4B))
-low = max(vars_ - 0x5D00, 0)
+low = max(vars_ - 0x5CF0, 0)
 same = before[:low] == after[:low]
-print(f'bank5     NextZXOS\'s tile definition area $5D00-${vars_ - 1:04X} (up to VARS) the same after .spun '
+print(f'bank5     NextZXOS\'s tile definition area $5CF0-${vars_ - 1:04X} (up to VARS) the same after .spun '
       f'{"MATCH" if same else "DIFFERENT"}')
 sys.exit(0 if same else 1)
 PY
 
 # The self-update's SPINFO comes first.
 # Each page is asked for when it is shown. Thumbnails come only for the slots
-# that SPINFO lists, and not again after a changelog; gui023 gets none
+# that SPINFO lists, and not again after a changelog; gui023 gets none. The
+# clicks on gui022's scrollbar send nothing
 thumbs=$(printf 'GET <user>/thumb/gui024/%s\n' 1 2 3 5)
 all=$(printf 'GET <user>/thumb/gui022/%s\n' 1 2 3 4 5)
 want=$(printf '%s\n' "SPINFO spun 1" "SPLIST 1" "SPINFO gui024 1" "$thumbs" "SPCLOG gui024 3" "SPINFO gui024 1" \
     "GET <user>/nxi/gui024/1" "SPINFO gui024 1" "$thumbs" "GET <user>/nxi/gui024/2" "SPINFO gui024 1" "$thumbs" \
-    "SPCLOG gui024 2" "SPINFO gui024 1" "SPLIST 1" "SPINFO gui023 1" "SPLIST 1" "SPINFO gui022 1" "$all" "SPLIST 1")
+    "SPCLOG gui024 2" "SPINFO gui024 1" "SPLIST 1" "SPINFO gui023 1" "SPLIST 1" "SPINFO gui022 1" "$all" \
+    "SPCLOG gui022 10" "SPINFO gui022 1" "SPLIST 1")
 got=$(sed -En 's/^[0-9.]* (SP.*|GET .*)/\1/p' "$work/commands.log" | sed 's|^GET [^/]*/|GET <user>/|')
 echo "commands sent: $(printf '%s' "$got" | tr '\n' ',')"
 if [ "$got" != "$want" ]; then

@@ -144,6 +144,10 @@ LEFT_WIDTH = REL_BAR_COL - 2
 REL_HEAD_ROW = TEXT_ROW
 REL_ROW = REL_HEAD_ROW + 1
 REL_ROWS = TEXT_END - REL_ROW
+REL_SCROLL_COL = COLUMNS - 1
+# The arrows are tiles 30 and 31 (BANK_screen/font_load.asm); the track and thumb glyphs are in the font's CP437 places
+REL_SCROLL_UP, REL_SCROLL_DOWN = '\x1E', '\x1F'
+REL_SCROLL_TRACK, REL_SCROLL_THUMB = '\xB0', '\xDB'
 HINT_ROW = 27
 HINT = 'Up/Down: release   ENTER or click: changelog   1-5 or click: picture'
 CLOG_ROW = 5
@@ -321,7 +325,7 @@ def thumb_rect(slot):
     return x, y, *THUMB_SMALL
 
 
-def app_page(t, host, port, appid, sel):
+def app_page(t, host, port, appid, sel, top=None):
     app = info(host, port, appid)
     screen = Screen()
     for slot in range(1, SLOTS + 1):
@@ -347,15 +351,31 @@ def app_page(t, host, port, appid, sel):
         screen.text(1, row + n, line)
     screen.text(REL_COL, REL_HEAD_ROW, 'Version', ATTR_KEY)
     screen.text(COL_REL_DATE, REL_HEAD_ROW, 'Date', ATTR_KEY)
-    top = sel - REL_ROWS + 1 if sel >= REL_ROWS else 0
+    if top is None:
+        top = sel - REL_ROWS + 1 if sel >= REL_ROWS else 0
     for n, (_, version, date) in enumerate(app['releases'][top:top + REL_ROWS]):
         screen.text(REL_COL, REL_ROW + n, version)
         screen.text(COL_REL_DATE, REL_ROW + n, date)
+    # BANK_app/releases_draw.c and releases_thumb.c: the scrollbar, only when the
+    # releases do not fit, and then the selection bar stops before it
+    scrolls = len(app['releases']) > REL_ROWS
+    if scrolls:
+        last = len(app['releases']) - REL_ROWS
+        thumb = REL_ROW + 1 + (top * (REL_ROWS - 3) + last // 2) // last
+        for row in range(REL_ROW, REL_ROW + REL_ROWS):
+            if row == REL_ROW:
+                glyph = REL_SCROLL_UP
+            elif row == REL_ROW + REL_ROWS - 1:
+                glyph = REL_SCROLL_DOWN
+            else:
+                glyph = REL_SCROLL_THUMB if row == thumb else REL_SCROLL_TRACK
+            screen.text(REL_SCROLL_COL, row, glyph)
     if app['releases']:
-        screen.attr(REL_BAR_COL, REL_ROW + sel - top, REL_BAR_WIDTH, ATTR_BAR)
+        screen.attr(REL_BAR_COL, REL_ROW + sel - top, REL_BAR_WIDTH - scrolls, ATTR_BAR)
     screen.text(1, HINT_ROW, HINT)
     screen.buttons(APP_BUTTONS)
-    head = f'# app page of {appid}: screenshots {sorted(app["shots"].items())}, {len(app["releases"])} releases, release {sel} selected'
+    head = (f'# app page of {appid}: screenshots {sorted(app["shots"].items())}, {len(app["releases"])} releases, '
+            f'release {sel} selected, release {top} at the top')
     return [head] + screen.lines(t)
 
 
@@ -573,7 +593,8 @@ def expand(host, port):
             print('\n'.join(rows(t, command, host, int(port), int(sel), installed)))
         elif line.startswith('@APP '):
             _, t, appid, *sel = line.split()
-            print('\n'.join(app_page(t, host, int(port), appid, int(sel[0]) if sel else 0)))
+            sel = [int(n) for n in sel]
+            print('\n'.join(app_page(t, host, int(port), appid, sel[0] if sel else 0, sel[1] if len(sel) > 1 else None)))
         elif line.startswith('@CLOG '):
             _, t, appid, serial = line.split()
             print('\n'.join(clog_page(t, host, int(port), appid, serial)))

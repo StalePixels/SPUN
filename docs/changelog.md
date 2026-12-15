@@ -6,6 +6,8 @@
 
 - A Mega Drive pad moves the pointer in steps of half a character; B
   and C click.
+- The release list on an app's page has a scrollbar when it has more
+  releases than it can show. Its arrows scroll the list.
 
 ## 0.9.5 - 20261212
 

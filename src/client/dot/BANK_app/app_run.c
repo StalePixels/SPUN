@@ -32,9 +32,13 @@ unsigned char *app_run(void) {
             action = button_at(appButtons, appButtonCount);
             row = clickY >> 3;
             if(action == ACTION_NONE) slot = thumb_at();
-            if(action == ACTION_NONE && clickX >= REL_BAR_COL * 4 && row >= REL_ROW && row < REL_ROW + REL_ROWS && relTop + row - REL_ROW < releaseRows) {
-                release_select(relTop + row - REL_ROW);
-                action = APP_CHANGELOG;
+            if(action == ACTION_NONE && clickX >= REL_BAR_COL * 4 && row >= REL_ROW && row < REL_ROW + REL_ROWS) {
+                if(REL_SCROLLS && clickX >= REL_SCROLL_COL * 4) {
+                    releases_scroll(row);
+                } else if(relTop + row - REL_ROW < releaseRows) {
+                    release_select(relTop + row - REL_ROW);
+                    action = APP_CHANGELOG;
+                }
             }
         } else if(event == KEY_UP) {
             if(relSel) release_select(relSel - 1);

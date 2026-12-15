@@ -6,12 +6,12 @@
 #include "app.h"
 
 void release_select(uint8_t sel) __z88dk_fastcall {
-    tm_attr(REL_BAR_COL, REL_ROW + relSel - relTop, REL_BAR_WIDTH, ATTR_TEXT);
+    tm_attr(REL_BAR_COL, REL_ROW + relSel - relTop, REL_SEL_WIDTH, ATTR_TEXT);
     relSel = sel;
     if(relSel < relTop || relSel >= relTop + REL_ROWS) {
         relTop = relSel < relTop ? relSel : relSel - REL_ROWS + 1;
         releases_draw();
         return;
     }
-    tm_attr(REL_BAR_COL, REL_ROW + relSel - relTop, REL_BAR_WIDTH, ATTR_BAR);
+    tm_attr(REL_BAR_COL, REL_ROW + relSel - relTop, REL_SEL_WIDTH, ATTR_BAR);
 }

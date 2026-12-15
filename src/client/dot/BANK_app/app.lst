@@ -4,6 +4,8 @@ app_show.c
 info_draw.c
 releases_draw.c
 release_select.c
+releases_thumb.c
+releases_scroll.c
 thumb_rect.c
 thumb_at.c
 thumbs_load.c

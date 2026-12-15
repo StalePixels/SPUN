@@ -1,4 +1,5 @@
-; Tiles 0-31 would be the system variables at $5C00, so they are never written. DivMMC is over the
+; Tiles 0-29 would be NextZXOS's data from $5C00, so they are never written; 30 and 31 are the scrollbar
+; arrows, and tiles_give swaps them back with the rest. DivMMC is over the
 ; ROM in a dot command, so the copy from ROM 3 unmaps it (port $E3) and runs from this bank at $C000.
 SECTION BANK_41
 
@@ -47,6 +48,11 @@ _font_load:
    ld bc,128 * 8
    ldir
 
+   ld hl,arrows
+   ld de,TILES + 30 * 8
+   ld bc,2 * 8
+   ldir
+
    pop af
    nextreg $53,a
    pop af
@@ -62,3 +68,7 @@ read_reg:
 
 upper:
    BINARY "specp437_128-255.bin"
+
+arrows:
+   defb $00,$00,$10,$38,$7C,$FE,$00,$00
+   defb $00,$00,$FE,$7C,$38,$10,$00,$00
