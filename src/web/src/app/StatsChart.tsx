@@ -15,7 +15,7 @@ export function StatsChart({ values, points }: { values: string[]; points: Stats
       <Legend />
       {values.map((value, i) => (
         <Line
-          key={value}
+          key={i}
           name={value}
           dataKey={(point: StatsPoint) => point.counts[i]}
           stroke={COLOURS[i % COLOURS.length]}

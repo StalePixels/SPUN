@@ -326,6 +326,22 @@ export const screenshots = mysqlTable(
   (t) => [primaryKey({ columns: [t.appId, t.slot] })],
 );
 
+// Written by SPUNServer: the completed downloads of one release on one UTC day.
+export const downloadDays = mysqlTable(
+  "download_days",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    appId: char("app_id", { length: 6 })
+      .$type<AppId>()
+      .notNull()
+      .references(() => apps.id),
+    serial: smallint("serial", { unsigned: true }).notNull(),
+    downloads: int("downloads", { unsigned: true }).notNull().default(0),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.appId, t.day, t.serial] }), index("download_days_day_idx").on(t.day)],
+);
+
 // Written by SPUNServer's LOG command: one row per accepted LOG.
 export const clientLog = mysqlTable(
   "client_log",

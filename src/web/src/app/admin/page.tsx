@@ -11,6 +11,7 @@ const SECTIONS = [
   { href: "/admin/featured", icon: "bi-star", label: "Featured" },
   { href: "/admin/terms", icon: "bi-file-earmark-text", label: "Terms and conditions" },
   { href: "/admin/clients", icon: "bi-graph-up", label: "Client statistics" },
+  { href: "/admin/downloads", icon: "bi-download", label: "Download statistics" },
 ];
 
 export default async function AdminPage() {

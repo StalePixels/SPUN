@@ -701,6 +701,13 @@ describe("download count", () => {
     assert.deepEqual([downloads("tst001"), downloads("tst002")], [first + 1, second + 1]);
   });
 
+  test("a download counts for the release that was sent", async () => {
+    tables.downloads = [];
+    await expectFile("tst001-0001.zip", fileBytes);
+    await client.drain();
+    assert.deepEqual(tables.downloads, [{ id: "tst001", serial: 1 }]);
+  });
+
   test("a zip GET in a directory chosen with CD counts", async () => {
     const before = downloads("tst001");
     client.send(`CD ${user}\n`);

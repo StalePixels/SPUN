@@ -217,8 +217,25 @@ export function mysqlCatalogue(uri: string): Catalogue {
       return rows.length === 0 ? null : dependsList(rows[0].depends as string);
     },
 
-    async countDownload(id) {
-      await pool.query("UPDATE apps SET downloads = downloads + 1 WHERE id = ?", [id]);
+    // The UPDATE goes first: it takes the app row's lock, so two downloads of one app cannot deadlock.
+    async countDownload(id, serial) {
+      const connection = await pool.getConnection();
+      try {
+        await connection.beginTransaction();
+        await connection.query("UPDATE apps SET downloads = downloads + 1 WHERE id = ?", [id]);
+        await connection.query(
+          `INSERT INTO download_days (day, app_id, serial, downloads)
+           SELECT UTC_DATE(), id, ?, 1 FROM apps WHERE id = ?
+           ON DUPLICATE KEY UPDATE downloads = download_days.downloads + 1`,
+          [serial, id],
+        );
+        await connection.commit();
+      } catch (err) {
+        await connection.rollback();
+        throw err;
+      } finally {
+        connection.release();
+      }
     },
 
     async clientLog(entry) {

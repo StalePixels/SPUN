@@ -1,14 +1,15 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
 import { isPublic, matches } from "./catalogue";
 import { setAppCategories } from "./categories";
-import { shapeStats, statsDays, type StatsMeasure } from "./clientstats";
+import { shapeStats, statsDays, type StatsMeasure, type StatsRange } from "./clientstats";
 import { appDependsList, dependsApps, neededBy, ownDependsChoices, searchDepends, setDepends, type DependsApp } from "./depends";
 import { db } from "./db";
 import { isDuplicateEntry } from "./dberrors";
+import { downloadsByApp, downloadsByVersion, type DownloadView } from "./downloads";
 import { isLive, liveFeature, renderArticle } from "./featured";
 import type { Problem } from "./problems";
 import { appSnapshot, notify, releaseSnapshot } from "./notify";
@@ -969,4 +970,23 @@ export async function adminClientStats(key: string, measure: StatsMeasure, range
     )
     .groupBy(day, clientLog.value);
   return shapeStats(rows, days);
+}
+
+// Every app that has downloads, deleted ones too. Null: no such app.
+export async function adminDownloads(name: string, range: StatsRange): Promise<DownloadView | null> {
+  await requireAdmin();
+  const rows = await db()
+    .selectDistinct({ id: apps.id, title: apps.title, username: users.username })
+    .from(downloadDays)
+    .innerJoin(apps, eq(apps.id, downloadDays.appId))
+    .innerJoin(users, eq(users.id, apps.userId))
+    .orderBy(asc(apps.title), asc(apps.id));
+  const all = rows.map(({ id, title, username }) => ({ id, title: username === null ? title : `${title} (${username})` }));
+  if (name === "") {
+    return { apps: all, app: null, range, stats: await downloadsByApp(null, range) };
+  }
+  const id = parseAppId(name);
+  return id !== null && all.some((app) => app.id === id)
+    ? { apps: all, app: id, range, stats: await downloadsByVersion(id, range) }
+    : null;
 }

@@ -9,7 +9,8 @@ import { settings } from "./settings";
 // tests make for themselves (so no real account is renamed or disabled), the
 // app row and the feature of the setup's test app, the T&C versions that the
 // terms tests add and the acceptances they change, the client_log rows of the client statistics tests,
-// and the dependency rows of the admin's dependency tests.
+// the dependency rows of the admin's dependency tests, and the download_days rows of the download
+// statistics tests.
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   const connection = await mysql.createConnection(settings.databaseUrl);
@@ -160,6 +161,29 @@ export async function insertAppWithId(
 // Only on an app that the test made.
 export async function setAppDownloads(appId: string, downloads: number): Promise<void> {
   await query("update apps set downloads = ? where id = ?", [downloads, appId]);
+}
+
+export type DownloadDay = { appId: string; serial: number; daysAgo: number; downloads: number };
+
+// Only on apps that the test made. removeApps() removes the rows again.
+export async function insertDownloadDays(rows: DownloadDay[]): Promise<void> {
+  for (const { appId, serial, daysAgo, downloads } of rows) {
+    await query(
+      "insert into download_days (day, app_id, serial, downloads) values (utc_date() - interval ? day, ?, ?, ?)",
+      [daysAgo, appId, serial, downloads],
+    );
+  }
+}
+
+export async function downloadDaysOf(appId: string): Promise<{ today: number; serial: number; downloads: number }[]> {
+  return query("select day = utc_date() as today, serial, downloads from download_days where app_id = ? order by day, serial", [
+    appId,
+  ]);
+}
+
+export async function appDownloads(appId: string): Promise<number> {
+  const [row] = await query<{ downloads: number }>("select downloads from apps where id = ?", [appId]);
+  return row.downloads;
 }
 
 export async function aliasRow(alias: string) {
@@ -352,7 +376,7 @@ export async function removeApps(appIds: string[]): Promise<void> {
     [appIds],
   );
   await query("delete from app_depends where app_id in (?) or depends_on in (?)", [appIds, appIds]);
-  for (const table of ["aliases", "dot_overrides", "core_overrides", "app_categories", "saved_apps", "screenshots", "releases", "features"]) {
+  for (const table of ["aliases", "dot_overrides", "core_overrides", "app_categories", "saved_apps", "screenshots", "download_days", "releases", "features"]) {
     await query(`delete from ${table} where app_id in (?)`, [appIds]);
   }
   await query("delete from apps where id in (?)", [appIds]);

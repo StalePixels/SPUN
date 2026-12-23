@@ -139,3 +139,7 @@ A feature is a short article about a public app. The home page shows the live fe
 ## Client statistics
 
 `/admin/clients` charts the information that `.spun` clients send to SPUNServer, as stored in the database. Choose the key, whether to count IP addresses or connections, and the number of days. Days are in UTC.
+
+## Download statistics
+
+`/admin/downloads` charts the downloads per day of every app, deleted ones too. Choose all apps or one of them, and the number of days. One app is shown by version. The chart has the most downloaded apps or versions, and the table has all of them. Days are in UTC. A publisher sees the same for their own apps at `/publish/downloads`.

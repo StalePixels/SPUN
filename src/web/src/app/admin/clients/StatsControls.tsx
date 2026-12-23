@@ -6,7 +6,8 @@ import Form from "react-bootstrap/Form";
 import Row from "react-bootstrap/Row";
 import ToggleButton from "react-bootstrap/ToggleButton";
 import ToggleButtonGroup from "react-bootstrap/ToggleButtonGroup";
-import { STATS_RANGES, type StatsMeasure, type StatsRange } from "@/lib/clientstats";
+import type { StatsMeasure, StatsRange } from "@/lib/clientstats";
+import { StatsRangeButtons } from "../../StatsRangeButtons";
 
 type View = { key: string | null; measure: StatsMeasure; range: StatsRange };
 
@@ -60,19 +61,7 @@ export function StatsControls({
         </ToggleButtonGroup>
       </Col>
       <Col xs="auto">
-        <ToggleButtonGroup type="radio" name="stats-range" value={range} onChange={(value) => show({ range: value })}>
-          {STATS_RANGES.map((days) => (
-            <ToggleButton
-              key={days}
-              id={`stats-range-${days}`}
-              value={days}
-              variant="outline-primary"
-              data-testid={`stats-range-${days}`}
-            >
-              {days} days
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
+        <StatsRangeButtons range={range} onChange={(value) => show({ range: value })} />
       </Col>
     </Row>
   );

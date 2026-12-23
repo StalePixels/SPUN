@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.7 - Unreleased
+
+### CMS
+
+- Charts of downloads per day, for publishers and admins.
+
 ## 0.9.6 - 20261215
 
 ### `.spun`

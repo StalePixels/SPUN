@@ -11,7 +11,7 @@ This page is for the person who hosts SPUN. It covers the two servers, the datab
 - `mariadb`: the database.
 - `redis`: the claim set of each user, request counters and the nonces of signed API requests.
 
-The CMS writes the storage directory. SPUNServer reads only `STORAGE_DIR/public`, mounted read-only, and reads the database. SPUNServer writes one thing: the download count (`apps.downloads`).
+The CMS writes the storage directory. SPUNServer reads only `STORAGE_DIR/public`, mounted read-only, and reads the database. SPUNServer writes the download counts (`apps.downloads` and `download_days`) and what clients send with `LOG` (`client_log`).
 
 Users log in through an NBN:ID server (an OIDC server). The CMS has no passwords of its own.
 
@@ -92,7 +92,7 @@ The CMS has no setting or page to empty the bin. Files leave it only when an adm
 
 ## Downloads
 
-Only SPUNServer counts downloads. It adds one to `apps.downloads` when a Next confirms that a transfer finished. A download from the web site is not counted, on purpose.
+Only SPUNServer counts downloads. It adds one to `apps.downloads` when a Next confirms that a transfer finished, and one to the row in `download_days` for that app, release and UTC day. `download_days` has no address, connection or user. A download from the web site is not counted, on purpose.
 
 ## Screenshot conversion
 

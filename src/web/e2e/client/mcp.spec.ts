@@ -38,7 +38,7 @@ import { CHANGELOG_MAX, MCP_UPLOAD_TICKET_SECONDS } from "../../src/lib/rules";
 
 const SPUN_VERSION = readFileSync(path.join(__dirname, "..", "..", "..", "client", "VERSION"), "utf8").trim();
 
-const READ_TOOLS = ["get_app", "get_release", "list_apps", "list_categories", "list_saved", "search_depends"];
+const READ_TOOLS = ["get_app", "get_downloads", "get_release", "list_apps", "list_categories", "list_saved", "search_depends"];
 // Each write tool with its destructiveHint and idempotentHint.
 const WRITE_TOOLS: Record<string, [boolean, boolean]> = {
   create_app: [false, false],
@@ -165,6 +165,12 @@ async function readToolChecks(client: Client, request: APIRequestContext, key: A
   expect(release).toEqual({ isError: false, body: await api(`/api/apps/${id}/releases/1`) });
   expect(release.body.files).toEqual(sampleEntries().map((entry) => entry.name));
   expect(await callJson(client, "get_release", { id, serial: "1" })).toEqual(release);
+  expect(await callJson(client, "get_downloads")).toEqual({ isError: false, body: await api("/api/downloads") });
+  expect(await callJson(client, "get_downloads", { app: id, range: 30 })).toEqual({
+    isError: false,
+    body: await api(`/api/downloads?app=${id}&range=30`),
+  });
+  expect(await callJson(client, "get_downloads", { app: "zzzzzz" })).toEqual(toolProblem({ code: "app.notFound" }));
   const saved = await callJson(client, "list_saved");
   expect(saved).toEqual({ isError: false, body: await api("/api/saved") });
   expect((saved.body.saved as { id: string }[]).map((app) => app.id)).toContain(id);

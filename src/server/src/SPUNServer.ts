@@ -31,7 +31,7 @@ import { encodeCategories, encodeChangelog, encodeDepends, encodeError, encodeFi
 
 export class SPUNServer extends Server {
   private readonly catalogue: Catalogue;
-  private download: AppId | null = null;
+  private download: { id: AppId; serial: number } | null = null;
   private readonly connectionId = randomUUID();
   private logRows = 0;
   // The release of the last zip GET or SPDEPS. A LOG baddep names one of its dependencies.
@@ -83,7 +83,7 @@ export class SPUNServer extends Server {
     stats: fs.Stats,
   ): Promise<Answer> {
     const release = zipRelease(path.relative(this.session.config.FILEPATH, absFile));
-    this.download = release?.id ?? null;
+    this.download = release;
     if (release) {
       this.lastGot = release;
     }
@@ -94,9 +94,9 @@ export class SPUNServer extends Server {
   // transfer: closeFile() also runs when the socket closes.
   protected override async acknowledge(): Promise<Answer> {
     if (this.state === "C" && this.download !== null) {
-      const id = this.download;
+      const { id, serial } = this.download;
       this.download = null;
-      await this.catalogue.countDownload(id);
+      await this.catalogue.countDownload(id, serial);
     }
     return super.acknowledge();
   }

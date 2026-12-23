@@ -1,3 +1,4 @@
+import { DEFAULT_STATS_RANGE, STATS_RANGES } from "./clientstats";
 import {
   CHANGELOG_MAX,
   DEPENDS_MAX,
@@ -21,6 +22,7 @@ export const MCP_TOOLS = {
   getApp: "get_app",
   getRelease: "get_release",
   searchDepends: "search_depends",
+  getDownloads: "get_downloads",
   listSaved: "list_saved",
   createApp: "create_app",
   updateApp: "update_app",
@@ -53,6 +55,7 @@ export const MCP_TOOL_OF_ROUTE: Record<string, (typeof MCP_TOOLS)[keyof typeof M
   "DELETE /api/apps/{id}/releases/{serial}": MCP_TOOLS.deleteRelease,
   "PUT /api/apps/{id}/screenshots/{slot}": MCP_TOOLS.uploadScreenshot,
   "DELETE /api/apps/{id}/screenshots/{slot}": MCP_TOOLS.deleteScreenshot,
+  "GET /api/downloads": MCP_TOOLS.getDownloads,
   "GET /api/saved": MCP_TOOLS.listSaved,
   "PUT /api/saved/{id}": MCP_TOOLS.saveApp,
   "DELETE /api/saved/{id}": MCP_TOOLS.unsaveApp,
@@ -80,6 +83,8 @@ export const MCP_FIELDS = {
   depends: `App ids of other apps on SPUN that are not deleted, any user's, up to ${DEPENDS_MAX}. Not aliases, and not the app itself. An empty or missing list removes every dependency.`,
   dependsQuery:
     "The search text: part of an app's title or description, or an exact app id or alias. Capitals do not matter. Left out or empty, nothing is found.",
+  downloadsApp: "The id of one of the user's apps, for its downloads by version. Left out or empty, all the user's apps, by app.",
+  downloadsRange: `The number of days, up to today: ${STATS_RANGES.join(", ")}. Left out or any other value, it is ${DEFAULT_STATS_RANGE}.`,
   version: `The new release's version: 1 to ${VERSION_MAX} characters from A-Z, a-z, 0-9 and _ . , # -. It must differ from every earlier version of the app, deleted releases included; capitals do not count.`,
   changelog: `The changelog: up to ${CHANGELOG_MAX} characters of printable ASCII and line feeds. Left out or empty, there is none.`,
   releaseDate: "The release date, YYYY-MM-DD, for a historic release. It cannot be after today. Left out or empty, it is the upload date.",
@@ -163,6 +168,13 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     "Input: id, the app id, and q, the search text.",
     `Text in the title or description finds listed and unlisted apps, and all the user's own apps. An exact app id or alias finds any public app, secret ones too. The app itself is never found. Up to ${DEPENDS_SEARCH_MAX} apps, by title.`,
     'Returns { "apps": [{ "id": "def456", "title": "A Library", "username": "someone", "deleted": false }] }. username is the publisher.',
+    "Error app.notFound: no such app, it is deleted, or it is another user's.",
+  ].join("\n\n"),
+  getDownloads: [
+    "Gives the downloads per day of the user's own apps: for all of them by app, or for one app by version.",
+    "Input: app, the app id, and range, the number of days. Both can be left out.",
+    'Returns { "range", "days", "apps": [{ "id", "title", "total", "counts" }] }, or, with app, { "range", "days", "app", "versions": [{ "version", "total", "counts" }] }, most downloads first. days lists each day (YYYY-MM-DD, UTC), oldest first, and counts has the downloads on each of those days, in the same order. An app or version with no downloads in the range is left out.',
+    "A download counts when a Next has received the whole zip. Downloads from the SPUN site do not count. An update counts as a download, as an install does.",
     "Error app.notFound: no such app, it is deleted, or it is another user's.",
   ].join("\n\n"),
   listSaved: [

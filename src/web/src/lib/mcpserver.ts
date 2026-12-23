@@ -21,8 +21,10 @@ import { apiLimits, type ApiUser } from "./apigate";
 import { addApp, deleteOwnApp, editApp, ownAppView, ownedApp, parseAppId, withCategoryInstallDir, type AppId } from "./apps";
 import { liveCategories } from "./categories";
 import { ownAppRows, savedAppRows } from "./catalogue";
+import { parseStatsRange } from "./clientstats";
 import { db } from "./db";
 import { searchOwnDepends, setOwnDepends } from "./depends";
+import { downloadsAnswer, ownDownloads } from "./downloads";
 import { bearerToken, checkMcpCall, wwwAuthenticate, type McpDeps, type McpGrant } from "./mcpgate";
 import {
   MCP_DESCRIPTIONS,
@@ -185,6 +187,21 @@ function mcpServer({ user, grantId }: McpContext): McpServer {
       const appId = parseAppId(id);
       const result = appId ? await searchOwnDepends(user.id, appId, q ?? "") : { error: { code: "app.notFound" } as const };
       return "error" in result ? toolProblem(result.error) : toolValue({ apps: result.apps });
+    }),
+  );
+  server.registerTool(
+    MCP_TOOLS.getDownloads,
+    {
+      description: MCP_DESCRIPTIONS.getDownloads,
+      inputSchema: z.object({
+        app: z.string().optional().describe(MCP_FIELDS.downloadsApp),
+        range: z.number().optional().describe(MCP_FIELDS.downloadsRange),
+      }),
+      annotations: READ_ONLY,
+    },
+    safe(async ({ app, range }) => {
+      const view = await ownDownloads(user.id, app ?? "", parseStatsRange(String(range)));
+      return view ? toolValue(downloadsAnswer(view)) : toolProblem({ code: "app.notFound" });
     }),
   );
   server.registerTool(

@@ -2,6 +2,7 @@ import "server-only";
 import type { AppId } from "./apps";
 import { appView, catalogueView, publicAppIdByAlias, type AppView, type CatalogueView } from "./catalogue";
 import { liveCategories, type Category } from "./categories";
+import { DEFAULT_STATS_RANGE, STATS_RANGES } from "./clientstats";
 import { liveFeature, type LiveFeature } from "./featured";
 import {
   API_IP_PER_MINUTE,
@@ -486,6 +487,22 @@ function apiText(): string {
     "### DELETE /api/apps/{id}/screenshots/{slot}",
     "",
     `Clears a slot and deletes its files. The answer is \`200\` and \`{}\`. \`404\`: \`app.notFound\`, or \`screenshot.notFound\` when the slot is empty or outside 1 to ${SCREENSHOT_SLOTS}.`,
+    "",
+    "### GET /api/downloads",
+    "",
+    `The downloads per day of the user's apps that are not deleted. \`range\` is the number of days, up to today: ${STATS_RANGES.join(", ")}. Missing or any other value, it is ${DEFAULT_STATS_RANGE}. For example \`/api/downloads?range=30\`:`,
+    "",
+    "```json",
+    '{ "range": 30, "days": ["2026-12-01", "..."], "apps": [{ "id": "abc123", "title": "My App", "total": 12, "counts": [3, "..."] }] }',
+    "```",
+    "",
+    "With `app`, the id of one of the user's apps, it gives that app's downloads by version, for example `/api/downloads?app=abc123&range=30`:",
+    "",
+    "```json",
+    '{ "range": 30, "days": ["2026-12-01", "..."], "app": "abc123", "versions": [{ "version": "1.0", "total": 12, "counts": [3, "..."] }] }',
+    "```",
+    "",
+    "`days` lists each day in UTC, oldest first. `counts` has the downloads on each of those days, in the same order. Most downloads come first, and an app or version with none in the range is left out. A download counts when a Next has received the whole zip. Downloads from the web do not count, and an update counts as an install does. `404`, `app.notFound`: no such app, it is deleted, or it is another user's.",
     "",
     "### GET /api/saved",
     "",

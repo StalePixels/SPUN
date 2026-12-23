@@ -94,3 +94,41 @@ export async function spun(command: string): Promise<SpunReply> {
   }
   return { error: null, ...counts, categories, apps, ids, dependsCount, minCore };
 }
+
+const HEADER = 11;
+
+// Downloads a file as .spun does, with a "!" for the header and for each block; true when it arrived whole.
+// The "!" after the last block is what SPUNServer counts as a download.
+export async function spunGet(file: string): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    let data = Buffer.alloc(0);
+    let started = false;
+    let whole = 0;
+    let blocks: number[] = [];
+    const socket = new Socket();
+    socket.setTimeout(10_000, () => socket.destroy(new Error(`Timeout on GET ${file}`)));
+    socket.on("data", (chunk) => {
+      data = Buffer.concat([data, chunk]);
+      if (!started) {
+        if (data[0] !== 2) return void (data.includes(10) && socket.end());
+        const nameEnd = data.indexOf(0, HEADER);
+        if (data.length < HEADER || nameEnd === -1) return;
+        const [size, count, last] = [data.readUInt32LE(1), data.readUInt32LE(5), data.readUInt16LE(9)];
+        const block = count === 0 ? 0 : (size - last) / count;
+        blocks = [...Array<number>(count).fill(block), last];
+        data = data.subarray(nameEnd + 1);
+        started = true;
+        socket.write("!\r\n");
+      }
+      while (whole < blocks.length && data.length >= blocks[whole] + 1) {
+        data = data.subarray(blocks[whole] + 1);
+        whole++;
+        socket.write("!\r\n");
+        if (whole === blocks.length) socket.end();
+      }
+    });
+    socket.on("error", reject);
+    socket.on("close", () => resolve(started && whole === blocks.length));
+    socket.connect(PORT, HOST, () => socket.write(`GET ${file}\n`));
+  });
+}

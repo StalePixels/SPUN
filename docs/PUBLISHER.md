@@ -85,6 +85,12 @@ An app has five screenshot slots, on the Screenshots tab. Slot 1 is the main scr
 - The site converts an image to the NXI format that the Next uses, and keeps a PNG copy for the web site. The site checks an NXI file and keeps it as it is. It must be 49,664 bytes (256x192) or 82,432 bytes (320x256), with its palette first.
 - "Replace" overwrites the slot. "Clear" empties it. Neither can be undone.
 
+## Download statistics
+
+"Downloads" in `/publish` charts the downloads per day of your apps. Choose all your apps or one of them, and the number of days. One app is shown by version. Days are in UTC.
+
+A download counts when a Next has received the whole zip. An update counts as an install does. Downloads from the web site do not count.
+
 ## Deleting an app
 
 "Delete app", on the Delete tab, takes the app and all its releases and screenshots out of the catalogue. The site keeps the files, so an admin can restore the app. The app id is never used again, by you or by anyone else. An app you deleted does not count against your app limit.

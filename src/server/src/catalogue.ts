@@ -100,7 +100,7 @@ export interface Catalogue {
   changelog(id: AppId, serial: number): Promise<Changelog | null>;
   // The ids a live release of a public app lists, in their stored order; null when there is no such release.
   depends(id: AppId, serial: number): Promise<AppId[] | null>;
-  countDownload(id: AppId): Promise<void>;
+  countDownload(id: AppId, serial: number): Promise<void>;
   clientLog(entry: ClientLog): Promise<void>;
 }
 

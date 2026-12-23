@@ -27,6 +27,7 @@ test("admin pages give 404 to a user who is not an admin", async ({ page }) => {
     "/admin/users",
     "/admin/apps",
     `/admin/users/${id}`,
+    "/admin/downloads",
     "/admin/featured",
     "/admin/featured/new",
     `/admin/featured/new?app=${settings.testApp}`,
@@ -54,10 +55,11 @@ test("the admin app and release pages give 404 to a user who is not an admin", a
   }
 });
 
-test("the publish menu links its three pages and marks the current one", async ({ page }) => {
+test("the publish menu links its pages and marks the current one", async ({ page }) => {
   const pages = [
     { key: "apps", path: "/publish", shows: "publish-menu" },
     { key: "new", path: "/publish/new", shows: "app-submit" },
+    { key: "downloads", path: "/publish/downloads", shows: "downloads-app" },
     { key: "docs", path: "/publish/docs", shows: "docs-zip-macos" },
   ];
   await page.goto("/publish");

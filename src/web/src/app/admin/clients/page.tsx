@@ -1,7 +1,7 @@
 import { adminClientLogKeys, adminClientStats, requireAdmin } from "@/lib/admin";
 import { parseStatsMeasure, parseStatsRange, pickStatsKey } from "@/lib/clientstats";
 import { Breadcrumbs } from "../../Breadcrumbs";
-import { StatsChart } from "./StatsChart";
+import { StatsChart } from "../../StatsChart";
 import { StatsControls } from "./StatsControls";
 
 const MEASURE_LABELS = {

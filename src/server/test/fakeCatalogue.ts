@@ -79,6 +79,8 @@ export interface Tables {
   appCategories?: AppCategoryRow[];
   features?: FeatureRow[];
   clientLog?: ClientLog[];
+  // Each countDownload() call, in order.
+  downloads?: { id: string; serial: number }[];
 }
 
 const slice = <T>(rows: T[], offset: number, limit: number): Slice<T> => ({
@@ -235,8 +237,9 @@ export function fakeCatalogue(tables: Tables): Catalogue {
       return release ? dependsList(release.depends ?? "") : null;
     },
 
-    async countDownload(id) {
+    async countDownload(id, serial) {
       const app = tables.apps.find((row) => row.id === id);
+      (tables.downloads ??= []).push({ id, serial });
       if (app) {
         app.downloads = (app.downloads ?? 0) + 1;
       }
