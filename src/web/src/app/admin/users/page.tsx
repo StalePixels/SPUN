@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Table from "react-bootstrap/Table";
 import { formatDay, isoDay } from "@/lib/rules";
+import { adminAppsHref } from "@/lib/appfilter";
 import { adminListUsers, requireAdmin } from "@/lib/admin";
 import { defaultAppLimit } from "@/lib/settings";
 import { AppLimit } from "../../AppLimit";
@@ -38,7 +39,15 @@ export default async function AdminUsersPage() {
                   </Link>
                 </td>
                 <td>{formatDay(isoDay(user.createdAt))}</td>
-                <td className="text-end">{Number(user.appCount)}</td>
+                <td className="text-end">
+                  {user.username !== null && Number(user.appCount) > 0 ? (
+                    <Link href={adminAppsHref({ owner: user.username })} data-testid="user-apps">
+                      {Number(user.appCount)}
+                    </Link>
+                  ) : (
+                    Number(user.appCount)
+                  )}
+                </td>
                 <td className="text-end" data-testid="user-own-limit">
                   {user.appLimit === null ? (
                     <span className="text-body-secondary" data-testid="user-limit-default">

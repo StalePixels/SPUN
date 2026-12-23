@@ -53,7 +53,7 @@ The site has no "restore user". "Enable" lets the user log in again, but the app
 
 ## Apps
 
-`/admin/apps` lists every app, deleted ones too, with its title, id, owner and number of releases. An app's page, `/admin/apps/<id>`, names the owner above its tabs. Each tab has its own URL:
+`/admin/apps` lists the apps with their title, id, owner, categories, visibility and number of releases, 50 to a page. Search by part of a title, or by an exact app id or alias. Filter by owner, category, visibility and status; the filters work together and stay in the URL. The list starts with live apps only: set the status to see deleted ones. An app's page, `/admin/apps/<id>`, names the owner above its tabs. Each tab has its own URL:
 
 - **Releases** lists the releases. Under the list:
   - **Upload a release** works like the publisher's form, for any app.

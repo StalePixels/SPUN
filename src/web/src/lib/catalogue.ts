@@ -62,7 +62,7 @@ function inCategory(categoryId: number) {
   );
 }
 
-function likePattern(text: string): string {
+export function likePattern(text: string): string {
   return `%${text.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
 }
 

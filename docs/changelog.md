@@ -5,6 +5,7 @@
 ### CMS
 
 - Charts of downloads per day, for publishers and admins.
+- The admin list of apps has search, filters and pages.
 
 ## 0.9.6 - 20261215
 

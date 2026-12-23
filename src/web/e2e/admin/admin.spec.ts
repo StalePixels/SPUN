@@ -95,7 +95,7 @@ test("with a default limit of 1, the New app form comes and goes", async ({ page
   await expect(page.getByTestId("app-submit")).toBeVisible();
   await expect(page.getByTestId("app-limit-reached")).toHaveCount(0);
 
-  await page.goto("/admin/apps");
+  await page.goto(`/admin/apps?status=deleted&q=${id}`);
   const row = page.getByTestId(`admin-app-${id}`);
   await expect(row).toHaveClass(/text-body-secondary/);
   await expect(row.getByTestId("admin-app-deleted")).toHaveText(formatDay(todayUtc()));

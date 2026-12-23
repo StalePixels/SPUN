@@ -113,7 +113,7 @@ test("an admin opens, edits, uploads to, deletes and restores another user's app
   const owner = await people.user();
   const id = await people.app(owner, "Rights");
 
-  await page.goto("/admin/apps");
+  await page.goto(`/admin/apps?q=${id}`);
   await page.getByTestId(`admin-app-${id}`).getByTestId("admin-app-link").click();
   await expect(page).toHaveURL(new RegExp(`/admin/apps/${id}$`));
   await expect(page.getByTestId("admin-app-owner")).toHaveText(owner.username);

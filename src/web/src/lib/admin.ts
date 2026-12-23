@@ -1,10 +1,11 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, isNotNull, isNull, ne, not, or, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { aliases, appCategories, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { ADMIN_APPS_PAGE_SIZE, NO_CATEGORY, type AppFilter } from "./appfilter";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
-import { isPublic, matches } from "./catalogue";
-import { setAppCategories } from "./categories";
+import { isPublic, likePattern, matches } from "./catalogue";
+import { appCategoryMap, setAppCategories } from "./categories";
 import { shapeStats, statsDays, type StatsMeasure, type StatsRange } from "./clientstats";
 import { appDependsList, dependsApps, neededBy, ownDependsChoices, searchDepends, setDepends, type DependsApp } from "./depends";
 import { db } from "./db";
@@ -68,21 +69,76 @@ export async function adminListUsers() {
     .orderBy(asc(users.createdAt), asc(users.id));
 }
 
-export async function adminListApps() {
+// Every user with an app, a deleted one too.
+export async function adminAppOwners(): Promise<string[]> {
   await requireAdmin();
-  return db()
+  const rows = await db()
+    .selectDistinct({ username: users.username })
+    .from(users)
+    .innerJoin(apps, eq(apps.userId, users.id))
+    .orderBy(asc(users.username));
+  return rows.flatMap(({ username }) => username ?? []);
+}
+
+function namedLike(text: string) {
+  return or(
+    sql`lower(${apps.title}) like ${likePattern(text)}`,
+    eq(apps.id, text as AppId),
+    exists(db().select({ one: sql`1` }).from(aliases).where(and(eq(aliases.appId, apps.id), eq(aliases.alias, text)))),
+  );
+}
+
+// With no slug, a link to any live category.
+function inLiveCategory(slug?: string) {
+  return exists(
+    db()
+      .select({ one: sql`1` })
+      .from(appCategories)
+      .innerJoin(categories, eq(categories.id, appCategories.categoryId))
+      .where(
+        and(
+          eq(appCategories.appId, apps.id),
+          isNull(categories.deletedAt),
+          slug === undefined ? undefined : eq(categories.slug, slug),
+        ),
+      ),
+  );
+}
+
+export async function adminListApps(filter: AppFilter, page: number) {
+  await requireAdmin();
+  const { q, owner, category, visibility, status } = filter;
+  const rows = await db()
     .select({
       id: apps.id,
       title: apps.title,
       owner: users.username,
+      visibility: apps.visibility,
       deletedAt: apps.deletedAt,
       releaseCount: count(releases.serial),
     })
     .from(apps)
     .innerJoin(users, eq(users.id, apps.userId))
     .leftJoin(releases, eq(releases.appId, apps.id))
+    .where(
+      and(
+        q === "" ? undefined : namedLike(q),
+        owner === "" ? undefined : eq(users.username, owner),
+        category === "" ? undefined : category === NO_CATEGORY ? not(inLiveCategory()) : inLiveCategory(category),
+        visibility === "" ? undefined : eq(apps.visibility, visibility),
+        status === "all" ? undefined : status === "live" ? isNull(apps.deletedAt) : isNotNull(apps.deletedAt),
+      ),
+    )
     .groupBy(apps.id)
-    .orderBy(asc(apps.title));
+    .orderBy(asc(apps.title), asc(apps.id))
+    .limit(ADMIN_APPS_PAGE_SIZE + 1)
+    .offset((page - 1) * ADMIN_APPS_PAGE_SIZE);
+  const shown = rows.slice(0, ADMIN_APPS_PAGE_SIZE);
+  const linked = await appCategoryMap(shown.map((row) => row.id));
+  return {
+    rows: shown.map((row) => ({ ...row, categories: linked.get(row.id) ?? [] })),
+    more: rows.length > ADMIN_APPS_PAGE_SIZE,
+  };
 }
 
 export async function adminGetUser(userId: string) {
