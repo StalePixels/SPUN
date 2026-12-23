@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.7 - Unreleased
+## 0.9.7 - 20261223
 
 ### CMS
 
