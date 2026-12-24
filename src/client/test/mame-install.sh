@@ -4,6 +4,7 @@
 # in .env:
 #   spun-install.scn.in  installs gui024 from its app page, to a directory
 #                        picked in the NextZXOS browser, with progress
+#   spun-install-page2.scn.in  installs an app from page 2 of the list
 #   spun-update.scn.in   the update box at start: Ignore, then Update
 #   spun-error.scn.in    an install that ends .spun with an error
 #   spun-ramdisk.scn.in  the browser's pick of M:, the RAMdisk, is refused
@@ -11,8 +12,9 @@
 #   spun-ramdisk-start.scn.in  started on M:, the GUI updates an app in C:
 # Needs the e2e users and the test app, so run make e2e in src/web once after
 # a reset. Before the runs it adds the GUI test apps (src/web/e2e/gui-catalogue.mts),
-# a zip for gui024's newest release (29 blocks, 8 files) and one for gui023
-# with a file name NextZXOS cannot create to the e2e storage, and removes them
+# a zip for gui024's newest release (29 blocks, 8 files), one for the first app
+# on page 2 of the list and one for gui023 with a file name NextZXOS cannot
+# create to the e2e storage, and removes them
 # after. The GUI reaches the server through gui-test.py's proxy, whose log of
 # commands must match. After each run it reads /sys/spun.cat and the installed files from the SD
 # image with hdfmonkey, and checks that BASIC's screen holds only what BASIC
@@ -55,7 +57,9 @@ here, host, port, app = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 spec = importlib.util.spec_from_file_location('g', f'{here}/gui-test.py')
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
-for name, appid in (('APP', app), ('GUI', 'gui024'), ('BAD', 'gui023')):
+page2 = g.request(host, port, 'SPLIST 2')['apps'][0]['id']
+print(f'PAGE2_ID={page2}')
+for name, appid in (('APP', app), ('GUI', 'gui024'), ('BAD', 'gui023'), ('PAGE2', page2)):
     info = g.info(host, port, appid)
     serial, version, _ = info['releases'][0]
     print(f'{name}_USER={shlex.quote(info["username"])} {name}_TITLE={shlex.quote(info["title"])} '
@@ -70,9 +74,10 @@ eval "$(facts)"
 # that the progress line shows; gui023's has a name that NextZXOS refuses
 gui_zip=$storage/public/$GUI_USER/gui024-$GUI_SERIAL.zip
 bad_zip=$storage/public/$BAD_USER/gui023-$BAD_SERIAL.zip
-mkdir -p "$(dirname "$gui_zip")" "$(dirname "$bad_zip")"
-zips=("$gui_zip" "$bad_zip")
-python3 - "$gui_zip" "$bad_zip" <<'PY'
+page2_zip=$storage/public/$PAGE2_USER/$PAGE2_ID-$PAGE2_SERIAL.zip
+mkdir -p "$(dirname "$gui_zip")" "$(dirname "$bad_zip")" "$(dirname "$page2_zip")"
+zips=("$gui_zip" "$bad_zip" "$page2_zip")
+python3 - "$gui_zip" "$bad_zip" "$page2_zip" <<'PY'
 import random, sys, zipfile
 noise = random.Random(78)
 with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
@@ -82,6 +87,8 @@ with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
 with zipfile.ZipFile(sys.argv[2], 'w') as z:
     z.writestr('GOOD.TXT', 'gui023, for the error test of the .spun GUI\n')
     z.writestr('BAD*NAME.TXT', 'NextZXOS cannot create a file with this name\n')
+with zipfile.ZipFile(sys.argv[3], 'w') as z:
+    z.writestr('PAGE2.TXT', 'An app on page 2 of the list, for the install test of the .spun GUI\n')
 PY
 printf '%s %s 0.9 C:/APPS/\ngui024 %s 1.23 C:/APPS/\n' "$SPUN_TEST_APP" "$APP_OLD" "$GUI_OLD" > "$work/old.cat"
 
@@ -148,7 +155,8 @@ scenario() {
     local name=$1
     : > "$work/commands.log"
     scn=$(sed -e "s|@APP@|$SPUN_TEST_APP|g" -e "s|@TITLE@|$GUI_TITLE|g" -e "s|@VERSION@|$GUI_VERSION|g" \
-        -e "s|@STATUS@|$STATUS|g" "$here/$name.scn.in" | python3 "$here/gui-test.py" rows "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT")
+        -e "s|@STATUS@|$STATUS|g" -e "s|@PAGE2@|$PAGE2_ID|g" -e "s|@PAGE2TITLE@|$PAGE2_TITLE|g" \
+        -e "s|@PAGE2VERSION@|$PAGE2_VERSION|g" "$here/$name.scn.in" | python3 "$here/gui-test.py" rows "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT")
     scn=${scn//@SPUN@/$spun}
     scn=${scn//@PORT@/$port}
     scn=${scn//@CAT@/$work/old.cat}
@@ -186,6 +194,14 @@ installed "$gui_zip"
 basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 SPUNINSTALLDONE
 echo "screen    BANKM (bit 3: the shadow screen) at start $(xxd -p "$run/dump-bankm-start.bin"), at the end $(xxd -p "$run/dump-bankm-end.bin")"
 echo "screen    NextRegs at start: $(cat "$run/dump-start-regs.txt"); at the end: $(cat "$run/dump-end-regs.txt")"
+
+# Install from page 2: every SPINFO asks for page 1, and the list comes back to page 2
+scenario spun-install-page2
+info_page2="SPINFO $PAGE2_ID 1"
+check "commands  page 2" "$(printf '%s\n' "$info_self" "SPLIST 1" "SPLIST 2" "$info_page2" "$info_page2" "$info_page2" "$info_page2" \
+    "GET $PAGE2_USER/$PAGE2_ID-$PAGE2_SERIAL.zip" "$info_page2" "SPLIST 2")" "$got"
+check "spun.cat  page 2" "$PAGE2_ID $PAGE2_SERIAL $PAGE2_VERSION C:/APPS/" "$(cat "$work/spun.cat")"
+installed "$page2_zip"
 
 # Update: the check at start, Ignore sends nothing more than SPLIST; the second
 # start checks again, and Update installs both

@@ -337,12 +337,9 @@ static void self_repair(char *name) {
 void self_update(char *name) {
     unsigned char *error;
     unsigned char result;
-    uint16_t askedPage = page;
 
     *appid = 0;
-    page = 1;
     error = _farWithPointer(BANK_NET, (far_ptr_fn_t)latest, name);
-    page = askedPage;
     if(error == err_no_app) return;
     if(error) NBN_Fail(error);
 

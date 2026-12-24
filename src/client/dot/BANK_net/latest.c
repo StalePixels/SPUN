@@ -2,11 +2,16 @@
 #include "net.h"
 #include "reply.h"
 
-// SPINFO lists the releases newest first, so the first is the latest
+// SPINFO lists the releases newest first, so the first on page 1 is the latest. page can be
+// the GUI list's, so it is kept
 unsigned char *latest(char *id) {
     unsigned char *error;
+    uint16_t askedPage = page;
 
-    if((error = send_info(id))) return error;
+    page = 1;
+    error = send_info(id);
+    page = askedPage;
+    if(error) return error;
 
     while(reply_field()) {
         if(replyTag != TAG_RELEASE) continue;

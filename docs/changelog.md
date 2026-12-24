@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.8 - 20261224
+
+### `.spun`
+
+- Fixed installs from page 2 and later of the list, which stopped with
+  "App has no release".
+
 ## 0.9.7 - 20261223
 
 ### CMS

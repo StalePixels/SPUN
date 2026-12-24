@@ -1,0 +1,37 @@
+# Install of an app from page 2 of the GUI's list, through gui-test.py's proxy
+# (@PORT@) to the test server, which logs every command. The list's page number
+# must not go into the install's SPINFO, which asks for page 1 of the releases.
+# mame-install.sh fills in the @ values (@PAGE2@ is the first app on page 2) and
+# checks the commands, spun.cat and the installed files after the run.
+# The keys in the browser are as in spun-install.scn.in.
+put @SPUN@ /dot/SPUN
+autostart .spun -p @PORT@
+autostart PRINT "SPUNPAGE2DONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 56
+noreset 7.5
+
+@ROWS 15.5 SPLIST 1
+key 16 n
+@ROWS 20 SPLIST 2
+key 20.5 {ENTER}
+@APP 24 @PAGE2@
+key 24.5 i
+
+# The browser
+key 29.5 6
+key 31.5 {ENTER}
+key 33.5 {SPACE}
+
+@TEXT 36 14 12 11 Install @PAGE2TITLE@ @PAGE2VERSION@ to:
+@TEXT 36 15 12 11 C:/APPS/
+key 37 i
+@TEXT 46 25 1 0 Installed to C:/APPS/
+
+# Back to the list, which is still page 2, now with the installed mark
+key 47 b
+@INSTALLED @PAGE2@
+@ROWS 50 SPLIST 2
+key 50.5 q
+snap 15.5 20 24 29 36 46 50 55
+screen 55 SPUNPAGE2DONE
