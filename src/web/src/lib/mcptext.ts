@@ -1,3 +1,4 @@
+import { NO_CATEGORY } from "./appfilter";
 import { DEFAULT_STATS_RANGE, STATS_RANGES } from "./clientstats";
 import {
   CHANGELOG_MAX,
@@ -83,6 +84,9 @@ export const MCP_FIELDS = {
   depends: `App ids of other apps on SPUN that are not deleted, any user's, up to ${DEPENDS_MAX}. Not aliases, and not the app itself. An empty or missing list removes every dependency.`,
   dependsQuery:
     "The search text: part of an app's title or description, or an exact app id or alias. Capitals do not matter. Left out or empty, nothing is found.",
+  appsQuery: "Part of an app's title, or an exact app id or alias. Capitals do not matter. Left out or empty, it is no filter.",
+  appsCategory: `A category id from list_categories, or ${NO_CATEGORY} for apps in no category. Left out or unknown, it is no filter.`,
+  appsVisibility: "listed, unlisted or secret. Left out or any other value, it is no filter.",
   downloadsApp: "The id of one of the user's apps, for its downloads by version. Left out or empty, all the user's apps, by app.",
   downloadsRange: `The number of days, up to today: ${STATS_RANGES.join(", ")}. Left out or any other value, it is ${DEFAULT_STATS_RANGE}.`,
   version: `The new release's version: 1 to ${VERSION_MAX} characters from A-Z, a-z, 0-9 and _ . , # -. It must differ from every earlier version of the app, deleted releases included; capitals do not count.`,
@@ -142,7 +146,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
   listApps: [
     "Lists the user's own apps that are not deleted, public or not, by title.",
     "If the user asks you to work on an app that already exists, find its id here instead of making a new app with create_app.",
-    "No input.",
+    "Input: q, the search text, category and visibility. All can be left out, and they work together.",
     'Returns { "apps": [{ "id": "abc123", "title": "My App" }] }.',
   ].join("\n\n"),
   getApp: [

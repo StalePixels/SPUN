@@ -157,6 +157,11 @@ async function readToolChecks(client: Client, request: APIRequestContext, key: A
   const api = async (path: string) => (await signedJson(request, key, "GET", path)).body;
   expect(await callJson(client, "list_categories")).toEqual({ isError: false, body: await api("/api/categories") });
   expect(await callJson(client, "list_apps")).toEqual({ isError: false, body: await api("/api/apps") });
+  expect(await callJson(client, "list_apps", { q: id, visibility: "listed" })).toEqual({
+    isError: false,
+    body: await api(`/api/apps?q=${id}&visibility=listed`),
+  });
+  expect((await callJson(client, "list_apps", { q: id, visibility: "secret" })).body).toEqual({ apps: [] });
   expect(await callJson(client, "get_app", { id: id.toUpperCase() })).toEqual({
     isError: false,
     body: await api(`/api/apps/${id}`),

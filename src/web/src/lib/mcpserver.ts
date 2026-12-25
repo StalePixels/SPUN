@@ -20,6 +20,7 @@ import {
 import { apiLimits, type ApiUser } from "./apigate";
 import { addApp, deleteOwnApp, editApp, ownAppView, ownedApp, parseAppId, withCategoryInstallDir, type AppId } from "./apps";
 import { liveCategories } from "./categories";
+import { apiAppFilter, NO_CATEGORY } from "./appfilter";
 import { ownAppRows, savedAppRows } from "./catalogue";
 import { parseStatsRange } from "./clientstats";
 import { db } from "./db";
@@ -144,8 +145,19 @@ function mcpServer({ user, grantId }: McpContext): McpServer {
   );
   server.registerTool(
     MCP_TOOLS.listApps,
-    { description: MCP_DESCRIPTIONS.listApps, annotations: READ_ONLY },
-    safe(async () => toolValue({ apps: await ownAppRows(user.id) })),
+    {
+      description: MCP_DESCRIPTIONS.listApps,
+      inputSchema: z.object({
+        q: z.string().optional().describe(MCP_FIELDS.appsQuery),
+        category: z.union([z.number(), z.literal(NO_CATEGORY)]).optional().describe(MCP_FIELDS.appsCategory),
+        visibility: z.string().optional().describe(MCP_FIELDS.appsVisibility),
+      }),
+      annotations: READ_ONLY,
+    },
+    safe(async ({ q, category, visibility }) => {
+      const filter = apiAppFilter({ q, category: String(category ?? ""), visibility }, await liveCategories());
+      return toolValue({ apps: await ownAppRows(user.id, filter) });
+    }),
   );
   server.registerTool(
     MCP_TOOLS.getApp,

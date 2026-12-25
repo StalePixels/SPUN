@@ -1,10 +1,10 @@
 import "server-only";
-import { and, asc, count, desc, eq, exists, gte, isNotNull, isNull, ne, not, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { aliases, appCategories, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
-import { ADMIN_APPS_PAGE_SIZE, NO_CATEGORY, type AppFilter } from "./appfilter";
+import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { ADMIN_APPS_PAGE_SIZE, type AppFilter } from "./appfilter";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
-import { isPublic, likePattern, matches } from "./catalogue";
+import { filteredBy, isPublic, matches } from "./catalogue";
 import { appCategoryMap, setAppCategories } from "./categories";
 import { shapeStats, statsDays, type StatsMeasure, type StatsRange } from "./clientstats";
 import { appDependsList, dependsApps, neededBy, ownDependsChoices, searchDepends, setDepends, type DependsApp } from "./depends";
@@ -80,34 +80,9 @@ export async function adminAppOwners(): Promise<string[]> {
   return rows.flatMap(({ username }) => username ?? []);
 }
 
-function namedLike(text: string) {
-  return or(
-    sql`lower(${apps.title}) like ${likePattern(text)}`,
-    eq(apps.id, text as AppId),
-    exists(db().select({ one: sql`1` }).from(aliases).where(and(eq(aliases.appId, apps.id), eq(aliases.alias, text)))),
-  );
-}
-
-// With no slug, a link to any live category.
-function inLiveCategory(slug?: string) {
-  return exists(
-    db()
-      .select({ one: sql`1` })
-      .from(appCategories)
-      .innerJoin(categories, eq(categories.id, appCategories.categoryId))
-      .where(
-        and(
-          eq(appCategories.appId, apps.id),
-          isNull(categories.deletedAt),
-          slug === undefined ? undefined : eq(categories.slug, slug),
-        ),
-      ),
-  );
-}
-
 export async function adminListApps(filter: AppFilter, page: number) {
   await requireAdmin();
-  const { q, owner, category, visibility, status } = filter;
+  const { owner, status } = filter;
   const rows = await db()
     .select({
       id: apps.id,
@@ -122,10 +97,8 @@ export async function adminListApps(filter: AppFilter, page: number) {
     .leftJoin(releases, eq(releases.appId, apps.id))
     .where(
       and(
-        q === "" ? undefined : namedLike(q),
+        filteredBy(filter),
         owner === "" ? undefined : eq(users.username, owner),
-        category === "" ? undefined : category === NO_CATEGORY ? not(inLiveCategory()) : inLiveCategory(category),
-        visibility === "" ? undefined : eq(apps.visibility, visibility),
         status === "all" ? undefined : status === "live" ? isNull(apps.deletedAt) : isNotNull(apps.deletedAt),
       ),
     )

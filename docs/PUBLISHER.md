@@ -20,6 +20,8 @@ Your account page is `/me`. It shows your username, your email address and how m
 
 An app is the thing people install. It has a title, a description, categories, a suggested install directory and, if it needs one, a minimum core version. Make one under "New app" in `/publish`. Its page has tabs: Releases, Dependencies, Screenshots, Details (the fields below) and Delete.
 
+`/publish` lists your apps. Search by part of a title, or by an exact app id or alias, and filter by category and visibility. The filters work together and stay in the URL.
+
 - Title: 1 to 32 characters, printable ASCII.
 - Description: up to 256 characters, printable ASCII. It can be empty.
 - Categories: at least one.

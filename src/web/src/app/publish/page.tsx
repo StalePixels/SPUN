@@ -1,20 +1,35 @@
 import Link from "next/link";
+import { parseOwnAppFilter } from "@/lib/appfilter";
 import { ownAppRows } from "@/lib/catalogue";
+import { liveCategories } from "@/lib/categories";
 import { requirePublisher } from "@/lib/session";
+import { AppFilters } from "../AppFilters";
 import { PublishMenu } from "./PublishMenu";
 
-export default async function Publish() {
+export default async function Publish({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePublisher();
-  const rows = await ownAppRows(user.id);
+  const categories = (await liveCategories()).map(({ slug, name }) => ({ slug, name }));
+  const filter = parseOwnAppFilter(await searchParams, categories.map(({ slug }) => slug));
+  const rows = await ownAppRows(user.id, filter);
+  const filtered = Object.values(filter).some((value) => value !== "");
   return (
     <>
       <PublishMenu active="apps" />
+      {(filtered || rows.length > 0) && <AppFilters path="/publish" filter={filter} categories={categories} />}
       <div className="card mb-4">
         <div className="card-header">
           <i className="bi bi-box me-1" />
           Apps
         </div>
-        {rows.length === 0 ? (
+        {rows.length === 0 && filtered ? (
+          <div className="card-body text-body-secondary" data-testid="apps-empty">
+            No apps
+          </div>
+        ) : rows.length === 0 ? (
           <div className="card-body">
             <p className="text-body-secondary mb-0">
               You have no apps yet. Create one under <Link href="/publish/new">New app</Link>.

@@ -17,6 +17,11 @@ export type AppFilter = {
   status: AppStatus;
 };
 
+// A publisher's list has one owner and no deleted apps.
+export type OwnAppFilter = Pick<AppFilter, "q" | "category" | "visibility">;
+
+export type AppsPath = "/admin/apps" | "/publish";
+
 type Params = Record<string, string | string[] | undefined>;
 
 // A value that is not in its list is no filter, so the controls always show what the list has.
@@ -33,7 +38,23 @@ export function parseAppFilter(params: Params, owners: string[], slugs: string[]
   };
 }
 
+export function parseOwnAppFilter(params: Params, slugs: string[]): OwnAppFilter {
+  const { q, category, visibility } = parseAppFilter(params, [], slugs);
+  return { q, category, visibility };
+}
+
+// The API and MCP name a category by its id, the web pages by its slug.
+export function apiAppFilter(params: Params, categories: { id: number; slug: string }[]): OwnAppFilter {
+  const slug = categories.find(({ id }) => String(id) === params.category)?.slug;
+  const category = params.category === NO_CATEGORY ? NO_CATEGORY : slug;
+  return parseOwnAppFilter({ ...params, category }, categories.map((one) => one.slug));
+}
+
 export function adminAppsHref(filter: Partial<AppFilter>, page = 1): string {
+  return appsHref("/admin/apps", filter, page);
+}
+
+export function appsHref(path: AppsPath, filter: Partial<AppFilter>, page = 1): string {
   const params = new URLSearchParams();
   for (const name of ["q", "owner", "category", "visibility", "status"] as const) {
     const value = filter[name] ?? "";
@@ -45,5 +66,5 @@ export function adminAppsHref(filter: Partial<AppFilter>, page = 1): string {
     params.set("page", String(page));
   }
   const search = params.toString();
-  return search === "" ? "/admin/apps" : `/admin/apps?${search}`;
+  return search === "" ? path : `${path}?${search}`;
 }

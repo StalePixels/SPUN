@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, exists, inArray, isNull, max, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNull, max, not, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/mysql-core";
-import { aliases, appCategories, apps, releases, savedApps, users } from "@/db/schema";
+import { aliases, appCategories, apps, categories, releases, savedApps, users } from "@/db/schema";
+import { NO_CATEGORY, type OwnAppFilter } from "./appfilter";
 import { parseAppId, type AppId } from "./apps";
 import { appCategoryList, appCategoryMap, liveCategories, liveCategory, type Category } from "./categories";
 import { db } from "./db";
@@ -62,8 +63,41 @@ function inCategory(categoryId: number) {
   );
 }
 
-export function likePattern(text: string): string {
+function likePattern(text: string): string {
   return `%${text.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+function namedLike(text: string) {
+  return or(
+    sql`lower(${apps.title}) like ${likePattern(text)}`,
+    eq(apps.id, text as AppId),
+    exists(db().select({ one: sql`1` }).from(aliases).where(and(eq(aliases.appId, apps.id), eq(aliases.alias, text)))),
+  );
+}
+
+// With no slug, a link to any live category.
+function inLiveCategory(slug?: string) {
+  return exists(
+    db()
+      .select({ one: sql`1` })
+      .from(appCategories)
+      .innerJoin(categories, eq(categories.id, appCategories.categoryId))
+      .where(
+        and(
+          eq(appCategories.appId, apps.id),
+          isNull(categories.deletedAt),
+          slug === undefined ? undefined : eq(categories.slug, slug),
+        ),
+      ),
+  );
+}
+
+export function filteredBy({ q, category, visibility }: OwnAppFilter) {
+  return and(
+    q === "" ? undefined : namedLike(q),
+    category === "" ? undefined : category === NO_CATEGORY ? not(inLiveCategory()) : inLiveCategory(category),
+    visibility === "" ? undefined : eq(apps.visibility, visibility),
+  );
 }
 
 // Searches also find every app of the user who searches, in any state; viewerId null: nobody's.
@@ -129,11 +163,11 @@ export async function cataloguePage(
   return { rows: await withDetails(shown), more: rows.length > CATALOGUE_PAGE_SIZE };
 }
 
-export async function ownAppRows(userId: string): Promise<{ id: AppId; title: string }[]> {
+export async function ownAppRows(userId: string, filter?: OwnAppFilter): Promise<{ id: AppId; title: string }[]> {
   return db()
     .select({ id: apps.id, title: apps.title })
     .from(apps)
-    .where(and(eq(apps.userId, userId), isNull(apps.deletedAt)))
+    .where(and(eq(apps.userId, userId), isNull(apps.deletedAt), filter && filteredBy(filter)))
     .orderBy(asc(apps.title));
 }
 

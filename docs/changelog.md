@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.9 - 20261225
+
+### CMS
+
+- The publisher's list of apps has search and filters, also in the API
+  and MCP.
+
 ## 0.9.8 - 20261224
 
 ### `.spun`

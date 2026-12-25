@@ -1,5 +1,6 @@
 import "server-only";
 import type { AppId } from "./apps";
+import { NO_CATEGORY } from "./appfilter";
 import { appView, catalogueView, publicAppIdByAlias, type AppView, type CatalogueView } from "./catalogue";
 import { liveCategories, type Category } from "./categories";
 import { DEFAULT_STATS_RANGE, STATS_RANGES } from "./clientstats";
@@ -302,7 +303,13 @@ function apiText(): string {
     "",
     "### GET /api/apps",
     "",
-    "The user's apps that are not deleted, public or not, by title.",
+    "The user's apps that are not deleted, public or not, by title. The query can filter them; the filters work together:",
+    "",
+    "- `q`: part of a title, or an exact app id or alias.",
+    `- \`category\`: a category id from \`GET /api/categories\`, or \`${NO_CATEGORY}\` for apps in no category.`,
+    "- `visibility`: `listed`, `unlisted` or `secret`.",
+    "",
+    "A filter that is missing, empty or unknown is not used.",
     "",
     "```json",
     '{ "apps": [{ "id": "abc123", "title": "My App" }] }',

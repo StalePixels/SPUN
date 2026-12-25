@@ -4,8 +4,8 @@ import { adminAppOwners, adminListApps, requireAdmin } from "@/lib/admin";
 import { adminAppsHref, parseAppFilter } from "@/lib/appfilter";
 import { liveCategories } from "@/lib/categories";
 import { formatDay, isoDay } from "@/lib/rules";
+import { AppFilters } from "../../AppFilters";
 import { Breadcrumbs } from "../../Breadcrumbs";
-import { AppFilters } from "./AppFilters";
 
 const VISIBILITY_LABELS = { listed: "Listed", unlisted: "Unlisted", secret: "Secret" };
 
@@ -23,7 +23,7 @@ export default async function AdminAppsPage({
   return (
     <>
       <Breadcrumbs items={[{ label: "Admin", href: "/admin" }, { label: "Apps" }]} />
-      <AppFilters filter={filter} owners={owners} categories={categories} />
+      <AppFilters path="/admin/apps" filter={filter} owners={owners} categories={categories} />
       <div className="card mb-4">
         <div className="card-header">
           <i className="bi bi-box-seam me-1" />

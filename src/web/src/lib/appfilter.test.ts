@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminAppsHref, NO_CATEGORY, parseAppFilter } from "./appfilter";
+import { adminAppsHref, apiAppFilter, appsHref, NO_CATEGORY, parseAppFilter, parseOwnAppFilter } from "./appfilter";
 
 const parse = (params: Record<string, string | string[]>) => parseAppFilter(params, ["StalePixels"], ["games"]);
 const none = { q: "", owner: "", category: "", visibility: "", status: "live", page: 1 };
@@ -19,6 +19,32 @@ describe("parseAppFilter", () => {
   it("ignores values that are not in their lists, and repeated parameters", () => {
     expect(parse({ owner: "nobody", category: "nope", visibility: "x", status: "x", page: "0" })).toEqual(none);
     expect(parse({ q: ["a", "b"], status: ["all", "live"] })).toEqual(none);
+  });
+});
+
+describe("parseOwnAppFilter", () => {
+  it("reads the search, category and visibility only", () => {
+    expect(
+      parseOwnAppFilter({ q: "jet", category: "games", visibility: "secret", owner: "x", status: "deleted" }, ["games"]),
+    ).toEqual({ q: "jet", category: "games", visibility: "secret" });
+  });
+});
+
+describe("apiAppFilter", () => {
+  const categories = [{ id: 7, slug: "games" }];
+
+  it("takes a category by its id, not its slug", () => {
+    expect(apiAppFilter({ category: "7" }, categories).category).toBe("games");
+    expect(apiAppFilter({ category: NO_CATEGORY }, categories).category).toBe(NO_CATEGORY);
+    expect(apiAppFilter({ category: "games" }, categories).category).toBe("");
+    expect(apiAppFilter({}, categories)).toEqual({ q: "", category: "", visibility: "" });
+  });
+});
+
+describe("appsHref", () => {
+  it("puts the filters on the publisher's list", () => {
+    expect(appsHref("/publish", {})).toBe("/publish");
+    expect(appsHref("/publish", { q: "jet", visibility: "secret" })).toBe("/publish?q=jet&visibility=secret");
   });
 });
 

@@ -7,7 +7,7 @@ import Col from "react-bootstrap/Col";
 import Form from "react-bootstrap/Form";
 import InputGroup from "react-bootstrap/InputGroup";
 import Row from "react-bootstrap/Row";
-import { adminAppsHref, NO_CATEGORY, type AppFilter } from "@/lib/appfilter";
+import { appsHref, NO_CATEGORY, type AppFilter, type AppsPath } from "@/lib/appfilter";
 
 type Choice = { value: string; label: string };
 
@@ -23,18 +23,21 @@ const STATUS = [
 ];
 const ALL = { value: "", label: "All" };
 
+// The owner and status lists show only when the filter has them.
 export function AppFilters({
+  path,
   filter,
-  owners,
+  owners = [],
   categories,
 }: {
-  filter: AppFilter;
-  owners: string[];
+  path: AppsPath;
+  filter: Partial<AppFilter>;
+  owners?: string[];
   categories: { slug: string; name: string }[];
 }) {
   const router = useRouter();
   // The form has the text typed in the search box too, so a change of a list keeps it.
-  const show = (form: HTMLFormElement) => router.push(adminAppsHref(Object.fromEntries(new FormData(form))));
+  const show = (form: HTMLFormElement) => router.push(appsHref(path, Object.fromEntries(new FormData(form))));
   const list = (name: keyof AppFilter, label: string, choices: Choice[]) => (
     <Col xs={6} md>
       <Form.Label htmlFor={`apps-${name}`}>{label}</Form.Label>
@@ -80,14 +83,14 @@ export function AppFilters({
             </Button>
           </InputGroup>
         </Col>
-        {list("owner", "Owner", [ALL, ...owners.map((name) => ({ value: name, label: name }))])}
+        {filter.owner !== undefined && list("owner", "Owner", [ALL, ...owners.map((name) => ({ value: name, label: name }))])}
         {list("category", "Category", [
           ALL,
           ...categories.map(({ slug, name }) => ({ value: slug, label: name })),
           { value: NO_CATEGORY, label: "None" },
         ])}
         {list("visibility", "Visibility", [ALL, ...VISIBILITY])}
-        {list("status", "Status", STATUS)}
+        {filter.status !== undefined && list("status", "Status", STATUS)}
       </Row>
     </Form>
   );
