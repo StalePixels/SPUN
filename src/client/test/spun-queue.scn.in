@@ -1,0 +1,42 @@
+# The install queue in the browser, with no key file: two apps go in from
+# their pages, and Install installs both. Before that, Quit
+# warns, Cancel keeps the queue, and Clear empties it.
+put @SPUN@ /dot/SPUN
+autostart .spun -p @PORT@ -q
+autostart PRINT "SPUNQUEUEDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 105
+noreset 7.5
+@BUTTONS 18 schq
+key 19 s
+key 20 Myapps O
+key 22.5 {ENTER}
+key 25 {ENTER}
+key 28 u
+@TEXT 29 25 1 0 Queued
+key 30 q
+@TEXT 31.5 15 12 11 1 app is waiting in the queue.
+@MODAL 31.5 1 Quit Install:i:4 Quit:q:6 Cancel:c:2
+key 32 c
+@BUTTONS 35.5 schqu
+key 36 u
+@TEXT 37.5 3 1 2 Queue
+key 38 c
+@BUTTONS 41 schq
+key 42 {ENTER}
+key 45 u
+key 47 b
+key 50 {DOWN}
+key 51 {ENTER}
+key 54 u
+key 56 b
+@BUTTONS 59 schqu
+key 60 u
+@TEXT 61.5 3 1 2 Queue
+key 62 i
+key 67 y
+key 79 y
+@BUTTONS 93 schq
+key 95 q
+snap 29 31.5 35.5 37.5 41 59 61.5 66 78 93
+screen 104 SPUNQUEUEDONE

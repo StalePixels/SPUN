@@ -25,6 +25,8 @@ PUBLIC _err_unzip_check
 PUBLIC _err_unzip_abort
 PUBLIC _err_dep_missing
 PUBLIC _err_too_many_deps
+PUBLIC _err_not_logged_in
+PUBLIC _err_login_refused
 
 _err_no_release:
    defm "App has no releas", 'e' + 0x80
@@ -76,3 +78,7 @@ _err_old_core:
    defm "Needs core 3.02.00 or late", 'r' + 0x80
 _err_no_layer_ram:
    defm "No free 80K block for Layer ", '2' + 0x80
+_err_not_logged_in:
+   defm "Not logged i", 'n' + 0x80
+_err_login_refused:
+   defm "Session expired - please run .nbnid pair to log in agai", 'n' + 0x80

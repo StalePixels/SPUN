@@ -13,3 +13,4 @@ list_key.c
 list_click.c
 app_open.c
 updates_offer.c
+queue_open.c

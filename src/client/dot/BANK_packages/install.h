@@ -2,7 +2,12 @@
 #define SPUN_INSTALL_H
 
 extern unsigned char *unzipErrors[];
+// The app id of this build on its server, from self_update; empty when it is not there
+extern unsigned char selfApp[7];
+// The app comes from My Apps, not from a name the user typed, so its name shows with -q too
+extern bool offering;
 
+void print_error(unsigned char *text) __z88dk_fastcall;
 unsigned char install(char *id, bool yes);
 unsigned char *dir_make(void);
 unsigned char *spun_get(char *id);

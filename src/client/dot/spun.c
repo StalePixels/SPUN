@@ -3,6 +3,8 @@
 #include "BANK_packages/catalogue.h"
 #include "BANK_packages/install.h"
 #include "BANK_packages/usage.h"
+#include "BANK_packages/myapps.h"
+#include "BANK_login/login.h"
 #include "gui/gui.h"
 
 #ifdef __ZXNEXT
@@ -40,6 +42,10 @@ uint32_t minCore;
 bool overwriteAll;
 unsigned char *depWarning;
 unsigned char parentDir[256];
+bool loggedIn;
+unsigned char *loginError;
+bool browser;
+uint16_t missingCount;
 #ifdef SPUN_SELF_REPAIR
 char *getName;
 #endif
@@ -310,7 +316,7 @@ int main(int argc, char** argv) {
     if(pageArg) _farWithPointer(BANK_PACKAGES, (far_ptr_fn_t)parse_page, argv[pageArg]);
 
     if(commandArg && stricmp(argv[commandArg], "update") == 0) {
-        if(!_farWithPointer(BANK_PACKAGES, (far_ptr_fn_t)check_catalogue, NULL)) {
+        if(!_farWithPointer(BANK_PACKAGES, (far_ptr_fn_t)check_catalogue, NULL) && !_far(BANK_LOGIN, (far_fn_t)login_key)) {
             if(!quiet) printf("No updates\n");
             exit(0);
         }
@@ -333,6 +339,7 @@ int main(int argc, char** argv) {
 
     if (commandArg && stricmp(argv[commandArg], "get") == 0) {
         _farWithPointer(BANK_PACKAGES, (far_ptr_fn_t)check_catalogue, argv[valueArg]);
+        _far(BANK_PACKAGES, (far_fn_t)apps_login);
     }
 
 #ifdef __ZXNEXT
@@ -350,7 +357,10 @@ int main(int argc, char** argv) {
 #ifdef __ZXNEXT
         SYSVAR_SCRCT = 255;
 #endif
+        _far(BANK_PACKAGES, (far_fn_t)apps_login);
+        _far(BANK_PACKAGES, (far_fn_t)apps_sync);
         error = _far(BANK_PACKAGES, (far_fn_t)spun_update);
+        if(!error) _far(BANK_PACKAGES, (far_fn_t)spun_missing);
     } else {
 #ifdef __ZXNEXT
         SYSVAR_SCRCT = 255;

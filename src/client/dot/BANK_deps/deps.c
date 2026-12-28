@@ -158,13 +158,16 @@ static unsigned char *install_tree(void) {
     uint8_t depth = 1;
     uint8_t at;
     uint8_t to;
+    uint8_t done;
 
     stack[0] = 0;
     next[0] = 0;
     state[0] = WALKING;
     while(depth) {
         at = stack[depth - 1];
-        if(next[depth - 1] < edgeCount[at]) {
+        // WORKAROUND(z88dk array-same-index-one-read): plain is next[depth - 1] < edgeCount[at], where zsdcc loses the read of next
+        done = next[depth - 1];
+        if(done < edgeCount[at]) {
             to = edges[edgeStart[at] + next[depth - 1]++];
             if(state[to] != NEW) continue;
             state[to] = WALKING;

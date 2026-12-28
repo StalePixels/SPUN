@@ -7,6 +7,8 @@ UNZIP_BANK ?= 33
 #   DISPLAY_NAME  the name the user sees (default: NAME in capitals)
 #   SERVER, PORT  the default server
 #   UPDATE_ID     the app id of the build itself on that server, for the self-update (default: NAME)
+#   NBNID_CLIENT_ID  the client id of that server's CMS at NBN:ID (AUTH_NBN_ID). .spun signs it when it logs in
+#                 with the key of .nbnid. Without it the build never logs in
 #   THEME_COLOUR  the 8-bit colour that takes the place of the SPUN blue in PALETTE (default 0x02, the FoaK
 #                 blue). The CMS's web theme takes the same byte, as THEME_COLOUR in docker/.env
 #   PALETTE       the tilemap's paper and ink pairs, in 8-bit colour, for the ATTR_ values in gui/gui.h
@@ -17,6 +19,7 @@ DISPLAY_NAME ?= $(shell echo '$(NAME)' | tr a-z A-Z)
 SERVER ?= s1.zx.immo
 PORT ?= 48128
 UPDATE_ID ?= $(NAME)
+NBNID_CLIENT_ID ?=
 THEME_COLOUR ?= 0x02
 PALETTE ?= $(THEME_COLOUR),0xFF,$(THEME_COLOUR),0xFC,0xFF,$(THEME_COLOUR),0xFF,0xE0,0xE3,0xE3,0xFF,0x00,0x49,0x92
 SELF_REPAIR ?= $(if $(filter spun,$(NAME)),1,0)
@@ -57,7 +60,7 @@ Z88DK_RUN = docker run --rm --user $(shell id -u):$(shell id -g) -e HOME=/tmp -v
 ZOPT ?= --max-allocs-per-node200000
 CC=$(call Z88DK_RUN,$(CURDIR)) zcc
 CCFLAGS=+zxn -vn -startup=$(CRT) -clib=sdcc_iy -SO3 $(ZOPT) --opt-code-size -pragma-include:$(CURDIR)/zpragma.inc '-DSPUN_VERSION="$(VERSION)"' '-DSPUN_NAME="$(NAME)"' \
-	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' '-DSPUN_PALETTE=$(PALETTE)' $(REPAIR_DEFINE)
+	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' '-DSPUN_PALETTE=$(PALETTE)' '-DSPUN_NBNID_CLIENT_ID="$(NBNID_CLIENT_ID)"' $(REPAIR_DEFINE)
 LDFLAGS=-m
 # Main ends below the stack, which starts at $BFD8 (zpragma.inc) with 1K reserved;
 # above it are the mouse variables and the IM2 table (gui/isr.asm).
@@ -73,8 +76,9 @@ POSIX_DIR ?= ./BUILD-posix
 POSIX_CC ?= cc
 POSIX_CFLAGS ?= -O2 -Wall -Wno-pointer-sign
 POSIX_DEFINES='-DSPUN_SERVER="$(SERVER)"' '-DSPUN_PORT="$(PORT)"' '-DSPUN_VERSION="$(VERSION)"' '-DSPUN_NAME="$(NAME)"' \
-	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' $(REPAIR_DEFINE)
-POSIX_SRC := spun.c common/file.c $(filter-out BANK_net/gui_%.c,$(wildcard BANK_net/*.c)) BANK_packages/catalogue.c BANK_packages/install.c BANK_packages/usage.c BANK_deps/deps.c \
+	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' '-DSPUN_NBNID_CLIENT_ID="$(NBNID_CLIENT_ID)"' $(REPAIR_DEFINE)
+POSIX_SRC := spun.c common/file.c $(filter-out BANK_net/gui_%.c,$(wildcard BANK_net/*.c)) BANK_packages/catalogue.c BANK_packages/install.c BANK_packages/usage.c BANK_packages/myapps.c BANK_deps/deps.c \
+	BANK_login/login.c $(wildcard ../nbnid/*.c) \
 	unzip_posix.c $(COMMON)/nbn.c $(COMMON)/nbn_pages.c $(COMMON)/net_posix.c $(COMMON)/posix.c
 POSIX_LIBZIP := $(shell pkg-config --cflags --libs libzip)
 POSIX_GEN := $(POSIX_DIR)/messages.c $(POSIX_DIR)/spun_messages.c $(POSIX_DIR)/help.c
@@ -94,7 +98,7 @@ dirs:
 # make compiles a bank again only when a file it is built from is newer than its object.
 # Any header, the build settings or this Makefile make every bank compile again
 lst_files = $(1) $(addprefix $(dir $(1)),$(shell cat $(1)))
-HEADERS := $(wildcard *.h */*.h $(COMMON)/*.h $(UNZIP)/*.h)
+HEADERS := $(wildcard *.h */*.h $(COMMON)/*.h $(UNZIP)/*.h ../nbnid/*.h)
 DEPS := $(HEADERS) zpragma.inc ../VERSION Makefile $(wildcard .env.$(NAME))
 
 # BANK_PACKAGES
@@ -119,12 +123,12 @@ $(TMP_DIR)/BANK_gui.o: $(call lst_files,BANK_gui/gui.lst) $(call lst_files,BANK_
 		--datasegBANK_44 --bsssegBANK_44   \
 		@BANK_gui/gui.lst @BANK_ui/ui.lst -o$@
 
-# BANK_SCREEN: the screen set-up (layers, font, NextZXOS's back) and the splash
-$(TMP_DIR)/BANK_screen.o: $(call lst_files,BANK_screen/screen.lst) BANK_screen/specp437_128-255.bin $(DEPS) | dirs
+# BANK_SCREEN: the screen set-up (layers, font, NextZXOS's back), the splash and the login
+$(TMP_DIR)/BANK_screen.o: $(call lst_files,BANK_screen/screen.lst) $(call lst_files,BANK_login/login.lst) BANK_screen/specp437_128-255.bin $(DEPS) | dirs
 	$(CC) $(CCFLAGS) -c \
 		--codesegBANK_41 --constsegBANK_41 \
 		--datasegBANK_41 --bsssegBANK_41   \
-		@BANK_screen/screen.lst -o$@
+		@BANK_screen/screen.lst @BANK_login/login.lst -o$@
 
 $(TMP_DIR)/BANK_net.o: $(call lst_files,BANK_net/net.lst) $(DEPS) | dirs
 	$(CC) $(CCFLAGS) -c \
@@ -214,7 +218,7 @@ zip: binaries $(ZIP_SPUNZIP) $(ZIP_FILES)
 
 posix: $(POSIX_DIR)/$(NAME)
 
-$(POSIX_DIR)/$(NAME): $(POSIX_SRC) $(POSIX_GEN) $(COMMON)/*.h *.h common/*.h BANK_*/*.h $(UNZIP)/unzip.h ../VERSION
+$(POSIX_DIR)/$(NAME): $(POSIX_SRC) $(POSIX_GEN) $(COMMON)/*.h *.h common/*.h BANK_*/*.h $(UNZIP)/unzip.h ../nbnid/*.h ../VERSION
 	$(POSIX_CC) $(POSIX_CFLAGS) $(POSIX_DEFINES) -o $@ $(POSIX_SRC) $(POSIX_GEN) $(POSIX_LIBZIP)
 
 $(POSIX_DIR)/messages.c: $(COMMON)/messages.asm $(COMMON)/messages2c.awk

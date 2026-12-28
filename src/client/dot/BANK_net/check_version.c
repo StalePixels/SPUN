@@ -22,5 +22,7 @@ unsigned char *check_version(void) {
     if(strcmp(serverError, "BadQuery_ERROR") == 0) return err_bad_query;
     if(strcmp(serverError, "NoFile_ERROR") == 0) return err_no_file;
     if(strcmp(serverError, "NoRelease_ERROR") == 0) return err_no_release;
+    if(strcmp(serverError, "NotLoggedIn_ERROR") == 0) return err_not_logged_in;
+    if(strcmp(serverError, "LoginRefused_ERROR") == 0) return err_login_refused;
     return err_server_error;
 }

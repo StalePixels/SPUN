@@ -16,4 +16,7 @@ clog_show.c
 view_show.c
 app_install.c
 app_advanced.c
+app_stop.c
+missing_offer.c
+queue.c
 cache.c

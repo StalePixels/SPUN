@@ -27,6 +27,7 @@
 #define ACTION_QUIT     5
 #define ACTION_OPEN     6
 #define ACTION_BACK     7
+#define ACTION_QUEUE    8
 
 extern const struct gui_button listButtons[];
 extern const uint8_t listButtonCount;
@@ -54,6 +55,8 @@ uint8_t list_key(unsigned char key) __z88dk_fastcall;
 uint8_t list_click(void);
 bool app_open(void);
 void updates_offer(void);
+void queue_open(bool install);
+bool quit_ask(void);
 
 // In main memory, for BANK_packages: the app id of each row of the list, and whether it is installed
 extern unsigned char rowApps[LIST_ROWS][7];

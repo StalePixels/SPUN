@@ -1,0 +1,23 @@
+# The browser with a key that NBN:ID refuses, through the proxy of
+# myapps-test.py (@PORT@): the list opens as always, with the message on the
+# status line. Stop updates tries to log in again, and shows it too.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+@KEY@
+autostart .spun -p @PORT@ -q
+autostart PRINT "SPUNREFUSEDDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 40
+noreset 7.5
+@TEXT 18 25 1 2 Session expired - please run .nbnid pair to log in again
+key 19 s
+key 20 Myapps Group
+key 23 {ENTER}
+key 26 {ENTER}
+key 30 a
+@TEXT 31 15 12 11 Stop   Never update this app again. Its files stay.
+key 32 s
+@TEXT 36 25 1 2 Session expired - please run .nbnid pair to log in again
+key 37 q
+snap 18 31 36 39
+screen 39 SPUNREFUSEDDONE

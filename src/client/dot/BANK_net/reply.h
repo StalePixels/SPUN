@@ -1,7 +1,7 @@
 #ifndef SPUN_REPLY_H
 #define SPUN_REPLY_H
 
-// The tagged fields of SPFIND, SPLIST, SPCAT, SPCATS, SPINFO, SPCLOG and SPDEPS replies. Tags from
+// The tagged fields of SPFIND, SPLIST, SPCAT, SPCATS, SPINFO, SPCLOG, SPDEPS, SPAUTH and SPSYNC replies. Tags from
 // REPLY_LONG_TAG have a u16 length, the others a u8 length.
 #define SPUN_FORMAT_VERSION 1
 
@@ -30,8 +30,18 @@
 #define TAG_SLUG            0x21
 #define TAG_DEPENDS_COUNT   0x22
 #define TAG_MIN_CORE        0x23
+#define TAG_NONCE           0x24
+#define TAG_REMOVED         0x25
+#define TAG_MISSING         0x26
 #define TAG_DESCRIPTION     0x80
 #define TAG_CHANGELOG       0x81
+
+#define NONCE_LENGTH        32
+
+struct reply_item {
+    uint8_t tag;
+    unsigned char text[NONCE_LENGTH + 1];
+};
 
 extern uint16_t replySize;
 extern uint16_t replyEnd;
@@ -53,6 +63,7 @@ unsigned char reply_byte(void);
 uint32_t reply_number(void);
 void reply_text(unsigned char *dest, uint16_t size);
 void reply_counts(void);
+unsigned char *reply_next_item(struct reply_item *item);
 void reply_app(void);
 void reply_release(void);
 

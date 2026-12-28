@@ -1,0 +1,23 @@
+# .spun update twice with the key, through the proxy of myapps-test.py
+# (@PORT@). spun.cat (@CAT@) has a line of an app removed from My Apps, and
+# mym001 is in My Apps with no line. The first update drops the line and asks
+# about mym001: n refuses the suggested directory, SPACE takes the browser's,
+# and n refuses that. BASIC keeps a copy of spun.cat. The second update asks
+# again, and y installs it.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+put @OLD@ /apps/removed/KEEP.TXT
+@KEY@
+autostart .spun -p @PORT@ update
+autostart COPY "C:/sys/spun.cat" TO "C:/tmp/mid.cat"
+autostart .spun -p @PORT@ update
+autostart PRINT "SPUNUPDATEDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 65
+noreset 7.5
+key 22 n
+key 27 {SPACE}
+key 31 n
+key 48 y
+snap 12 21 26 30 38 47 55 64
+screen 64 SPUNUPDATEDONE

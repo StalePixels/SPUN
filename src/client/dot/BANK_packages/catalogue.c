@@ -11,6 +11,10 @@ uint16_t entrySerial;
 bool installed;
 uint16_t installedSerial;
 static bool lineEnd;
+static bool lineFeed;
+static uint16_t lineLength;
+// Keeps each CR of a line that is copied
+static bool raw;
 
 static bool read_line(void) {
     unsigned char chr;
@@ -18,6 +22,7 @@ static bool read_line(void) {
     bool any = false;
 
     lineEnd = false;
+    lineFeed = false;
     while(at + 1 < sizeof(entry)) {
         if(!read_byte(&chr)) {
             lineEnd = true;
@@ -27,11 +32,13 @@ static bool read_line(void) {
         any = true;
         if(chr == '\x0A') {
             lineEnd = true;
+            lineFeed = true;
             break;
         }
-        if(chr != '\x0D') entry[at++] = chr;
+        if(raw || chr != '\x0D') entry[at++] = chr;
     }
     entry[at] = 0;
+    lineLength = at;
 
     return any;
 }
@@ -39,8 +46,12 @@ static bool read_line(void) {
 static void finish_line(bool copy) __z88dk_fastcall {
     unsigned char chr;
 
-    while(!lineEnd && read_byte(&chr) && chr != '\x0A') {
-        if(copy && chr != '\x0D') write_out(&chr, 1);
+    while(!lineEnd && read_byte(&chr)) {
+        if(chr == '\x0A') {
+            lineFeed = true;
+            return;
+        }
+        if(copy && (raw || chr != '\x0D')) write_out(&chr, 1);
     }
 }
 
@@ -168,5 +179,37 @@ void write_catalogue(char *id) __z88dk_fastcall {
     if(file_in) close_in();
     close_out();
 
+    commit_catalogue();
+}
+
+unsigned char *line_find(char *id) {
+    bool found = false;
+
+    if(!open_in(catalogue)) return NULL;
+    while(!found && next_line()) found = parse_entry() && strcmp(entryApp, id) == 0;
+    close_in();
+    return found ? (unsigned char *)id : NULL;
+}
+
+// The other lines keep every byte
+void line_drop(char *id) __z88dk_fastcall {
+    recover_catalogue();
+    if(!open_in(catalogue)) return;
+    create_out(catalogueTemp);
+
+    raw = true;
+    while(read_line()) {
+        if(parse_entry() && strcmp(entryApp, id) == 0) {
+            finish_line(false);
+            continue;
+        }
+        if(lineLength) write_out(entry, lineLength);
+        finish_line(true);
+        if(lineFeed) write_out("\x0A", 1);
+    }
+    raw = false;
+
+    close_in();
+    close_out();
     commit_catalogue();
 }

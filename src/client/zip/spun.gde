@@ -14,6 +14,7 @@ SPUN is the dot command @{b}.spun@{ub}. It must be in @{i}C:/dot@{ui} with the n
 
  @{" The SPUN menu " LINK MENU}
  @{" The .spun command " LINK COMMAND}
+ @{" My Apps " LINK MYAPPS}
 @-------------------------------------------------------------------------------
 @node MENU
 @prev MAIN
@@ -42,6 +43,7 @@ Use the cursor keys and @{b}ENTER@{ub} to choose. @{b}BREAK@{ub} closes the menu
 @-------------------------------------------------------------------------------
 @node COMMAND
 @prev MENU
+@next MYAPPS
 @toc MAIN
 @{r}SPUN
 @{c}@{h1}The .spun command
@@ -66,7 +68,8 @@ With no command, .spun opens the SPUN browser.
 
 @{b}update@{ub}
     Installs the latest release of each app that SPUN installed, and
-    their dependencies.
+    their dependencies. With My Apps, it then asks about each app that
+    is not on this Next.
 
 @{h2}Options
 
@@ -75,3 +78,26 @@ With no command, .spun opens the SPUN browser.
 @{b}-q@{ub}         Quiet: print no progress lines, and show no splash screen
             when the browser opens
 @{b}-v@{ub}         Show the version of .spun, and do nothing else
+@-------------------------------------------------------------------------------
+@node MYAPPS
+@prev COMMAND
+@toc MAIN
+@{r}SPUN
+@{c}@{h1}My Apps
+
+My Apps is the list of apps in your SPUN account. SPUN logs in when your
+Next has a key from the dot command @{b}.nbnid@{ub}. The key is in the file
+@{i}C:/sys/nbnid.key@{ui}.
+
+When you install an app, SPUN adds it to My Apps. The browser and
+@{b}.spun update@{ub} also add the apps that are already installed, and ask where
+to install each app in My Apps that is not on this Next. If you say no,
+they ask again next time.
+
+@{b}Stop@{ub}
+    In Advanced on an installed app's page in the browser (keys A, S).
+    SPUN no longer updates the app. Its files stay. Install the app
+    again to get updates again.
+
+If you see @{b}Session expired@{ub}, your account no longer accepts the key. Run
+@{b}.nbnid pair@{ub} to make a new one.

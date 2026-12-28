@@ -1,0 +1,14 @@
+# .spun update with spun.cat (@CAT@) naming install directories that are not on
+# the card: those of an app, its dependency and an app after them, one of them
+# with a slash at its end. It also names a drive's root and a directory that is
+# there, both as the NextZXOS browser gives them. mame-gone.sh checks the files.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+put @OLD@ /apps/here/KEEP.TXT
+autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NEXT i
+autostart .spun -p @PORT@ update
+autostart PRINT "SPUNGONEDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 50
+snap 15 25 35 49
+screen 49 SPUNGONEDONE

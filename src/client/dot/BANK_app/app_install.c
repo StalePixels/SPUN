@@ -9,8 +9,8 @@ static const struct modal_button confirmButtons[] = { { 'i', "Install", INK_GREE
 static const struct modal_button suggestButtons[] = { { 'y', "Yes", INK_GREEN }, { 'n', "No", INK_RED } };
 
 // The NextZXOS browser cannot tell SPACE from BREAK, so the choice is confirmed. It draws its
-// own screen and leaves the tilemap empty, so the title and the page are drawn again
-void app_install(void) {
+// own screen and leaves the tilemap empty, so the title and the page are drawn again. It gives back what went wrong, or NULL
+unsigned char *app_install(void) {
     unsigned char head[GUI_COLUMNS];
     unsigned char latestVersion[sizeof(version)];
     unsigned char *lines[3];
@@ -37,7 +37,7 @@ void app_install(void) {
     app_show(false);
     if(error) {
         message_show(error);
-        return;
+        return error;
     }
 
     if(suggested) {
@@ -49,7 +49,7 @@ void app_install(void) {
         }
         if(modal_ask((const unsigned char *)"Install", lines, 3, confirmButtons, 2) != 0) {
             app_show(false);
-            return;
+            return NULL;
         }
     }
 
@@ -58,9 +58,10 @@ void app_install(void) {
     app_show(false);
     if(error) {
         message_show(error);
-        return;
+        return error;
     }
     if(depWarning) message_show(depWarning);
     tm_text(1, STATUS_ROW, (const unsigned char *)"Installed to", ATTR_TEXT);
     tm_cut(14, STATUS_ROW, installDir, GUI_COLUMNS - 15, ATTR_TEXT);
+    return depWarning;
 }

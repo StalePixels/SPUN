@@ -13,6 +13,17 @@
   `SPSIGN`.
 - New commands for My Apps: `SPHAVE`, `SPSYNC`, `SPADD` and `SPSTOP`.
 
+### `.spun`
+
+- Logs in with the key of `.nbnid`, when the Next has one.
+- Installing an app adds it to My Apps. Installed apps are added too.
+- Asks to install the apps in My Apps that are not on this Next.
+- Stops updates of an app: Stop, in Advanced on its page.
+- Install queue: Queue on an app's page adds it, and Queue on the list
+  installs all of them.
+- Fixed updates and reinstalls that stopped with an error when the app's
+  install directory was missing. The directory is made again.
+
 ## 0.9.9 - 20261225
 
 ### CMS

@@ -153,7 +153,7 @@ HINT = 'Up/Down: release   ENTER or click: changelog   1-5 or click: picture'
 CLOG_ROW = 5
 CLOG_ROWS = BUTTON_ROW - 1 - CLOG_ROW
 TEXT_WIDTH = COLUMNS - 2
-APP_BUTTONS = [(1, 'b', 'Back'), (8, 'c', 'Changelog'), (31, 'q', 'Quit'), (20, 'i', 'Install'), (38, 'a', 'Advanced')]
+APP_BUTTONS = [(1, 'b', 'Back'), (8, 'c', 'Changelog'), (31, 'q', 'Quit'), (20, 'i', 'Install'), (38, 'a', 'Advanced'), (49, 'u', 'Queue')]
 
 
 def read_exact(sock, n):
@@ -393,7 +393,7 @@ def clog_page(t, host, port, appid, serial):
     return [f'# changelog of {appid} serial {serial}'] + screen.lines(t)
 
 
-LIST_BUTTONS = [(1, 'p', 'Prev'), (8, 'n', 'Next'), (15, 's', 'Search'), (24, 'c', 'Category'), (35, 'h', 'Help'), (42, 'q', 'Quit')]
+LIST_BUTTONS = [(1, 'p', 'Prev'), (8, 'n', 'Next'), (15, 's', 'Search'), (24, 'c', 'Category'), (35, 'h', 'Help'), (42, 'q', 'Quit'), (49, 'u', 'Queue')]
 ATTR_BAR_DIM = 0x0C
 
 
@@ -407,7 +407,7 @@ def list_buttons(t, live, picker=False):
         screen.text(col, BUTTON_ROW, ' ' + label + ' ', ATTR_BAR if key in live else ATTR_BAR_DIM)
         if key in live:
             screen.attr(col + 1 + label.lower().index(key), BUTTON_ROW, 1, ATTR_BAR_KEY)
-    return expect_line(t, BUTTON_ROW, screen.rows[BUTTON_ROW][:49])
+    return expect_line(t, BUTTON_ROW, screen.rows[BUTTON_ROW][:56])
 
 
 def row_cells(texts, attr=ATTR_TEXT):

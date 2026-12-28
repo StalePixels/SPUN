@@ -3,11 +3,15 @@
 #include "catalogue.h"
 #include "install.h"
 #include "../BANK_deps/deps.h"
+#include "myapps.h"
 #ifdef __ZXNEXT
 #include "../gui/gui.h"
 #else
 #define guiOpen false
 #endif
+
+unsigned char selfApp[7];
+bool offering;
 
 static uint16_t updates;
 
@@ -22,7 +26,7 @@ static const struct modal_button overwriteButtons[] = {
 };
 #endif
 
-static void print_error(unsigned char *text) __z88dk_fastcall {
+void print_error(unsigned char *text) __z88dk_fastcall {
     unsigned char chr;
 
     do {
@@ -88,13 +92,16 @@ static bool make_dir(void) {
 #endif
 }
 
-// The suggested directory and its parents may not exist yet. installDir starts with the drive, "C:/"
+// installDir and its parents may not exist. It can have a drive, be only a root, such as "C:/", or end
+// in a slash; no root is made
 unsigned char *dir_make(void) {
-    unsigned char *at = installDir + 3;
+    unsigned char *at = installDir;
     unsigned char chr;
     int code;
 
-    do {
+    if(*at && at[1] == ':') at += 2;
+    while(*at == '/') at++;
+    while(*at) {
         while(*at && *at != '/') at++;
         chr = *at;
         *at = 0;
@@ -105,13 +112,14 @@ unsigned char *dir_make(void) {
             print_error(err_bad_directory);
             exit(code);
         }
-        *at++ = chr;
-    } while(chr);
+        *at = chr;
+        while(*at == '/') at++;
+    }
     return NULL;
 }
 
 static void name_print(void) {
-    if(!quiet) printf("Name: %s\nVersion: %s\n", title, version);
+    if(!quiet || offering) printf("Name: %s\nVersion: %s\n", title, version);
 }
 
 static bool use_suggested(void) {
@@ -121,6 +129,7 @@ static bool use_suggested(void) {
     return ask("yn") == 'y';
 }
 
+// The directory of a line in the catalogue can be gone from the card, so every install makes it
 unsigned char install(char *id, bool yes) {
     unsigned char *error;
     unsigned char result;
@@ -129,6 +138,7 @@ unsigned char install(char *id, bool yes) {
 #ifdef __ZXNEXT
     if(!guiOpen) SYSVAR_SCRCT = 255;
 #endif
+    dir_make();
     sprintf(zipPath, "C:/tmp/%s-%04x.zip", id, serial);
     if((error = _farWithPointer(BANK_NET, (far_ptr_fn_t)download, id))) NBN_Fail(error);
 
@@ -200,7 +210,6 @@ unsigned char *dep_install(char *id) {
     if(!installed) {
         if(*suggestDir) sprintf(installDir, "C:%s", suggestDir);
         else strcpy(installDir, parentDir);
-        dir_make();
     }
 
     check_install_drive();
@@ -242,6 +251,7 @@ unsigned char *spun_get(char *id) {
     if((error = deps_first())) return error;
     check_install_drive();
     if((result = install(id, false))) return unzipErrors[result - 1];
+    app_add(id);
     getInstalled = true;
     return NULL;
 }
@@ -323,7 +333,6 @@ static void self_repair(char *name) {
     if(getName && (!strcmp(getName, name) || !strcmp(getName, appid))) return;
     if(!quiet) printf("Repairing " SPUN_DISPLAY "...\n");
     sprintf(installDir, "C:%s", suggestDir);
-    dir_make();
     check_install_drive();
     if((result = install(appid, true))) NBN_Fail(unzipErrors[result - 1]);
     if(!strcmp(version, SPUN_VERSION)) return;
@@ -342,6 +351,7 @@ void self_update(char *name) {
     error = _farWithPointer(BANK_NET, (far_ptr_fn_t)latest, name);
     if(error == err_no_app) return;
     if(error) NBN_Fail(error);
+    strcpy(selfApp, appid);
 
     check_catalogue(appid);
 #ifdef SPUN_SELF_REPAIR

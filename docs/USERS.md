@@ -41,10 +41,24 @@ Run `.spun` with no command, or choose "Browse the catalogue" in the menu.
 - **Search.** Search (key S) opens a box at the bottom of the screen. ENTER searches; EDIT or BREAK closes the box. Once the mouse has moved, a click closes the box and acts on what you clicked.
 - **Category.** Category (key C) shows the categories in place of the list. Choose one with the cursor keys and ENTER, or a click. "All" removes the filter. Back (key B), EDIT or BREAK returns to the list unchanged. With a category chosen, the list and a search show only the apps in it, and the status line names it.
 - **The pointer.** The mouse pointer hides when you press a key, and comes back when the mouse moves.
-- **The app screen.** It shows the details of the app, its releases, and its screenshots (keys 1 to 5 show one in full). ENTER or a click on a release shows its changelog. The buttons are Back, Changelog, Install, Quit and Advanced.
+- **The app screen.** It shows the details of the app, its releases, and its screenshots (keys 1 to 5 show one in full). ENTER or a click on a release shows its changelog. The buttons are Back, Changelog, Install, Quit, Advanced and Queue.
 - **Install.** Install asks where to put the app, as described below, and then installs it. During the download and unzip, the browser hides the buttons and the status line shows the app's title and the progress. If a file in the app already exists, SPUN asks whether to overwrite it once, overwrite all, or cancel.
 - **Updates.** When the browser starts and installed apps have a newer release, it offers to update them or ignore them.
-- **Advanced.** Clear cache (key L) deletes the cached screenshots of the app.
+- **Queue.** Queue (key U) on an app's screen puts the app in the install queue. Queue on the list shows the queue: Install installs the apps one after the other, with the same questions as a single install, and Clear empties it. The queue holds 20 apps. Quit warns when apps are still waiting.
+- **Advanced.** Cache (key A) deletes the cached screenshots of the app. Stop (key S), for an installed app, stops its updates. See "My Apps" below.
+
+## My Apps
+
+My Apps is the list of apps in your SPUN account. SPUN logs in to your account when your Next has the key file `C:/sys/nbnid.key`, which the dot command `.nbnid` makes. The browser, `.spun update` and `.spun get` log in. With no key file, SPUN works without an account.
+
+- **Installing adds.** When you install an app, SPUN adds it to My Apps. Its dependencies are not added.
+- **Apps you already have.** When the browser or `.spun update` starts, SPUN adds the installed apps to My Apps. It does not add `.spun` itself, a dependency of another installed app, or an app you removed.
+- **Apps you do not have.** For each app in My Apps that is not installed on this Next, the browser and `.spun update` ask where to install it, after the updates. If you say no, they ask again next time.
+- **Stopping updates.** Stop, in Advanced on the app screen, or "Remove from My Apps" on the web site, takes the app out of My Apps. SPUN then deletes its line from the catalogue file. After a removal on the web site, this happens the next time you start the browser or `.spun update`. The files of the app stay, and SPUN no longer updates it.
+- **Stopping without an account.** With no key file, Stop only deletes the line. With a key file, SPUN must be logged in: Stop tries to log in again, and shows why when it cannot.
+- **Undoing that.** Install the app again on the Next. If you save it again on the web site, SPUN asks to install it.
+
+If you see "Session expired - please run .nbnid pair to log in again", your account no longer accepts the key. `.nbnid pair` makes a new one. SPUN still installs and updates apps without it.
 
 ## The screenshot cache
 

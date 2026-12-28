@@ -109,6 +109,8 @@ extern uint16_t clickX;
 extern uint16_t clickY;
 extern uint16_t updateCount;
 extern uint8_t installCase;
+// The apps that wait in the install queue (BANK_app/queue.c)
+extern uint8_t queueCount;
 
 void im2_save(void);
 void im2_on(void);

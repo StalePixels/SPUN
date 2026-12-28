@@ -55,6 +55,7 @@ struct gui_button;
 #define APP_QUIT            2
 #define APP_INSTALL         3
 #define APP_ADVANCED        4
+#define APP_QUEUE           5
 
 extern const struct gui_button appButtons[];
 extern const uint8_t appButtonCount;
@@ -89,7 +90,14 @@ void buttons_draw(uint8_t count) __z88dk_fastcall;
 void wait_back(void);
 void clog_show(void);
 unsigned char *view_show(uint8_t slot) __z88dk_fastcall;
-void app_install(void);
+unsigned char *app_install(void);
 void app_advanced(void);
+void app_stop_updates(void);
+void app_offer(void);
+void offers_end(void);
+unsigned char *missing_offer(void);
+void queue_add(void);
+unsigned char *queue_run(void);
+unsigned char *queue_install(void);
 
 #endif

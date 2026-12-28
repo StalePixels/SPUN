@@ -75,6 +75,14 @@ extern bool overwriteAll;
 extern unsigned char *depWarning;
 // Where a new dependency with no suggested directory goes: the directory of the app that names it
 extern unsigned char parentDir[256];
+// This connection has a login (BANK_login). With no key file it is always false
+extern bool loggedIn;
+// err_login_refused when NBN:ID refused the key; the browser shows it on the list
+extern unsigned char *loginError;
+// No command was given, so .spun is the browser
+extern bool browser;
+// The apps in My Apps with no line in the catalogue that are still to be asked about
+extern uint16_t missingCount;
 #ifdef SPUN_SELF_REPAIR
 // The app a get names, as typed; NULL for any other command
 extern char *getName;

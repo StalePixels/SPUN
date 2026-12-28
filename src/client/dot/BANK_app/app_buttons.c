@@ -12,5 +12,6 @@ const struct gui_button appButtons[] = {
     { APP_QUIT, 31, BUTTON_ROW, 'q', "Quit" },
     { APP_INSTALL, 20, BUTTON_ROW, 'i', "Install" },
     { APP_ADVANCED, 38, BUTTON_ROW, 'a', "Advanced" },
+    { APP_QUEUE, 49, BUTTON_ROW, 'u', "Queue" },
 };
 const uint8_t appButtonCount = sizeof(appButtons) / sizeof(appButtons[0]);

@@ -14,5 +14,7 @@ bool next_line(void);
 uint8_t parse_entry(void);
 int check_catalogue(char *id);
 void write_catalogue(char *id) __z88dk_fastcall;
+unsigned char *line_find(char *id);
+void line_drop(char *id) __z88dk_fastcall;
 
 #endif
