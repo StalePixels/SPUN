@@ -244,5 +244,73 @@ export function mysqlCatalogue(uri: string): Catalogue {
         [entry.connectionId, entry.address, entry.name, entry.value],
       );
     },
+
+    // BINARY: the column's collation ignores case, and an account id does not.
+    async userOf(sub) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT u.id
+         FROM accounts ac
+         JOIN users u ON u.id = ac.user_id
+         WHERE ac.provider = 'nbn' AND ac.provider_account_id = ? AND BINARY ac.provider_account_id = ?
+           AND u.disabled_at IS NULL`,
+        [sub, sub],
+      );
+      return rows.length === 0 ? null : (rows[0].id as string);
+    },
+
+    async savedApps(userId) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT s.app_id AS id, s.removed_at IS NOT NULL AS removed
+         FROM saved_apps s
+         JOIN apps a ON a.id = s.app_id
+         WHERE s.user_id = ? AND ${PUBLIC}
+         ORDER BY s.created_at DESC, a.title, a.id`,
+        [userId],
+      );
+      return rows.map((row) => ({ id: (row.id as string).toLowerCase() as AppId, removed: Boolean(row.removed) }));
+    },
+
+    async latestDepends(ids) {
+      if (ids.length === 0) {
+        return new Map();
+      }
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT a.id, r.depends
+         FROM apps a
+         JOIN releases r ON r.app_id = a.id AND r.serial = (
+           SELECT MAX(serial) FROM releases WHERE app_id = a.id AND deleted_at IS NULL)
+         WHERE a.id IN (?) AND a.deleted_at IS NULL`,
+        [ids],
+      );
+      return new Map(rows.map((row) => [(row.id as string).toLowerCase() as AppId, dependsList(row.depends as string)]));
+    },
+
+    async backfillApps(userId, ids) {
+      if (ids.length > 0) {
+        await pool.query("INSERT IGNORE INTO saved_apps (user_id, app_id) VALUES ?", [ids.map((id) => [userId, id])]);
+      }
+    },
+
+    async saveApp(userId, id) {
+      const [apps] = await pool.query<RowDataPacket[]>(`SELECT 1 FROM apps a WHERE a.id = ? AND ${PUBLIC}`, [id]);
+      if (apps.length === 0) {
+        return false;
+      }
+      await pool.query(
+        `UPDATE saved_apps SET created_at = NOW(), removed_at = NULL
+         WHERE user_id = ? AND app_id = ? AND removed_at IS NOT NULL`,
+        [userId, id],
+      );
+      await pool.query("INSERT IGNORE INTO saved_apps (user_id, app_id) VALUES (?, ?)", [userId, id]);
+      return true;
+    },
+
+    async stopApp(userId, id) {
+      await pool.query(
+        `INSERT INTO saved_apps (user_id, app_id, removed_at) VALUES (?, ?, NOW())
+         ON DUPLICATE KEY UPDATE removed_at = COALESCE(removed_at, NOW())`,
+        [userId, id],
+      );
+    },
   };
 }

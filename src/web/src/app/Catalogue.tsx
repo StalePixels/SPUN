@@ -91,7 +91,7 @@ export async function CatalogueRows({ rows }: { rows: CatalogueRow[] }) {
   return (
     <div className="list-group mb-4">
       {rows.map((app) => (
-        <div key={app.id} className="catalogue-row list-group-item list-group-item-action d-flex align-items-center gap-3">
+        <div key={app.id} className="catalogue-row list-group-item list-group-item-action d-flex flex-wrap flex-sm-nowrap align-items-center gap-3">
           <Link
             data-testid={`catalogue-app-${app.id}`}
             href={`/catalogue/${app.id}`}

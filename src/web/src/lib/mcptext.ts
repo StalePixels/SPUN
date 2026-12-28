@@ -182,7 +182,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     "Error app.notFound: no such app, it is deleted, or it is another user's.",
   ].join("\n\n"),
   listSaved: [
-    "Lists the apps the user saved, newest save first. Only public apps are listed; the user's own apps and other users' apps can both be saved.",
+    "Lists the user's saved apps, newest save first: the apps the user saved, and the apps that .spun saved from the user's Next. Only public apps are listed; the user's own apps and other users' apps can both be saved.",
     "No input.",
     "Each app has id, title, username (its publisher), version and releaseDate of its latest release, downloads (the download total), categories ({ id, slug, name }) and screenshot (the main screenshot, or null).",
   ].join("\n\n"),

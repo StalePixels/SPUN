@@ -411,6 +411,16 @@ export async function insertRelease(appId: string, serial: number, version: stri
   ]);
 }
 
+// Only on a release that the test made.
+export async function setReleaseDepends(appId: string, serial: number, dependsOn: string[]): Promise<void> {
+  await query("update releases set depends = ?, depends_count = ? where app_id = ? and serial = ?", [
+    dependsOn.join(" "),
+    dependsOn.length,
+    appId,
+    serial,
+  ]);
+}
+
 export async function setReleaseCreatedAt(appId: string, serial: number, createdAt: string): Promise<void> {
   await query("update releases set created_at = ? where app_id = ? and serial = ?", [createdAt, appId, serial]);
 }
@@ -503,8 +513,39 @@ export async function screenshotRows(appId: string) {
 }
 
 export async function isSaved(userId: string, appId: string): Promise<boolean> {
-  const rows = await query("select 1 from saved_apps where user_id = ? and app_id = ?", [userId, appId]);
+  const rows = await query("select 1 from saved_apps where user_id = ? and app_id = ? and removed_at is null", [userId, appId]);
   return rows.length === 1;
+}
+
+// Null when the user has neither saved nor removed the app.
+export async function savedState(userId: string, appId: string): Promise<"saved" | "removed" | null> {
+  const [row] = await query<{ removed: number }>(
+    "select removed_at is not null as removed from saved_apps where user_id = ? and app_id = ?",
+    [userId, appId],
+  );
+  return row ? (row.removed ? "removed" : "saved") : null;
+}
+
+// The times have whole seconds, so a test of the order puts the older saves back an hour.
+export async function backdateSaves(userId: string): Promise<void> {
+  await query("update saved_apps set created_at = created_at - interval 1 hour where user_id = ?", [userId]);
+}
+
+// Only on a test user.
+export async function insertNbnAccount(userId: string, sub: string): Promise<void> {
+  await query("insert into accounts (user_id, type, provider, provider_account_id) values (?, 'oidc', 'nbn', ?)", [userId, sub]);
+}
+
+export async function disableTestUser(userId: string): Promise<void> {
+  await query("update users set disabled_at = now() where id = ?", [userId]);
+}
+
+export async function nbnAccountOf(userId: string): Promise<string> {
+  const [row] = await query<{ sub: string }>(
+    "select provider_account_id as sub from accounts where user_id = ? and provider = 'nbn'",
+    [userId],
+  );
+  return row.sub;
 }
 
 export async function apiKeyRow(keyId: string) {

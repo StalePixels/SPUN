@@ -7,6 +7,9 @@ export const INFO_PAGE_SIZE = 64;
 export const INFO_CATEGORIES_MAX = 16;
 // The CMS's limit (DEPENDS_MAX in src/web/src/lib/rules.ts): the count goes as one byte.
 export const DEPENDS_MAX = 255;
+export const SYNC_PAGE_SIZE = 500;
+// The most app ids one connection can send with SPHAVE.
+export const HAVE_MAX = 2048;
 
 // The column sizes of client_log, and the rows one connection may add to it.
 export const LOG_NAME_MAX = 32;
@@ -71,6 +74,11 @@ export interface ClientLog {
   value: string;
 }
 
+export interface SavedApp {
+  id: AppId;
+  removed: boolean;
+}
+
 export interface Category {
   slug: string;
   name: string;
@@ -102,6 +110,17 @@ export interface Catalogue {
   depends(id: AppId, serial: number): Promise<AppId[] | null>;
   countDownload(id: AppId, serial: number): Promise<void>;
   clientLog(entry: ClientLog): Promise<void>;
+  // The SPUN user of an NBN:ID account; null when there is none, or when the user is disabled.
+  userOf(sub: string): Promise<string | null>;
+  // The user's saved and removed apps that are public, newest first.
+  savedApps(userId: string): Promise<SavedApp[]>;
+  // The dependencies of each public app's latest release. Ids of apps that are not public are left out.
+  latestDepends(ids: readonly AppId[]): Promise<Map<AppId, AppId[]>>;
+  // Saves the apps that the user has neither saved nor removed.
+  backfillApps(userId: string, ids: readonly AppId[]): Promise<void>;
+  // The same rule as saveApp in the CMS (src/web/src/lib/saved.ts). False when the app is not public.
+  saveApp(userId: string, id: AppId): Promise<boolean>;
+  stopApp(userId: string, id: AppId): Promise<void>;
 }
 
 const APP_ID_RE = /^[0-9a-z]{6}$/;

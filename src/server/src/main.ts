@@ -1,4 +1,5 @@
 import { startServer } from "../../vendor/NBNtools/server/src/index.js";
+import { hideMacsInLog, nbnidCheck, nbnidSettings } from "./nbnid.js";
 import { mysqlCatalogue } from "./mysqlCatalogue.js";
 import { spunServer } from "./SPUNServer.js";
 
@@ -7,4 +8,6 @@ if (!databaseUrl) {
   throw new Error("Missing environment variable DATABASE_URL. See .env.example.");
 }
 
-startServer(spunServer(mysqlCatalogue(databaseUrl)));
+const nbnid = nbnidSettings(process.env);
+hideMacsInLog();
+startServer(spunServer(mysqlCatalogue(databaseUrl), nbnid && nbnidCheck(nbnid)));

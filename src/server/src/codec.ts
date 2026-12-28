@@ -32,6 +32,9 @@ export const Tag = {
   slug: 0x21,
   dependsCount: 0x22,
   minCore: 0x23,
+  nonce: 0x24,
+  removedId: 0x25,
+  missingId: 0x26,
   description: 0x80,
   changelog: 0x81,
 } as const;
@@ -56,6 +59,14 @@ export interface InfoPage {
   page: number;
   pages: number;
   releases: Release[];
+}
+
+export interface SyncPage {
+  total: number;
+  page: number;
+  pages: number;
+  removed: AppId[];
+  missing: AppId[];
 }
 
 class Writer {
@@ -214,6 +225,29 @@ export function encodeDepends(ids: readonly AppId[]): Uint8Array {
   const out = new Writer();
   for (const id of ids) {
     out.text(Tag.appId, id);
+  }
+  return out.reply();
+}
+
+// SPSIGN, SPHAVE, SPADD and SPSTOP: a reply with no fields.
+export function encodeDone(): Uint8Array {
+  return new Writer().reply();
+}
+
+export function encodeNonce(nonce: string): Uint8Array {
+  const out = new Writer();
+  out.text(Tag.nonce, nonce);
+  return out.reply();
+}
+
+export function encodeSync(page: SyncPage): Uint8Array {
+  const out = new Writer();
+  counts(out, page);
+  for (const id of page.removed) {
+    out.text(Tag.removedId, id);
+  }
+  for (const id of page.missing) {
+    out.text(Tag.missingId, id);
   }
   return out.reply();
 }
@@ -384,6 +418,18 @@ export function decodeDepends(bytes: Uint8Array): AppId[] {
   return readReply(bytes)
     .filter((field) => field.tag === Tag.appId)
     .map((field) => fieldText(field.value) as AppId);
+}
+
+export function decodeNonce(bytes: Uint8Array): string {
+  const field = readReply(bytes).find(({ tag }) => tag === Tag.nonce);
+  return field ? fieldText(field.value) : "";
+}
+
+export function decodeSync(bytes: Uint8Array): SyncPage {
+  const fields = readReply(bytes);
+  const ids = (tag: number): AppId[] =>
+    fields.filter((field) => field.tag === tag).map((field) => fieldText(field.value) as AppId);
+  return { ...readCounts(fields), removed: ids(Tag.removedId), missing: ids(Tag.missingId) };
 }
 
 export function decodeChangelog(bytes: Uint8Array): Changelog {

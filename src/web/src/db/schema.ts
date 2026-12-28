@@ -265,6 +265,8 @@ export const savedApps = mysqlTable(
       .$type<AppId>()
       .notNull()
       .references(() => apps.id),
+    // Set: the user removed the app from My Apps. The row stays, so SPUNServer does not add the app again.
+    removedAt: timestamp("removed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.appId] })],

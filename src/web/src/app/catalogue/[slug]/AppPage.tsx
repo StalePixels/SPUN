@@ -53,7 +53,7 @@ export async function AppPage({ id }: { id: string }) {
             <dt className="col-sm-4">Downloads</dt>
             <dd className="col-sm-8 mb-0" data-testid="public-app-downloads">{app.downloads}</dd>
           </dl>
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex flex-wrap align-items-center gap-2">
             {saved !== null && <SaveButton appId={app.id} saved={saved} />}
             <DownloadButton appId={app.id} title={app.title} />
           </div>

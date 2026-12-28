@@ -10,7 +10,7 @@ export function SaveButton({ appId, saved }: { appId: string; saved: boolean }) 
         data-testid={`save-${appId}`}
       >
         <i className={`bi ${saved ? "bi-bookmark-check-fill" : "bi-bookmark"} me-1`} />
-        {saved ? "Saved" : "Save"}
+        {saved ? "Remove from My Apps" : "Save to My Apps"}
       </button>
     </form>
   );

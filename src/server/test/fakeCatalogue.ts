@@ -17,6 +17,15 @@ import {
 export interface UserRow {
   id: string;
   username: string;
+  // accounts.provider_account_id for provider nbn.
+  sub?: string;
+  disabled?: boolean;
+}
+
+export interface SavedRow {
+  userId: string;
+  appId: string;
+  removed: boolean;
 }
 
 export interface AppRow {
@@ -79,6 +88,8 @@ export interface Tables {
   appCategories?: AppCategoryRow[];
   features?: FeatureRow[];
   clientLog?: ClientLog[];
+  // Newest first.
+  savedApps?: SavedRow[];
   // Each countDownload() call, in order.
   downloads?: { id: string; serial: number }[];
 }
@@ -138,6 +149,10 @@ export function fakeCatalogue(tables: Tables): Catalogue {
       downloads: app.downloads ?? 0,
     };
   };
+
+  const saved = (): SavedRow[] => (tables.savedApps ??= []);
+  const savedRow = (userId: string, appId: string): SavedRow | undefined =>
+    saved().find((row) => row.userId === userId && row.appId === appId);
 
   return {
     async resolve(name) {
@@ -247,6 +262,50 @@ export function fakeCatalogue(tables: Tables): Catalogue {
 
     async clientLog(entry) {
       (tables.clientLog ??= []).push(entry);
+    },
+
+    async userOf(sub) {
+      return tables.users.find((user) => user.sub === sub && !user.disabled)?.id ?? null;
+    },
+
+    async savedApps(userId) {
+      return saved()
+        .filter((row) => row.userId === userId && publicApps().some((app) => app.id === row.appId))
+        .map((row) => ({ id: row.appId as AppId, removed: row.removed }));
+    },
+
+    async latestDepends(ids) {
+      return new Map(
+        publicApps()
+          .filter((app) => ids.includes(app.id as AppId))
+          .map((app) => [app.id as AppId, dependsList(liveReleases(app.id)[0].depends ?? "")]),
+      );
+    },
+
+    async backfillApps(userId, ids) {
+      for (const appId of ids) {
+        if (!savedRow(userId, appId)) saved().unshift({ userId, appId, removed: false });
+      }
+    },
+
+    async saveApp(userId, id) {
+      if (!publicApps().some((app) => app.id === id)) {
+        return false;
+      }
+      const row = savedRow(userId, id);
+      if (!row || row.removed) {
+        tables.savedApps = [{ userId, appId: id, removed: false }, ...saved().filter((other) => other !== row)];
+      }
+      return true;
+    },
+
+    async stopApp(userId, id) {
+      const row = savedRow(userId, id);
+      if (row) {
+        row.removed = true;
+      } else {
+        saved().unshift({ userId, appId: id, removed: true });
+      }
     },
   };
 }

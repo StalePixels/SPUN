@@ -11,7 +11,7 @@ This page is for the person who hosts SPUN. It covers the two servers, the datab
 - `mariadb`: the database.
 - `redis`: the claim set of each user, request counters and the nonces of signed API requests.
 
-The CMS writes the storage directory. SPUNServer reads only `STORAGE_DIR/public`, mounted read-only, and reads the database. SPUNServer writes the download counts (`apps.downloads` and `download_days`) and what clients send with `LOG` (`client_log`).
+The CMS writes the storage directory. SPUNServer reads only `STORAGE_DIR/public`, mounted read-only, and reads the database. SPUNServer writes the download counts (`apps.downloads` and `download_days`), what clients send with `LOG` (`client_log`), and the apps that users save and remove from their Next (`saved_apps`).
 
 Users log in through an NBN:ID server (an OIDC server). The CMS has no passwords of its own.
 
@@ -21,9 +21,9 @@ These files list every setting, with a comment on each:
 
 - `docker/.env.example`: host paths, database name and passwords, ports. Copy it to `docker/.env`.
 - `src/web/.env.example`: the CMS settings. Copy it to `docker/cms.env`, without the keys that `docker/.env.example` says `compose.yml` sets itself.
-- `src/server/.env.example`: connection limits for SPUNServer. A `docker/server.env` is optional.
+- `src/server/.env.example`: connection limits and the NBN:ID login of SPUNServer. A `docker/server.env` is optional.
 
-None of these files is committed. Treat `AUTH_SECRET`, `API_KEY_SECRET`, `AUTH_NBN_SECRET` and the database passwords as secrets.
+None of these files is committed. Treat `AUTH_SECRET`, `API_KEY_SECRET`, `AUTH_NBN_SECRET`, `NBNID_CLIENT_SECRET` and the database passwords as secrets.
 
 `API_KEY_SECRET` signs every API key. If you change it, every existing API key stops working.
 
@@ -37,6 +37,19 @@ None of these files is committed. Treat `AUTH_SECRET`, `API_KEY_SECRET`, `AUTH_N
 6. Put a reverse proxy with TLS in front of the CMS. The CMS listens on `127.0.0.1:48180` by default. Do not publish it on a public address. SPUNServer is published on its port directly.
 
    The CMS limits the rate of API, MCP and OAuth requests for each client address. To find that address, it reads `X-Forwarded-For` from right to left, skips each address in a trusted network, and takes the first address that is left. By default the trusted networks are the private and local ranges: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`, `::1/128`, `fc00::/7` and `fe80::/10`. If a proxy reaches the CMS from a public address, set `TRUSTED_PROXIES` in `cms.env` to your list of networks. It replaces the default list. When every address is trusted, the CMS uses the last one.
+
+### Login from the Next
+
+A Next that is paired with `.nbnid` can log in to SPUNServer. SPUNServer asks your NBN:ID server which account the Next belongs to. The NBN:ID server must run the `nbnid` extension. Put these in `docker/server.env`:
+
+- `NBNID_URL`: the address of the check, for example `https://id.example.com/token/nbnid`.
+- `NBNID_CLIENT_ID` and `NBNID_CLIENT_SECRET`: the client id and secret of the CMS, as `AUTH_NBN_ID` and `AUTH_NBN_SECRET` in `cms.env`. The Next signs the client id, so the `.spun` build must have the same one. The CMS and SPUNServer must use the same NBN:ID server, because SPUNServer finds the user by the account id that the CMS stored at login.
+
+Without all three settings nobody can log in from a Next, and everything else works.
+
+NBN:ID accepts a Next only from the address that it was paired from. SPUNServer sends the address of the connection, so SPUNServer must see the real address of each Next. Behind a TCP proxy, or with Docker Desktop, every Next has the address of the proxy or gateway, and NBN:ID refuses the login.
+
+SPUNServer waits 5 seconds for NBN:ID. It limits failed logins from each address, and does not write signatures or secrets to its log.
 
 ### The database
 

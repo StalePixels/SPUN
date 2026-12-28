@@ -909,6 +909,7 @@ describe("a database failure", () => {
   before(async () => {
     // resolve() works, so that a GET reaches the download count
     const broken: Catalogue = {
+      ...fakeCatalogue(tables),
       resolve: (name) => Promise.resolve(name as string as AppId),
       find: () => Promise.reject(new Error("database down")),
       list: () => Promise.reject(new Error("database down")),
@@ -960,6 +961,7 @@ describe("lines sent together", () => {
     const later = <T>(value: Promise<T>): Promise<T> =>
       new Promise((resolve) => setTimeout(() => resolve(value), 100));
     const delayed: Catalogue = {
+      ...fast,
       resolve: (...args) => later(fast.resolve(...args)),
       find: (...args) => later(fast.find(...args)),
       list: (...args) => later(fast.list(...args)),

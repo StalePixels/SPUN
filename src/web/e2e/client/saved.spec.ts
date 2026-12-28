@@ -1,4 +1,4 @@
-import { appRow, isSaved, userByUsername } from "../support/db";
+import { appRow, isSaved, savedState, userByUsername } from "../support/db";
 import { clickHydrated } from "../support/pages";
 import { catalogueRow, expect, test } from "../support/publisher";
 import { accounts } from "../support/settings";
@@ -29,12 +29,13 @@ test("save from the catalogue and the app page, list on /me/apps, remove; a dele
   await expect(save).toHaveAttribute("aria-pressed", "true");
   await clickHydrated(save);
   await expect(onMy).toHaveCount(0);
-  expect(await isSaved(client.id, id)).toBe(false);
+  expect(await savedState(client.id, id), "the row stays, as a removal").toBe("removed");
 
   await page.goto(`/catalogue/${id}`);
   await expect(save).toHaveAttribute("aria-pressed", "false");
   await clickHydrated(save);
   await expect(save).toHaveAttribute("aria-pressed", "true");
+  expect(await isSaved(client.id, id)).toBe(true);
   await page.goto("/me/apps");
   await expect(onMy).toBeVisible();
 

@@ -187,7 +187,7 @@ export async function savedAppRows(userId: string): Promise<CatalogueRow[]> {
     .innerJoin(apps, eq(apps.id, savedApps.appId))
     .innerJoin(users, eq(users.id, apps.userId))
     .innerJoin(releases, and(eq(releases.appId, apps.id), eq(releases.serial, latestSerial())))
-    .where(and(eq(savedApps.userId, userId), isPublic()))
+    .where(and(eq(savedApps.userId, userId), isNull(savedApps.removedAt), isPublic()))
     .orderBy(desc(savedApps.createdAt), asc(apps.title), asc(apps.id));
   return withDetails(rows);
 }

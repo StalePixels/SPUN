@@ -89,4 +89,5 @@ The catalogue is also on the web site, at `/catalogue`. You can read it without 
 - Search with the search box, and filter by category.
 - Open an app to see its details, and to download the latest release as a zip. The download count does not include downloads from the web site.
 - Every page also exists as Markdown: add `.md` to the address.
-- With an account you can save apps. The save button is on each app and in the catalogue list. Your saved apps are on the "My Apps" tab of your account page, `/me/apps`.
+- With an account you have My Apps, the apps SPUN keeps up to date when you log in from your Next. "Save to My Apps" is on each app and in the catalogue list, and changes to "Remove from My Apps" when the app is saved. Your list is on the "My Apps" tab of your account page, `/me/apps`, newest first.
+- SPUN remembers the apps you removed, and does not add them from your Next again. To undo a removal, save the app again.

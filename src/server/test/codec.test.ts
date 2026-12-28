@@ -7,6 +7,7 @@ import {
   INFO_CATEGORIES_MAX,
   INFO_PAGE_SIZE,
   LIST_PAGE_SIZE,
+  SYNC_PAGE_SIZE,
   type AppId,
   type Changelog,
 } from "../src/catalogue.js";
@@ -16,12 +17,17 @@ import {
   decodeDepends,
   decodeFind,
   decodeInfo,
+  decodeNonce,
+  decodeSync,
   encodeCategories,
   encodeChangelog,
   encodeDepends,
+  encodeDone,
   encodeError,
   encodeFind,
   encodeInfo,
+  encodeNonce,
+  encodeSync,
   MAX_BLOCK_SIZE,
   type FindPage,
   type InfoPage,
@@ -203,6 +209,29 @@ test("SPDEPS sends one app id field for each dependency, in order", () => {
 test("the largest SPDEPS reply fits in one block", () => {
   const page = encodeDepends(Array.from({ length: DEPENDS_MAX }, () => "zzzzzz" as AppId));
   assert.equal(page.length - 5, DEPENDS_MAX * 8);
+  assert.ok(page.length - 5 <= MAX_BLOCK_SIZE);
+});
+
+test("SPAUTH sends the nonce as one field, and a done reply has no fields", () => {
+  const nonce = "0123456789abcdef0123456789abcdef";
+  const expected = reply(field(0x24, ascii(nonce)));
+  assert.equal(toHex(encodeNonce(nonce)), expected);
+  assert.equal(decodeNonce(bytes(expected)), nonce);
+  assert.equal(toHex(encodeDone()), "0201000000");
+});
+
+test("SPSYNC sends the counts, the removed ids, then the missing ids", () => {
+  const page = { total: 3, page: 1, pages: 1, removed: ["aaa001"] as AppId[], missing: ["zzz001", "bbb002"] as AppId[] };
+  const expected = reply(
+    counts(3, 1, 1) + field(0x25, ascii("aaa001")) + field(0x26, ascii("zzz001")) + field(0x26, ascii("bbb002")),
+  );
+  assert.equal(toHex(encodeSync(page)), expected);
+  assert.deepEqual(decodeSync(bytes(expected)), page);
+});
+
+test("the largest SPSYNC page fits in one block", () => {
+  const ids = Array.from({ length: SYNC_PAGE_SIZE }, () => "zzzzzz" as AppId);
+  const page = encodeSync({ total: 0xffff, page: 0xffff, pages: 0xffff, removed: ids, missing: [] });
   assert.ok(page.length - 5 <= MAX_BLOCK_SIZE);
 });
 

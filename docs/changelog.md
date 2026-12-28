@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0
+
+### CMS
+
+- The save buttons are now "Save to My Apps" and "Remove from My Apps".
+- SPUN remembers the apps you removed from My Apps.
+
+### SPUNServer
+
+- A Next with an NBN:ID key can log in: new commands `SPAUTH` and
+  `SPSIGN`.
+- New commands for My Apps: `SPHAVE`, `SPSYNC`, `SPADD` and `SPSTOP`.
+
 ## 0.9.9 - 20261225
 
 ### CMS

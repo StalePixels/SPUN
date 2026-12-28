@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { savedApps } from "@/db/schema";
 import type { AppId } from "./apps";
 import { publicApp } from "./catalogue";
@@ -13,21 +13,27 @@ export async function savedIds(userId: string, appIds: AppId[]): Promise<Set<App
   const rows = await db()
     .select({ appId: savedApps.appId })
     .from(savedApps)
-    .where(and(eq(savedApps.userId, userId), inArray(savedApps.appId, appIds)));
+    .where(and(eq(savedApps.userId, userId), inArray(savedApps.appId, appIds), isNull(savedApps.removedAt)));
   return new Set(rows.map((row) => row.appId));
 }
 
-// Only a public app can be saved. A second save keeps the first save's time.
+// Only a public app can be saved. A second save keeps the first save's time; a save after a
+// removal gets a new one. SPUNServer's SPADD has the same rule (src/server/src/mysqlCatalogue.ts).
 export async function saveApp(userId: string, appId: AppId): Promise<{ error?: Problem }> {
   if (!(await publicApp(appId))) {
     return { error: { code: "app.notFound" } };
   }
+  await db()
+    .update(savedApps)
+    .set({ createdAt: sql`now()`, removedAt: null })
+    .where(and(eq(savedApps.userId, userId), eq(savedApps.appId, appId), isNotNull(savedApps.removedAt)));
   await db().insert(savedApps).ignore().values({ userId, appId });
   return {};
 }
 
 export async function unsaveApp(userId: string, appId: AppId): Promise<void> {
   await db()
-    .delete(savedApps)
-    .where(and(eq(savedApps.userId, userId), eq(savedApps.appId, appId)));
+    .update(savedApps)
+    .set({ removedAt: sql`now()` })
+    .where(and(eq(savedApps.userId, userId), eq(savedApps.appId, appId), isNull(savedApps.removedAt)));
 }

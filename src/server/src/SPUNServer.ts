@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type * as fs from "node:fs";
 import * as path from "node:path";
 import {
@@ -11,6 +11,7 @@ import {
 import {
   CATEGORY_PAGE_SIZE,
   FIND_PAGE_SIZE,
+  HAVE_MAX,
   INFO_CATEGORIES_MAX,
   INFO_PAGE_SIZE,
   LIST_PAGE_SIZE,
@@ -23,11 +24,31 @@ import {
   parsePage,
   parseAppId,
   parseSerial,
+  SYNC_PAGE_SIZE,
   zipRelease,
   type AppId,
   type Catalogue,
 } from "./catalogue.js";
-import { encodeCategories, encodeChangelog, encodeDepends, encodeError, encodeFind, encodeInfo } from "./codec.js";
+import {
+  encodeCategories,
+  encodeChangelog,
+  encodeDepends,
+  encodeDone,
+  encodeError,
+  encodeFind,
+  encodeInfo,
+  encodeNonce,
+  encodeSync,
+} from "./codec.js";
+import { LoginLimit } from "./loginlimit.js";
+import { syncMyApps, type SyncResult } from "./myapps.js";
+import type { NbnidCheck } from "./nbnid.js";
+
+const KEY_ID_RE = /^[0-9a-f]{16}$/;
+const MAC_RE = /^[0-9a-f]{64}$/;
+
+// The alias of .spun's own app on its server, as the CMS's front page finds it.
+const SPUN_ALIAS = "spun";
 
 export class SPUNServer extends Server {
   private readonly catalogue: Catalogue;
@@ -37,10 +58,20 @@ export class SPUNServer extends Server {
   // The release of the last zip GET or SPDEPS. A LOG baddep names one of its dependencies.
   private lastGot: { id: AppId; serial: number; depends?: readonly AppId[] } | null = null;
   private readonly badDeps = new Set<string>();
+  private readonly check: NbnidCheck | null;
+  private readonly loginLimit: LoginLimit;
+  // The last SPAUTH, until an SPSIGN uses it.
+  private challenge: { keyId: string; nonce: string } | null = null;
+  private userId: string | null = null;
+  private have = new Set<AppId>();
+  // The answer of the last SPSYNC, for its other pages. The next SPHAVE starts a new list.
+  private synced: SyncResult | null = null;
 
-  constructor(session: Session, catalogue: Catalogue) {
+  constructor(session: Session, catalogue: Catalogue, check: NbnidCheck | null, loginLimit: LoginLimit) {
     super(session);
     this.catalogue = catalogue;
+    this.check = check;
+    this.loginLimit = loginLimit;
   }
 
   public override async command(cmd: string, params: readonly string[]): Promise<Answer> {
@@ -59,6 +90,18 @@ export class SPUNServer extends Server {
         return { bytes: await this.changelog(params) };
       case "SPDEPS":
         return { bytes: await this.depends(params) };
+      case "SPAUTH":
+        return { bytes: this.challengeKey(params) };
+      case "SPSIGN":
+        return { bytes: await this.logIn(params) };
+      case "SPHAVE":
+        return { bytes: this.addHave(params) };
+      case "SPSYNC":
+        return { bytes: await this.sync(params) };
+      case "SPADD":
+        return { bytes: await this.saveApp(params) };
+      case "SPSTOP":
+        return { bytes: await this.stopApp(params) };
       case "LOG":
         await this.clientLog(params);
         return { bytes: new Uint8Array() };
@@ -264,12 +307,129 @@ export class SPUNServer extends Server {
     this.lastGot = { id, serial, depends: ids };
     return encodeDepends(ids);
   }
+
+  private challengeKey(params: readonly string[]): Uint8Array {
+    this.challenge = null;
+    if (this.check === null) {
+      return encodeError("LoginUnavailable_ERROR");
+    }
+    const keyId = params[0] ?? "";
+    if (!KEY_ID_RE.test(keyId)) {
+      return encodeError("BadQuery_ERROR");
+    }
+    const nonce = randomBytes(16).toString("hex");
+    this.challenge = { keyId, nonce };
+    return encodeNonce(nonce);
+  }
+
+  // The challenge is gone before the check, so each nonce works once, whatever the answer.
+  private async logIn(params: readonly string[]): Promise<Uint8Array> {
+    const challenge = this.challenge;
+    this.challenge = null;
+    if (this.check === null) {
+      return encodeError("LoginUnavailable_ERROR");
+    }
+    const mac = params[0] ?? "";
+    if (!MAC_RE.test(mac)) {
+      return encodeError("BadQuery_ERROR");
+    }
+    if (challenge === null) {
+      return encodeError("NotLoggedIn_ERROR");
+    }
+    const address = this.session.socket.remoteAddress ?? "";
+    if (!this.loginLimit.begin(address)) {
+      return encodeError("LoginUnavailable_ERROR");
+    }
+    const result = await this.check({ id: challenge.keyId, nonce: challenge.nonce, mac, address });
+    if (result === "refused") {
+      return encodeError("LoginRefused_ERROR");
+    }
+    if (result === "unavailable") {
+      this.loginLimit.passed(address);
+      return encodeError("LoginUnavailable_ERROR");
+    }
+    const userId = await this.catalogue.userOf(result.sub);
+    if (userId === null) {
+      return encodeError("LoginUnavailable_ERROR");
+    }
+    this.loginLimit.passed(address);
+    this.userId = userId;
+    this.have = new Set();
+    this.synced = null;
+    return encodeDone();
+  }
+
+  private addHave(params: readonly string[]): Uint8Array {
+    if (this.userId === null) {
+      return encodeError("NotLoggedIn_ERROR");
+    }
+    if (this.synced !== null) {
+      this.synced = null;
+      this.have = new Set();
+    }
+    for (const id of params.flatMap((value) => parseAppId(value) ?? [])) {
+      if (this.have.size >= HAVE_MAX && !this.have.has(id)) {
+        return encodeError("BadQuery_ERROR");
+      }
+      this.have.add(id);
+    }
+    return encodeDone();
+  }
+
+  // Page 1 does the work. The other pages come from the same result.
+  private async sync(params: readonly string[]): Promise<Uint8Array> {
+    if (this.userId === null) {
+      return encodeError("NotLoggedIn_ERROR");
+    }
+    const page = parsePage(params[0]);
+    if (page === null || (page > 1 && this.synced === null)) {
+      return encodeError("BadQuery_ERROR");
+    }
+    if (page === 1 || this.synced === null) {
+      const spun = parseAppName(SPUN_ALIAS);
+      const selfId = spun && (await this.catalogue.resolve(spun));
+      this.synced = await syncMyApps(this.catalogue, this.userId, this.have, selfId);
+    }
+    const { removed, missing } = this.synced;
+    const start = (page - 1) * SYNC_PAGE_SIZE;
+    const end = start + SYNC_PAGE_SIZE;
+    const total = removed.length + missing.length;
+    return encodeSync({
+      total,
+      page,
+      pages: pageCount(total, SYNC_PAGE_SIZE),
+      removed: removed.slice(start, end),
+      missing: missing.slice(Math.max(0, start - removed.length), Math.max(0, end - removed.length)),
+    });
+  }
+
+  private async saveApp(params: readonly string[]): Promise<Uint8Array> {
+    if (this.userId === null) {
+      return encodeError("NotLoggedIn_ERROR");
+    }
+    const id = await this.appId(params[0]);
+    return id !== null && (await this.catalogue.saveApp(this.userId, id)) ? encodeDone() : encodeError("NoApp_ERROR");
+  }
+
+  private async stopApp(params: readonly string[]): Promise<Uint8Array> {
+    if (this.userId === null) {
+      return encodeError("NotLoggedIn_ERROR");
+    }
+    const id = await this.appId(params[0]);
+    if (id === null) {
+      return encodeError("NoApp_ERROR");
+    }
+    await this.catalogue.stopApp(this.userId, id);
+    return encodeDone();
+  }
 }
 
 // startServer() constructs the server class with the session only.
-export const spunServer = (catalogue: Catalogue): ServerClass =>
-  class extends SPUNServer {
+export const spunServer = (catalogue: Catalogue, check: NbnidCheck | null = null): ServerClass => {
+  const loginLimit = new LoginLimit();
+  return class extends SPUNServer {
     constructor(session: Session) {
-      super(session, catalogue);
+      super(session, catalogue, check, loginLimit);
     }
   };
+};

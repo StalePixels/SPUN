@@ -513,7 +513,7 @@ function apiText(): string {
     "",
     "### GET /api/saved",
     "",
-    "The apps the user saved, newest save first. Only public apps are listed. Each has its publisher, latest version and release date, download total, categories and main screenshot.",
+    "The user's saved apps, newest save first: the apps the user saved, and the apps that `.spun` saved from the user's Next. Only public apps are listed. Each has its publisher, latest version and release date, download total, categories and main screenshot.",
     "",
     "```json",
     "{",
