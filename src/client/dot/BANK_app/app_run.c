@@ -61,7 +61,7 @@ unsigned char *app_run(void) {
         }
         if(action == APP_INSTALL) app_install();
         if(action == APP_ADVANCED) app_advanced();
-        if(action == APP_QUEUE) queue_add();
+        if(action == APP_QUEUE) queue_toggle();
         if(action == APP_CHANGELOG && releaseRows) {
             clog_show();
             app_show(false);

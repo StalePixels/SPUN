@@ -7,7 +7,7 @@
 
 // SPINFO is asked for each time the page is shown: the GUI keeps no copy. The thumbnails are
 // in Layer 2, which only the full screen view overwrites, so after a changelog they are not asked for again.
-// With Auto the page takes no keys, so it shows no buttons and no key hints
+// An offered page takes only BREAK, so it shows no buttons and no other key
 bool app_show(bool pictures) __z88dk_fastcall {
     unsigned char *error;
 
@@ -17,7 +17,7 @@ bool app_show(bool pictures) __z88dk_fastcall {
     *categoryText = 0;
 
     tm_blank(0, TITLE_ROW + 1, GUI_COLUMNS * (BUTTON_ROW - TITLE_ROW - 1), ATTR_TEXT);
-    buttons_draw(savedAuto ? 0 : appButtonCount);
+    buttons_draw(offered ? 0 : appButtonCount);
     tm_text(1, STATUS_ROW, (const unsigned char *)"Loading", ATTR_TEXT);
 
     intrinsic_di();
@@ -33,7 +33,8 @@ bool app_show(bool pictures) __z88dk_fastcall {
 
     info_draw();
     releases_draw();
-    if(!savedAuto) tm_text(1, HINT_ROW, (const unsigned char *)"Up/Down: release   ENTER or click: changelog   1-5 or click: picture", ATTR_TEXT);
+    if(offered) tm_text(1, HINT_ROW, (const unsigned char *)"Hold BREAK to stop", ATTR_TEXT);
+    else tm_text(1, HINT_ROW, (const unsigned char *)"Up/Down: release   ENTER or click: changelog   1-5 or click: picture", ATTR_TEXT);
 
     if(pictures) _far(BANK_SCREEN, (far_fn_t)layer2_clear);
     _farWithPointer(BANK_SCREEN, (far_ptr_fn_t)layer2_on, (void *)LAYER2_320);

@@ -24,10 +24,28 @@ static void said(const unsigned char *text) {
     tm_text(1, STATUS_ROW, text, ATTR_TEXT);
 }
 
-void queue_add(void) {
+// queueCount when appid is not in the queue
+static uint8_t queue_at(void) {
     uint8_t at;
 
     for(at = 0; at != queueCount && strcmp(ids[at], appid); at++);
+    return at;
+}
+
+bool queue_has(void) {
+    return queue_at() != queueCount;
+}
+
+static void queue_drop(uint8_t at) {
+    for(queueCount--; at != queueCount; at++) {
+        strcpy(ids[at], ids[at + 1]);
+        strcpy(titles[at], titles[at + 1]);
+    }
+}
+
+void queue_toggle(void) {
+    uint8_t at = queue_at();
+
     if(at == QUEUE_MAX) {
         said((const unsigned char *)"Queue full");
         return;
@@ -36,8 +54,12 @@ void queue_add(void) {
         strcpy(ids[at], appid);
         strcpy(titles[at], title);
         queueCount++;
+        said((const unsigned char *)"Queued");
+    } else {
+        queue_drop(at);
+        said((const unsigned char *)"Unqueued");
     }
-    said((const unsigned char *)"Queued");
+    buttons_draw(appButtonCount);
 }
 
 static void queue_draw(void) {
@@ -53,15 +75,15 @@ static void queue_draw(void) {
     for(at = 0; at != sizeof(queueButtons) / sizeof(queueButtons[0]); at++) button_draw(&queueButtons[at]);
 }
 
-// Each app leaves the queue when its turn comes, whatever its install then does
+// Each app leaves the queue after its turn, installed or not. BREAK keeps the ones that had no turn,
+// and the one whose dialog it closed
 unsigned char *queue_install(void) {
-    uint8_t count = queueCount;
-    uint8_t at;
-
-    for(at = 0; at != count; at++) {
-        strcpy(appid, ids[at]);
-        queueCount--;
+    while(queueCount) {
+        strcpy(appid, ids[0]);
         app_offer();
+        if(stopped) break;
+        queue_drop(0);
+        if(break_held()) break;
     }
     offers_end();
     return NULL;

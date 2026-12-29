@@ -1,0 +1,80 @@
+# Cancel and BREAK in the install queue, with no key file. Cancel on an app's
+# own page goes back to the page. U queues an app, and takes it out again. The
+# queue gets two apps. BREAK in the first dialog keeps both. Then Cancel takes only myo001 out, and BREAK in the dialog
+# of mym002 keeps that one. myo001 goes in again, behind it, and Y with BREAK
+# held after it installs mym002 and keeps myo001.
+put @SPUN@ /dot/SPUN
+autostart .spun -p @PORT@ -q
+autostart PRINT "SPUNQUEUEDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 132
+noreset 7.5
+keytiming 0.3 0.1
+@BUTTONS 18 schq
+key 19 s
+key 20 Myapps O
+key 25 {ENTER}
+key 28 {ENTER}
+key 31 i
+@TEXT 34 14 12 11 Install Myapps Old 1.0 to:
+@MODAL 34 3 Install Yes:y:4 No:n:6 Cancel:c:2
+@TEXT 34 27 1 0 Up/Down: release   ENTER or click: changelog   1-5 or click: picture
+key 35 c
+@TEXT 38 27 1 0 Up/Down: release   ENTER or click: changelog   1-5 or click: picture
+@NOULA 38
+key 39 u
+@TEXT 40 25 1 0 Queued
+@TEXT 40 30 51 4 nqueue 
+key 41 u
+@TEXT 42 25 1 0 Unqueued
+@TEXT 42 30 52 4 eue 
+@TEXT 42 30 56 0  
+key 43 u
+@TEXT 44 25 1 0 Queued
+key 45 b
+key 48 {DOWN}
+key 49 {ENTER}
+key 52 u
+key 54 b
+
+# BREAK in the first dialog: both stay
+key 57 u
+key 59 i
+@TEXT 64 14 12 11 Install Myapps Old 1.0 to:
+@TEXT 64 27 1 0 Hold BREAK to stop
+@BLANK 64 30
+key 65 {BREAK}
+@BUTTONS 69 schqu
+key 70 u
+@TEXT 72 4 1 0 myo001 Myapps Old
+@TEXT 72 5 1 0 mym002 Myapps Other
+
+# Cancel: only that app goes. BREAK: the next one stays
+key 73 i
+key 78 c
+@TEXT 84 14 12 11 Install Myapps Other 1.0 to:
+key 85 {BREAK}
+@BUTTONS 89 schqu
+key 90 u
+@TEXT 92 4 1 0 mym002 Myapps Other
+@BLANK 92 5
+key 93 b
+
+# BREAK held during an install: that app is finished, the next one stays
+key 96 {UP}
+key 97 {ENTER}
+key 100 u
+key 102 b
+key 105 u
+key 107 i
+@TEXT 111 14 12 11 Install Myapps Other 1.0 to:
+key 112 y{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}{BREAK}
+@BUTTONS 119 schqu
+key 120 u
+@TEXT 122 4 1 0 myo001 Myapps Old
+@BLANK 122 5
+key 123 b
+key 124.5 q
+key 125.5 q
+snap 34 38 40 64 69 72 84 89 92 111 114 119 122 131
+screen 131 SPUNQUEUEDONE

@@ -5,6 +5,9 @@
 #include "catalogue.h"
 #include "install.h"
 #include "myapps.h"
+#ifdef __ZXNEXT
+#include "../gui/gui.h"
+#endif
 
 // The ids on one SPHAVE line, which the server reads up to 256 bytes of
 #define HAVE_IDS 30
@@ -116,13 +119,10 @@ unsigned char *apps_sync(void) {
 }
 
 // An app can have its line by now, as a dependency of an app before it. id is in main memory.
-// With Auto, BREAK held here, between two apps, ends the offer; the next page must not get the key
+// BREAK in a dialog, or held here between two apps, ends the offer
 unsigned char *missing_next(unsigned char *id) {
 #ifdef __ZXNEXT
-    if(savedAuto && in_key_pressed(IN_KEY_SCANCODE_SPACE | 0x8000)) {
-        in_wait_nokey();
-        missingCount = 0;
-    }
+    if(stopped || ((offered || savedAuto) && break_held())) missingCount = 0;
 #endif
     while(missingCount) {
         missingCount--;
@@ -147,6 +147,9 @@ unsigned char *spun_missing(void) {
 
     savedAuto = answer == 'a';
     offering = true;
+#ifdef __ZXNEXT
+    if(savedAuto) printf("Hold BREAK to stop\n");
+#endif
     do {
         if(!(error = spun_get(id))) continue;
         printf("%s ", id);

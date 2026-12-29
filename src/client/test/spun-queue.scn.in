@@ -34,6 +34,9 @@ key 56 b
 key 60 u
 @TEXT 61.5 3 1 2 Queue
 key 62 i
+# The page takes no keys but BREAK, so it has no key hints and no buttons
+@TEXT 66 27 1 0 Hold BREAK to stop
+@BLANK 66 30
 key 67 y
 key 79 y
 @BUTTONS 93 schq

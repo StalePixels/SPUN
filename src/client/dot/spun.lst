@@ -22,6 +22,7 @@ gui/message_show.c
 gui/tm_cut.c
 gui/title_draw.c
 gui/modal_ask.c
+gui/break_held.c
 gui/os_give.c
 gui/os_take.c
 gui/os_call.c

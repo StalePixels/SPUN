@@ -1,0 +1,20 @@
+# .spun update with the key, as spun-saved-break.scn.in: Auto says once how to
+# stop it, and BREAK held during the installs stops it. The first install
+# starts when the key a goes up, at 28.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+put @OLD@ /apps/myapps/mym001/mym001.txt
+put @OLD@ /apps/myapps/myd001
+@KEY@
+autostart .spun -p @PORT@ update
+autostart PRINT "SPUNSAVEDDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 45
+noreset 7.5
+keytiming 6 0.3
+screen 21.5 (y/n/a)
+key 22 a
+key 28.3 {BREAK}
+snap 21.5 29 31 33 36 44
+screen 31 Hold BREAK to stop
+screen 44 SPUNSAVEDDONE

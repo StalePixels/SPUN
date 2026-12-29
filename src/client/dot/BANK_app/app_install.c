@@ -6,7 +6,9 @@
 
 static const struct modal_button confirmButtons[] = { { 'i', "Install", INK_GREEN }, { 'c', "Cancel", INK_RED } };
 
-static const struct modal_button suggestButtons[] = { { 'y', "Yes", INK_GREEN }, { 'n', "No", INK_RED } };
+static const struct modal_button suggestButtons[] = { { 'y', "Yes", INK_GREEN }, { 'n', "No", INK_YELLOW }, { 'c', "Cancel", INK_RED } };
+#define SUGGEST_YES     0
+#define SUGGEST_CANCEL  2
 
 // The NextZXOS browser cannot tell SPACE from BREAK, so the choice is confirmed. It draws its
 // own screen and leaves the tilemap empty, so the title and the page are drawn again. It gives back what went wrong, or NULL
@@ -16,6 +18,7 @@ unsigned char *app_install(void) {
     unsigned char *lines[3];
     unsigned char *error;
     bool suggested = false;
+    uint8_t choice;
 
     error = os_call(BANK_PACKAGES, (far_ptr_fn_t)install_check, appid);
     strcpy(latestVersion, version);
@@ -25,7 +28,12 @@ unsigned char *app_install(void) {
     lines[2] = (unsigned char *)"";
     if(!error && installCase == INSTALL_NEW && *suggestDir) {
         sprintf(installDir, "C:%s", suggestDir);
-        suggested = modal_ask((const unsigned char *)"Install", lines, 3, suggestButtons, 2) == 0;
+        choice = modal_ask((const unsigned char *)"Install", lines, 3, suggestButtons, 3);
+        if(choice == SUGGEST_CANCEL) {
+            app_show(false);
+            return NULL;
+        }
+        suggested = choice == SUGGEST_YES;
     }
     if(!error && installCase == INSTALL_NEW && !suggested) {
         while(in_test_key()) intrinsic_halt();
@@ -53,7 +61,7 @@ unsigned char *app_install(void) {
         }
     }
 
-    tm_blank(0, HINT_ROW, GUI_COLUMNS, ATTR_TEXT);
+    if(!offered) tm_blank(0, HINT_ROW, GUI_COLUMNS, ATTR_TEXT);
     tm_blank(0, BUTTON_ROW, GUI_COLUMNS, ATTR_TEXT);
     if(!error) error = os_call(BANK_PACKAGES, (far_ptr_fn_t)gui_install, appid);
     app_show(false);

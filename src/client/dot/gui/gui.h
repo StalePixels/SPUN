@@ -111,6 +111,10 @@ extern uint16_t updateCount;
 extern uint8_t installCase;
 // The apps that wait in the install queue (BANK_app/queue.c)
 extern uint8_t queueCount;
+// The page is one of a run of installs, from app_offer or app_auto to offers_end
+extern bool offered;
+// BREAK in a dialog of that run, which then gives its last button, Cancel. The app is not installed
+extern bool stopped;
 // NextZXOS's text of a card error, for message_show
 extern unsigned char cardError[33];
 extern const struct gui_button loginButton;
@@ -134,6 +138,7 @@ void tm_blank(uint8_t col, uint8_t row, uint16_t count, uint8_t attr);
 const unsigned char *tm_text(uint8_t col, uint8_t row, const unsigned char *text, uint8_t attr);
 void tm_attr(uint8_t col, uint8_t row, uint8_t count, uint8_t attr);
 unsigned char input_poll(void);
+bool break_held(void);
 void button_draw(const struct gui_button *button) __z88dk_fastcall;
 uint8_t button_at(const struct gui_button *table, uint8_t count);
 uint8_t button_key(const struct gui_button *table, uint8_t count, unsigned char key);

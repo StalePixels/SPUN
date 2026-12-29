@@ -16,11 +16,14 @@ void app_offer(void) {
 
     relSel = 0;
     relTop = 0;
+    offered = true;
     app_show(true);
     if((error = app_install())) updateError = error;
 }
 
 void offers_end(void) {
+    offered = false;
+    stopped = false;
     _far(BANK_SCREEN, (far_fn_t)layer2_off);
     tm_blank(0, TITLE_ROW + 1, GUI_COLUMNS * (BUTTON_ROW - TITLE_ROW - 1), ATTR_TEXT);
 }
@@ -31,14 +34,13 @@ static void app_auto(void) {
 
     relSel = 0;
     relTop = 0;
+    offered = true;
     app_show(true);
     error = os_call(BANK_PACKAGES, (far_ptr_fn_t)install_check, appid);
     if(!error && !*suggestDir) {
         error = app_install();
     } else if(!error) {
         sprintf(installDir, "C:%s", suggestDir);
-        tm_blank(0, HINT_ROW, GUI_COLUMNS, ATTR_TEXT);
-        tm_blank(0, BUTTON_ROW, GUI_COLUMNS, ATTR_TEXT);
         error = os_call(BANK_PACKAGES, (far_ptr_fn_t)gui_install, appid);
         if(!error) error = depWarning;
     }

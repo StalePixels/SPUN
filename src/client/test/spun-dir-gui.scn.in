@@ -1,7 +1,7 @@
 # The GUI's install of dir001 (BANK_app/app_install.c), then its install
 # again over the files of the first. dir001 is first in the list, so ENTER
 # opens it. Key I: the publisher suggests /apps/spundir/deep, so the GUI asks
-# with Yes and No before any browser; Y installs there and creates the
+# with Yes, No and Cancel before any browser; Y installs there and creates the
 # directory. Key I again: the confirm box of an app that is installed, and
 # I installs it again; unzip then asks in a box at DATA/ONE.BIN, the first
 # file that exists. O overwrites it and asks again at DATA/TWO.BIN; A
@@ -25,7 +25,7 @@ key 21 i
 # The suggested directory, over the app page
 @TEXT 23.5 14 12 11 Install Dir Test 1.0 to:
 @TEXT 23.5 15 12 11 C:/apps/spundir/deep
-@MODAL 23.5 3 Install Yes:y:4 No:n:2
+@MODAL 23.5 3 Install Yes:y:4 No:n:6 Cancel:c:2
 key 24.5 y
 @TEXT 31 25 1 0 Installed to C:/apps/spundir/deep
 

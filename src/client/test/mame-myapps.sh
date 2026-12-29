@@ -15,14 +15,18 @@
 #   spun-myapps-gui.scn.in     the same in the browser, Stop, and its undo
 #   spun-saved-update.scn.in, spun-saved-gui.scn.in
 #                              the question for the saved apps, No and then Auto
-#   spun-saved-break.scn.in    BREAK during Auto in the browser
+#   spun-saved-break.scn.in, spun-saved-break-cli.scn.in
+#                              BREAK during Auto, in the browser and in .spun update
 #   spun-queue.scn.in          the install queue in the browser, with no key file
+#   spun-queue-break.scn.in    Cancel and BREAK in the queue
+#   spun-saved-yes-break.scn.in
+#                              Yes to the question for the saved apps, then BREAK
 # Before the runs it adds the user e2emyapps with its apps to the e2e database
 # and storage (myapps.mjs), and removes them after. .spun reaches the server
 # through the proxy of myapps-test.py, whose log of commands must match. After
 # each run it reads spun.cat and the files from the SD image with hdfmonkey,
 # and My Apps from the database. The runs of one group go at the same time.
-# usage: mame-myapps.sh [get|update|gui|saved ...], all of them with no name.
+# usage: mame-myapps.sh [get|queue|update|gui|saved ...], all of them with no name.
 # SPUN_BIN=FILE runs another build of .spun instead.
 # Exits with 1 if a run or a check fails.
 set -euo pipefail
@@ -37,7 +41,7 @@ spun=${SPUN_BIN:-$here/../dot/BUILD-test/spun}
 [ -f "$spun" ] || { echo "No $spun: run build.sh first" >&2; exit 1; }
 [ -n "${HDFMONKEY:-}" ] || { echo "HDFMONKEY is not set in .env" >&2; exit 1; }
 
-groups=" ${*:-get update gui saved} "
+groups=" ${*:-get queue update gui saved} "
 wanted() { [[ $groups == *" $1 "* ]]; }
 data() { (cd "$web" && node "$here/myapps.mjs" "$@"); }
 
@@ -174,21 +178,30 @@ if wanted get; then
     start local spun-myapps-local pass "" installed
     start login spun-myapps-get pass good
     start drop spun-myapps-get drop good
-    start queue spun-queue pass ""
     finished
-    python3 "$here/gui-test.py" ula "$work/spun-myapps-queue.scn" "$(run_dir queue)" || status=1
     check "refused commands" "$(lines "$auth" SPSIGN "< LoginRefused_ERROR" "$get_part" "$get_group")" "$(commands refused)"
     check "browser commands" "$(lines "$auth" SPSIGN "< LoginRefused_ERROR" "$auth" SPSIGN "< LoginRefused_ERROR")" "$(commands browser)"
     check "refused message" 1 "$(said_run refused)"
     check "browser spun.cat" "$(cat "$work/installed.cat")" "$(catalogue browser /sys/spun.cat)"
-    check "queue spun.cat" "$(lines "mym002 0001 1.0 C:/apps/myapps/mym002" "myo001 0001 1.0 C:/apps/myapps/myo001")" "$(catalogue queue /sys/spun.cat | sort)"
-    for app in mym002 myo001; do installed queue $app; done
     check "local commands" "" "$(commands local)"
     check "local spun.cat" "" "$(catalogue local /sys/spun.cat)"
     check "login commands" "$(lines "$auth" SPSIGN "$get_part" "$get_group" "SPADD myg001")" "$(commands login)"
     check "drop commands" "$(lines "$auth" SPSIGN "$get_part" dropped "$get_group" "SPADD myg001" "< NotLoggedIn_ERROR" "$auth" SPSIGN "SPADD myg001")" "$(commands drop)"
     for name in refused login drop; do got_get $name; done
     check "my apps after get" "myg001 saved" "$(data show)"
+fi
+
+if wanted queue; then
+    start queue spun-queue pass ""
+    start queue-break spun-queue-break pass ""
+    finished
+    for name in queue queue-break; do
+        python3 "$here/gui-test.py" ula "$work/spun-myapps-$name.scn" "$(run_dir $name)" || status=1
+    done
+    check "queue spun.cat" "$(lines "mym002 0001 1.0 C:/apps/myapps/mym002" "myo001 0001 1.0 C:/apps/myapps/myo001")" "$(catalogue queue /sys/spun.cat | sort)"
+    for app in mym002 myo001; do installed queue $app; done
+    check "queue-break spun.cat" "mym002 0001 1.0 C:/apps/myapps/mym002" "$(catalogue queue-break /sys/spun.cat)"
+    installed queue-break mym002
 fi
 
 if wanted update; then
@@ -240,6 +253,8 @@ if wanted saved; then
     start saved-update spun-saved-update pass good saved
     start saved-gui spun-saved-gui pass good saved
     start saved-break spun-saved-break pass good saved
+    start saved-break-cli spun-saved-break-cli pass good saved
+    start saved-yes-break spun-saved-yes-break pass good saved
     finished
     python3 "$here/gui-test.py" ula "$work/spun-myapps-saved-gui.scn" "$(run_dir saved-gui)" || status=1
     for name in saved-update saved-gui; do
@@ -256,10 +271,14 @@ if wanted saved; then
     done
     # Which app BREAK stops at depends on the speed of the run, but it is before the last two. Each app
     # that was asked for is complete: its line is there when it can be installed
-    commands saved-break > "$work/break.log"
-    check "saved-break stopped" "yes" "$(grep -q 'GET e2emyapps/my[a-z]001' "$work/break.log" && ! grep -Eq 'GET e2emyapps/(myn001|mym002)' "$work/break.log" && echo yes || echo no)"
-    check "saved-break spun.cat" "$( (echo mys001; grep -Eo 'GET e2emyapps/(myp001|myg001|mym001)' "$work/break.log" | cut -d/ -f2) | sort)" \
-        "$(catalogue saved-break /sys/spun.cat | cut -d' ' -f1 | sort)"
+    for name in saved-break saved-break-cli; do
+        commands $name > "$work/break.log"
+        check "$name stopped" "yes" "$(grep -q 'GET e2emyapps/my[a-z]001' "$work/break.log" && ! grep -Eq 'GET e2emyapps/(myn001|mym002)' "$work/break.log" && echo yes || echo no)"
+        check "$name spun.cat" "$( (echo mys001; grep -Eo 'GET e2emyapps/(myp001|myg001|mym001)' "$work/break.log" | cut -d/ -f2) | sort)" \
+            "$(catalogue $name /sys/spun.cat | cut -d' ' -f1 | sort)"
+    done
+    check "saved-yes-break commands" "$login" "$(commands saved-yes-break)"
+    check "saved-yes-break spun.cat" "$(cat "$work/saved.cat")" "$(catalogue saved-yes-break /sys/spun.cat)"
     check "my apps after Auto" "$(printf '%s saved\n' "${apps[@]}" | sort)" "$(data show)"
 fi
 

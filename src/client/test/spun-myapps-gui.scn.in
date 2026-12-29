@@ -28,6 +28,9 @@ key 26 y
 @TEXT 32 15 12 11 C:/apps/myapps/mym001
 key 33 y
 @TEXT 41 14 12 11 Install Myapps Other 1.0 to:
+# The page takes no keys but BREAK, so it has no key hints and no buttons
+@TEXT 41 27 1 0 Hold BREAK to stop
+@BLANK 41 30
 key 42 n
 key 46 {SPACE}
 @TEXT 50 14 12 11 Install Myapps Other 1.0 to:

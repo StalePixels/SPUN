@@ -23,13 +23,16 @@
 - Installing an app adds it to My Apps. Installed apps are added too.
 - Asks to install the apps in My Apps that are not on this Next: Yes
   with the questions of each app, No, or Auto for all without questions.
-  Hold BREAK to stop Auto after the app in progress.
 - Stops updates of an app: Stop, in Advanced on its page.
-- Install queue: Queue on an app's page adds it, and Queue on the list
-  installs all of them.
+- Install queue: Queue on an app's page adds it, Unqueue takes it out, and
+  Queue on the list installs all of them.
+- BREAK stops the installs of the saved apps and of the queue, after the app
+  in progress. The apps that are left stay in the queue.
+- Cancel in the question for the install directory.
 - Fixed updates and reinstalls that stopped with an error when the app's
   install directory was missing. The directory is made again.
-- The key hints on an app's page are hidden during an install.
+- The key hints on an app's page are hidden during an install, and its
+  buttons too when more than one app installs.
 
 ## 0.9.9 - 20261225
 

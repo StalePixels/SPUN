@@ -13,4 +13,6 @@ unsigned char changelog[CHANGELOG_LENGTH + 1];
 uint16_t updateCount;
 uint8_t installCase;
 uint8_t queueCount;
+bool offered;
+bool stopped;
 unsigned char cardError[33];

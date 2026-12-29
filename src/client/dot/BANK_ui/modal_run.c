@@ -3,7 +3,7 @@
 #include "ui.h"
 
 // The ULA draws the frame, the title bar and the buttons over cells with ATTR_ULA_OVER; the tilemap draws
-// the text. Pages 10 and 11 are mapped at $4000 for both, as a block read may have left its buffer there
+// the text. In a run of installs BREAK gives the last button, Cancel, and stops the run. Pages 10 and 11 are mapped at $4000 for both, as a block read may have left its buffer there
 uint8_t modal_run(struct modal *modal) {
     uint8_t mmu2 = ZXN_READ_REG(REG_MMU0 + 2);
     uint8_t mmu3 = ZXN_READ_REG(REG_MMU0 + 3);
@@ -35,7 +35,10 @@ uint8_t modal_run(struct modal *modal) {
     while(choice == ACTION_NONE) {
         intrinsic_halt();
         event = input_poll();
-        if(event == INPUT_CLICK) {
+        if(offered && event == ' ' && in_key_pressed(IN_KEY_SCANCODE_CAPS)) {
+            stopped = true;
+            choice = modal->count - 1;
+        } else if(event == INPUT_CLICK) {
             choice = ula_button_at(modal, left, buttonRow);
         } else if(event) {
             for(index = 0; index != modal->count; index++) {

@@ -58,6 +58,7 @@ struct gui_button;
 #define APP_QUEUE           5
 
 extern const struct gui_button appButtons[];
+extern char queueLabel[8];
 extern const uint8_t appButtonCount;
 
 // Main memory, where the net bank writes them
@@ -96,7 +97,8 @@ void app_stop_updates(void);
 void app_offer(void);
 void offers_end(void);
 unsigned char *missing_offer(void);
-void queue_add(void);
+bool queue_has(void);
+void queue_toggle(void);
 unsigned char *queue_run(void);
 unsigned char *queue_install(void);
 
