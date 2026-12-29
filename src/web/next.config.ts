@@ -8,6 +8,8 @@ export const SPUN_VERSION = readFileSync(path.join(process.cwd(), "..", "client"
 const nextConfig: NextConfig = {
   output: "standalone",
   env: { SPUN_VERSION },
+  // Every page has its share tags in <head>: Next's own list of bots leaves out Mastodon, Bluesky and Telegram.
+  htmlLimitedBots: /.*/,
   // next dev must not write AGENTS.md and CLAUDE.md into the project.
   agentRules: false,
   // next dev serves its scripts only to allowed hosts; allow the host in AUTH_URL.

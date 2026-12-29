@@ -468,6 +468,8 @@ export function screenshotUrl(appId: string, slot: number, updatedAt: Date): str
   return `/catalogue/${appId}/screenshots/${slot}?v=${updatedAt.getTime()}`;
 }
 
+export const SITE_DESCRIPTION = "The package manager for the ZX Spectrum Next.";
+
 export const CATALOGUE_PAGE_SIZE = 20;
 
 // Anything that is not a plain positive number gives page 1.

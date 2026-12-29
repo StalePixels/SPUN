@@ -1,21 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import Container from "react-bootstrap/Container";
 import Navbar from "react-bootstrap/Navbar";
 import NavbarBrand from "react-bootstrap/NavbarBrand";
 import NavbarCollapse from "react-bootstrap/NavbarCollapse";
 import NavbarToggle from "react-bootstrap/NavbarToggle";
 import "bootstrap-icons/font/bootstrap-icons.min.css";
+import { requireEnv } from "@/lib/env";
+import { SITE_DESCRIPTION } from "@/lib/rules";
 import { currentUser, isAdmin } from "@/lib/session";
+import { shareTags, SITE_CARD } from "@/lib/share";
 import { colourMode, findTheme, resolveMode, THEME_COOKIE, themeHref, THEME_LINK_ID } from "@/themes";
 import { logIn, logOut } from "./actions";
 import { ThemeScript } from "./ThemeScript";
 import { ThemeSwitch } from "./ThemeSwitch";
 
-export const metadata: Metadata = {
-  title: "SPUN",
-};
+// connection() keeps this out of the build, which has no AUTH_URL.
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  return {
+    metadataBase: new URL(requireEnv("AUTH_URL")),
+    title: "SPUN",
+    description: SITE_DESCRIPTION,
+    ...shareTags({ title: "SPUN", description: SITE_DESCRIPTION, card: SITE_CARD, alt: "SPUN" }),
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();

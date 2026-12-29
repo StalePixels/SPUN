@@ -5,6 +5,7 @@ import { appView } from "@/lib/catalogue";
 import { liveFeature } from "@/lib/featured";
 import { FEATURED, parsePage, parseQuery } from "@/lib/rules";
 import { requireRegistration } from "@/lib/session";
+import { appCardUrl, shareTags } from "@/lib/share";
 import { Catalogue } from "../../Catalogue";
 import { AppPage } from "./AppPage";
 
@@ -15,12 +16,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   const { app } = view;
   const title = `${app.title} - SPUN`;
-  const description = app.description ?? undefined;
+  const description = app.description || undefined;
   return {
     title,
     description,
-    openGraph: { title, description },
-    twitter: { card: "summary", title, description },
+    ...shareTags({ title: app.title, description, url: `/catalogue/${app.id}`, card: await appCardUrl(app), alt: app.title }),
   };
 }
 
