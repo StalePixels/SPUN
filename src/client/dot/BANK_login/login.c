@@ -1,8 +1,8 @@
 #include "../common/spun.h"
-#include "../../nbnid/hex.h"
-#include "../../nbnid/hmac.h"
-#include "../../nbnid/keyfile.h"
-#include "../../nbnid/sha256.h"
+#include "../../crypto/hex.h"
+#include "../../crypto/hmac.h"
+#include "../../keyfile/keyfile.h"
+#include "../../crypto/sha256.h"
 #include "../BANK_net/net.h"
 #include "../BANK_net/reply.h"
 #include "login.h"
@@ -12,7 +12,7 @@ static struct keyfile key;
 
 // A pointer, not a bool: a far call returns all of HL. A build with no client id never logs in
 unsigned char *login_key(void) {
-    return *clientId && keyfile_read(&key, nbnBuff) ? nbnBuff : NULL;
+    return *clientId && keyfile_read(&key, nbnBuff) == KEYFILE_OK ? nbnBuff : NULL;
 }
 
 static unsigned char *sign(void) {

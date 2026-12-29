@@ -1,5 +1,14 @@
-#include "../dot/common/spun.h"
-#include "hex.h"
+#ifdef __ZXNEXT
+#include <arch/zxn/esxdos.h>
+#define NO_FILE ESX_ENOENT
+#else
+#include "../../vendor/NBNtools/clients/common/platform.h"
+#define NO_FILE ENOENT
+#endif
+#include <errno.h>
+#include <string.h>
+
+#include "../crypto/hex.h"
 #include "keyfile.h"
 
 static bool hex_exact(uint8_t *to, const char *from, uint8_t bytes) {
@@ -28,28 +37,31 @@ static bool parse(struct keyfile *file, char *line) {
         } else if(!strcmp(line, "key")) {
             if(!hex_exact(file->key, value, KEY_SIZE)) return false;
             seen |= 4;
-        }
+        } else if(!strcmp(line, "display")) strncpy(file->display, value, DISPLAY_MAX);
         line = end + 1;
     }
     return seen == 7;
 }
 
-bool keyfile_read(struct keyfile *file, char *text) {
+uint8_t keyfile_read(struct keyfile *file, char *text) {
     uint8_t handle;
+    uint8_t outcome = KEYFILE_BAD;
     uint16_t length;
-    bool good = false;
 
+    memset(file->display, 0, sizeof(file->display));
     errno = 0;
     handle = esxdos_f_open(KEYFILE_PATH, ESXDOS_MODE_R);
-    if(!errno) {
+    if(errno) {
+        if(errno == NO_FILE) outcome = KEYFILE_NONE;
+    } else {
         length = esxdos_f_read(handle, text, KEYFILE_MAX);
         if(!errno) {
             text[length] = 0;
-            good = parse(file, text);
+            if(parse(file, text)) outcome = KEYFILE_OK;
         }
         esxdos_f_close(handle);
         memset(text, 0, KEYFILE_MAX + 1);
     }
     errno = 0;
-    return good;
+    return outcome;
 }

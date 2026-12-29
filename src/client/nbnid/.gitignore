@@ -1,0 +1,4 @@
+BUILD-*
+TMP-*
+.env.*
+!.env.example

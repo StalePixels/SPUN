@@ -78,7 +78,7 @@ POSIX_CFLAGS ?= -O2 -Wall -Wno-pointer-sign
 POSIX_DEFINES='-DSPUN_SERVER="$(SERVER)"' '-DSPUN_PORT="$(PORT)"' '-DSPUN_VERSION="$(VERSION)"' '-DSPUN_NAME="$(NAME)"' \
 	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' '-DSPUN_NBNID_CLIENT_ID="$(NBNID_CLIENT_ID)"' $(REPAIR_DEFINE)
 POSIX_SRC := spun.c common/file.c $(filter-out BANK_net/gui_%.c,$(wildcard BANK_net/*.c)) BANK_packages/catalogue.c BANK_packages/install.c BANK_packages/usage.c BANK_packages/myapps.c BANK_deps/deps.c \
-	BANK_login/login.c $(wildcard ../nbnid/*.c) \
+	BANK_login/login.c $(addprefix ../,keyfile/keyfile_read.c crypto/hex.c crypto/hmac.c crypto/sha256.c) \
 	unzip_posix.c $(COMMON)/nbn.c $(COMMON)/nbn_pages.c $(COMMON)/net_posix.c $(COMMON)/posix.c
 POSIX_LIBZIP := $(shell pkg-config --cflags --libs libzip)
 POSIX_GEN := $(POSIX_DIR)/messages.c $(POSIX_DIR)/spun_messages.c $(POSIX_DIR)/help.c
@@ -98,7 +98,7 @@ dirs:
 # make compiles a bank again only when a file it is built from is newer than its object.
 # Any header, the build settings or this Makefile make every bank compile again
 lst_files = $(1) $(addprefix $(dir $(1)),$(shell cat $(1)))
-HEADERS := $(wildcard *.h */*.h $(COMMON)/*.h $(UNZIP)/*.h ../nbnid/*.h)
+HEADERS := $(wildcard *.h */*.h $(COMMON)/*.h $(UNZIP)/*.h ../crypto/*.h ../keyfile/*.h)
 DEPS := $(HEADERS) zpragma.inc ../VERSION Makefile $(wildcard .env.$(NAME))
 
 # BANK_PACKAGES
@@ -218,7 +218,7 @@ zip: binaries $(ZIP_SPUNZIP) $(ZIP_FILES)
 
 posix: $(POSIX_DIR)/$(NAME)
 
-$(POSIX_DIR)/$(NAME): $(POSIX_SRC) $(POSIX_GEN) $(COMMON)/*.h *.h common/*.h BANK_*/*.h $(UNZIP)/unzip.h ../nbnid/*.h ../VERSION
+$(POSIX_DIR)/$(NAME): $(POSIX_SRC) $(POSIX_GEN) $(COMMON)/*.h *.h common/*.h BANK_*/*.h $(UNZIP)/unzip.h ../crypto/*.h ../keyfile/*.h ../VERSION
 	$(POSIX_CC) $(POSIX_CFLAGS) $(POSIX_DEFINES) -o $@ $(POSIX_SRC) $(POSIX_GEN) $(POSIX_LIBZIP)
 
 $(POSIX_DIR)/messages.c: $(COMMON)/messages.asm $(COMMON)/messages2c.awk
