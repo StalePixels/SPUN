@@ -115,8 +115,15 @@ unsigned char *apps_sync(void) {
     return NULL;
 }
 
-// An app can have its line by now, as a dependency of an app before it. id is in main memory
+// An app can have its line by now, as a dependency of an app before it. id is in main memory.
+// With Auto, BREAK held here, between two apps, ends the offer; the next page must not get the key
 unsigned char *missing_next(unsigned char *id) {
+#ifdef __ZXNEXT
+    if(savedAuto && in_key_pressed(IN_KEY_SCANCODE_SPACE | 0x8000)) {
+        in_wait_nokey();
+        missingCount = 0;
+    }
+#endif
     while(missingCount) {
         missingCount--;
         memcpy(id, missing[missingAt++], sizeof(missing[0]));

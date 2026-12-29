@@ -23,7 +23,8 @@ rows   copies the scenario and expands each line "@ROWS T COMMAND": it sends
        "@HIDDEN T" become a snapshot at T, and a dump named after the line.
        A line "@TEXT T ROW COL ATTR TEXT" checks only the cells of TEXT at
        ROW and COL, with attribute ATTR (a number), for example a line of a
-       modal box (BANK_ui/modal_run.c). A line "@MODAL T LINES TITLE
+       modal box (BANK_ui/modal_run.c). A line "@BLANK T ROW" checks that ROW
+       is empty. A line "@MODAL T LINES TITLE
        LABEL:KEY:INK..." becomes a "dump" at T of $4000-$5FFF: the ULA screen
        and the font. INK is the Spectrum colour number of the shortcut letter. In TITLE, "_" is a space. A line "@NOULA T" becomes a "dump" at T of the ULA screen.
        A line "@LOGIN T STATE" checks the right-hand end of the title bar: "live"
@@ -633,6 +634,10 @@ def expand(host, port):
             hexes = ' '.join(f'{ord(c):02x} {int(attr, 0):02x}' for c in value)
             print(f'# {value}')
             print(f'expect {t} {MARKER} {offset} {hexes}')
+        elif line.startswith('@BLANK '):
+            _, t, row = line.split()
+            print(f'# row {row} is empty')
+            print(expect_line(t, int(row), Screen().rows[int(row)]))
         elif line.startswith('@MODAL '):
             _, t, *what = line.split()
             print(f'dump {t} 0x4000 8192 modal-{t}')

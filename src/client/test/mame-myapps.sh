@@ -15,6 +15,7 @@
 #   spun-myapps-gui.scn.in     the same in the browser, Stop, and its undo
 #   spun-saved-update.scn.in, spun-saved-gui.scn.in
 #                              the question for the saved apps, No and then Auto
+#   spun-saved-break.scn.in    BREAK during Auto in the browser
 #   spun-queue.scn.in          the install queue in the browser, with no key file
 # Before the runs it adds the user e2emyapps with its apps to the e2e database
 # and storage (myapps.mjs), and removes them after. .spun reaches the server
@@ -238,6 +239,7 @@ if wanted saved; then
     data state $(printf '%s saved ' "${apps[@]}")
     start saved-update spun-saved-update pass good saved
     start saved-gui spun-saved-gui pass good saved
+    start saved-break spun-saved-break pass good saved
     finished
     python3 "$here/gui-test.py" ula "$work/spun-myapps-saved-gui.scn" "$(run_dir saved-gui)" || status=1
     for name in saved-update saved-gui; do
@@ -252,6 +254,12 @@ if wanted saved; then
         for app in myc001 myd001 myf001 myz001; do file $name /tmp/$app-0001.zip none; done
         file $name /apps/myapps/myd001 "$work/old"
     done
+    # Which app BREAK stops at depends on the speed of the run, but it is before the last two. Each app
+    # that was asked for is complete: its line is there when it can be installed
+    commands saved-break > "$work/break.log"
+    check "saved-break stopped" "yes" "$(grep -q 'GET e2emyapps/my[a-z]001' "$work/break.log" && ! grep -Eq 'GET e2emyapps/(myn001|mym002)' "$work/break.log" && echo yes || echo no)"
+    check "saved-break spun.cat" "$( (echo mys001; grep -Eo 'GET e2emyapps/(myp001|myg001|mym001)' "$work/break.log" | cut -d/ -f2) | sort)" \
+        "$(catalogue saved-break /sys/spun.cat | cut -d' ' -f1 | sort)"
     check "my apps after Auto" "$(printf '%s saved\n' "${apps[@]}" | sort)" "$(data show)"
 fi
 

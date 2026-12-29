@@ -57,7 +57,7 @@ My Apps is the list of apps in your SPUN account. SPUN logs in to your account w
 - **Apps you do not have.** When apps in My Apps are not installed on this Next, the browser and `.spun update` ask "Install saved apps from server?", after the updates.
   - Yes asks where to install each app, with the same questions as a single install.
   - No installs none of them. SPUN asks again next time.
-  - Auto installs all of them and asks nothing. Each app goes to the directory its publisher suggested, and SPUN overwrites files that are already there. When apps have no suggested directory, SPUN asks for one. When apps cannot be installed, SPUN shows why and goes on with the others.
+  - Auto installs all of them and asks nothing. Each app goes to the directory its publisher suggested, and SPUN overwrites files that are already there. When apps have no suggested directory, SPUN asks for one. When apps cannot be installed, SPUN shows why and goes on with the others. To stop Auto, hold BREAK until the app in progress is finished. The apps that are left are offered again next time.
 - **Stopping updates.** Stop, in Advanced on the app screen, or "Remove from My Apps" on the web site, takes the app out of My Apps. SPUN then deletes its line from the catalogue file. After a removal on the web site, this happens the next time you start the browser or `.spun update`. The files of the app stay, and SPUN no longer updates it.
 - **Stopping without an account.** With no key file, Stop only deletes the line. With a key file, SPUN must be logged in: Stop tries to log in again, and shows why when it cannot.
 - **Undoing that.** Install the app again on the Next. If you save it again on the web site, it is one of the saved apps that SPUN asks to install.

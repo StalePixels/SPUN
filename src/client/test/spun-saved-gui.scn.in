@@ -25,6 +25,9 @@ key 25 q
 key 41 a
 key 58 {SPACE}
 @TEXT 64 14 12 11 Install Myapps Nodir 1.0 to:
+# The page takes no keys, so it has no key hints and no buttons
+@BLANK 64 27
+@BLANK 64 30
 key 65 i
 @BUTTONS 82 schq
 @LOGIN 82 in
