@@ -46,12 +46,12 @@ export async function AppPage({ id }: { id: string }) {
       <div className="card mb-4">
         <div className="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
           <dl className="row mb-0 flex-grow-1">
+            <dt className="col-sm-4">App ID</dt>
+            <dd className="col-sm-8 font-monospace fw-medium" data-testid="public-app-id">{app.id}</dd>
             <dt className="col-sm-4">Latest version</dt>
             <dd className="col-sm-8" data-testid="public-app-version">{latest.version}</dd>
             <dt className="col-sm-4">Release date</dt>
-            <dd className="col-sm-8" data-testid="public-app-date">{formatDay(latest.releaseDate)}</dd>
-            <dt className="col-sm-4">Downloads</dt>
-            <dd className="col-sm-8 mb-0" data-testid="public-app-downloads">{app.downloads}</dd>
+            <dd className="col-sm-8 mb-0" data-testid="public-app-date">{formatDay(latest.releaseDate)}</dd>
           </dl>
           <div className="d-flex flex-wrap align-items-center gap-2">
             {saved !== null && <SaveButton appId={app.id} saved={saved} />}

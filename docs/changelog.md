@@ -6,6 +6,8 @@
 
 - The save buttons are now "Save to My Apps" and "Remove from My Apps".
 - SPUN remembers the apps you removed from My Apps.
+- The catalogue and the app pages show the app id, in place of the
+  download count.
 
 ### SPUNServer
 

@@ -127,10 +127,7 @@ export async function CatalogueRows({ rows }: { rows: CatalogueRow[] }) {
                   <i className="bi bi-dot" aria-hidden="true" />
                   <span data-testid="catalogue-date">{formatDay(app.releaseDate)}</span>
                 </span>
-                <span className="small text-body-secondary text-nowrap" title="Downloads">
-                  <i className="bi bi-download me-1" aria-hidden="true" />
-                  <span data-testid="catalogue-downloads">{app.downloads}</span>
-                </span>
+                <span className="font-monospace fw-medium" title="App ID" data-testid="catalogue-id">{app.id}</span>
               </span>
             </span>
           </Link>
