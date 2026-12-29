@@ -15,6 +15,8 @@ void updates_offer(void) {
 
     tm_blank(0, BUTTON_ROW, GUI_COLUMNS, ATTR_TEXT);
     if(modal_ask((const unsigned char *)"Updates", &line, 1, updateButtons, 2) == 0) {
+        // spun_update asks the server about each installed app before the first download
+        tm_text(1, STATUS_ROW, (const unsigned char *)"Loading", ATTR_TEXT);
         error = os_call(BANK_PACKAGES, (far_ptr_fn_t)spun_update, NULL);
         if(error) updateError = error;
     }
