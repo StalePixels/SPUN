@@ -112,7 +112,7 @@ export async function CatalogueRows({ rows }: { rows: CatalogueRow[] }) {
             </span>
             <span className="flex-grow-1">
               <span className="d-block">
-                <span className="fw-medium" data-testid="catalogue-title">{app.title}</span>
+                <span className="catalogue-title fw-medium" data-testid="catalogue-title">{app.title}</span>
                 <i className="bi bi-dot" aria-hidden="true" />
                 <span className="text-body-secondary" data-testid="catalogue-publisher">{app.username}</span>
               </span>

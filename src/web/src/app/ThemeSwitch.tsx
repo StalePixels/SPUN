@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import Dropdown from "react-bootstrap/Dropdown";
 import Nav from "react-bootstrap/Nav";
-import { findTheme, MODE_COOKIE, MODES, resolveMode, THEME_COOKIE, THEME_LINK_ID, themeHref, THEMES, type Mode, type Theme } from "@/themes";
+import { colourMode, findTheme, MODES, resolveMode, THEME_COOKIE, THEME_LINK_ID, themeHref, THEMES, type Mode, type Theme } from "@/themes";
 
 const prefersDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
@@ -19,13 +19,13 @@ function writeCookie(name: string, value: string) {
 // A string, so useSyncExternalStore sees the same snapshot until a choice changes it.
 function storedChoice() {
   const theme = findTheme(readCookie(THEME_COOKIE));
-  return `${theme.id} ${resolveMode(theme, readCookie(MODE_COOKIE))}`;
+  return `${theme.id} ${resolveMode(theme, readCookie(theme.modeCookie))}`;
 }
 
 function apply(theme: Theme, mode: Mode) {
-  const effective = mode === "auto" ? (prefersDark() ? "dark" : "light") : mode;
   document.documentElement.setAttribute("data-theme", theme.id);
-  document.documentElement.setAttribute("data-bs-theme", effective);
+  document.documentElement.setAttribute("data-mode", mode);
+  document.documentElement.setAttribute("data-bs-theme", colourMode(theme, mode, prefersDark()));
 }
 
 // Loads the new stylesheet beside the old one first, so the page is never unstyled.
@@ -75,7 +75,7 @@ export function ThemeSwitch() {
 
   const choose = async (theme: Theme, next: Mode) => {
     writeCookie(THEME_COOKIE, theme.id);
-    if (theme.modes.length > 1) writeCookie(MODE_COOKIE, next);
+    if (theme.modes.length > 1) writeCookie(theme.modeCookie, next);
     setShow(false);
     await swapStylesheet(themeHref(theme.id));
     apply(theme, next);

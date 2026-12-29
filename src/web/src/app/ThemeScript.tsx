@@ -1,8 +1,10 @@
 "use client";
 
-import { MODE_COOKIE, THEME_COOKIE, THEMES } from "@/themes";
+import { THEME_COOKIE, THEMES } from "@/themes";
 
-const THEME_MODES = JSON.stringify(Object.fromEntries(THEMES.map((theme) => [theme.id, theme.modes])));
+const THEME_MODES = JSON.stringify(
+  Object.fromEntries(THEMES.map(({ id, modes, modeCookie, colourMode }) => [id, { modes, modeCookie, colourMode }])),
+);
 
 // Runs before paint: for "auto" only the browser knows the system setting.
 const THEME_INIT_SCRIPT = `(function(){
@@ -14,19 +16,23 @@ const THEME_INIT_SCRIPT = `(function(){
     }
     var id = cookie('${THEME_COOKIE}');
     if (!Object.prototype.hasOwnProperty.call(themes, id)) id = '${THEMES[0].id}';
-    var modes = themes[id];
-    var mode = cookie('${MODE_COOKIE}');
+    var modes = themes[id].modes;
+    var mode = cookie(themes[id].modeCookie);
     if (modes.indexOf(mode) < 0) mode = modes.indexOf('auto') >= 0 ? 'auto' : modes[0];
-    if (mode === 'auto') {
+    var colour = themes[id].colourMode || mode;
+    if (colour === 'auto') {
       var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      mode = prefersDark ? 'dark' : 'light';
+      colour = prefersDark ? 'dark' : 'light';
     }
     var html = document.documentElement;
     if (html.getAttribute('data-theme') !== id) {
       html.setAttribute('data-theme', id);
     }
-    if (html.getAttribute('data-bs-theme') !== mode) {
-      html.setAttribute('data-bs-theme', mode);
+    if (html.getAttribute('data-mode') !== mode) {
+      html.setAttribute('data-mode', mode);
+    }
+    if (html.getAttribute('data-bs-theme') !== colour) {
+      html.setAttribute('data-bs-theme', colour);
     }
   } catch(_) {}
 })();`;

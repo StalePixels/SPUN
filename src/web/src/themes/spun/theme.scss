@@ -28,16 +28,19 @@ $link-hover-color-dark: #fff;
 $border-color-dark: #fff;
 
 $enable-rounded: false;
-$font-family-sans-serif: specp437, monospace;
-$font-family-monospace: specp437, monospace;
+$spun-pixel-font: specp437, monospace;
+$font-family-sans-serif: specp437-smooth, specp437, monospace;
+$font-family-monospace: $font-family-sans-serif;
+$headings-font-family: $spun-pixel-font;
+$input-btn-font-family: $spun-pixel-font;
 $headings-font-weight: 400;
-// A font pixel is 1x2 CSS pixels at 1rem. On a 1x screen only multiples of 1rem are sharp, on a 2x screen multiples of 0.5rem.
+// A specp437 pixel is 1x2 CSS pixels at 1rem. On a 1x screen only multiples of 1rem are sharp, on a 2x screen multiples of 0.5rem.
 $h1-font-size: 2rem;
 $h2-font-size: 1.5rem;
-$h3-font-size: 1rem;
-$h4-font-size: 1rem;
-$h5-font-size: 1rem;
-$h6-font-size: 1rem;
+$h3-font-size: 1.5rem;
+$h4-font-size: 1.5rem;
+$h5-font-size: 1.5rem;
+$h6-font-size: 1.5rem;
 
 $card-border-width: 2px;
 $card-border-color: #000;
@@ -55,6 +58,23 @@ $dropdown-border-color: #000;
   font-family: specp437;
   src: url("./specp437.woff2") format("woff2");
   font-display: swap;
+}
+
+// The running text: sharp at any size. It has no box-drawing characters.
+@font-face {
+  font-family: specp437-smooth;
+  src: url("./specp437-smooth.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --spun-text-size: 1.125rem;
+}
+
+[data-mode="crunchy"] {
+  --bs-font-sans-serif: #{$spun-pixel-font};
+  --bs-font-monospace: #{$spun-pixel-font};
+  --spun-text-size: 1rem;
 }
 
 // One band per character cell, as box_draw.c draws them: each leans one cell
@@ -97,8 +117,24 @@ $spun-bar-height: 2rem;
 }
 
 body {
-  // The font has one weight.
+  font-size: var(--spun-text-size);
+  // The fonts have one weight.
   font-synthesis: none;
+}
+
+.navbar,
+.nav,
+.badge,
+.card-header,
+.modal-header,
+.dropdown-menu {
+  font-family: $spun-pixel-font;
+}
+
+.navbar,
+.nav,
+.card-header {
+  font-size: 1rem;
 }
 
 code {
@@ -194,9 +230,12 @@ pre code {
   --bs-btn-close-filter: #{$btn-close-filter-dark};
 }
 
-// Bootstrap's smaller sizes are not sharp.
 .catalogue-row {
-  .small,
+  .small {
+    font-size: var(--spun-text-size);
+  }
+
+  // Bootstrap's smaller sizes are not sharp.
   .badge,
   .btn-sm {
     font-size: 1rem;
@@ -204,6 +243,10 @@ pre code {
 
   .badge {
     padding: 0.25rem 0.375rem;
+  }
+
+  .catalogue-title {
+    color: var(--bs-body-color);
   }
 }
 

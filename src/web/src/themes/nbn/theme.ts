@@ -5,4 +5,6 @@ export const nbn: Theme = {
   label: "NextBestNetwork",
   icon: "bi-circle-half",
   modes: ["light", "dark", "auto"],
+  // Same cookie as the other NextBestNetwork sites, so the mode follows the user there.
+  modeCookie: "NBN-theme",
 };

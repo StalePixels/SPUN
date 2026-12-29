@@ -8,7 +8,7 @@ import NavbarCollapse from "react-bootstrap/NavbarCollapse";
 import NavbarToggle from "react-bootstrap/NavbarToggle";
 import "bootstrap-icons/font/bootstrap-icons.min.css";
 import { currentUser, isAdmin } from "@/lib/session";
-import { findTheme, MODE_COOKIE, resolveMode, THEME_COOKIE, themeHref, THEME_LINK_ID } from "@/themes";
+import { colourMode, findTheme, resolveMode, THEME_COOKIE, themeHref, THEME_LINK_ID } from "@/themes";
 import { logIn, logOut } from "./actions";
 import { ThemeScript } from "./ThemeScript";
 import { ThemeSwitch } from "./ThemeSwitch";
@@ -22,13 +22,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const admin = user ? await isAdmin(user.id) : false;
   const jar = await cookies();
   const theme = findTheme(jar.get(THEME_COOKIE)?.value);
-  const mode = resolveMode(theme, jar.get(MODE_COOKIE)?.value);
+  const mode = resolveMode(theme, jar.get(theme.modeCookie)?.value);
   return (
     <html
       lang="en"
       data-scroll-behavior="smooth"
       data-theme={theme.id}
-      data-bs-theme={mode === "auto" ? "light" : mode}
+      data-mode={mode}
+      data-bs-theme={colourMode(theme, mode, false)}
       suppressHydrationWarning
     >
       <head>

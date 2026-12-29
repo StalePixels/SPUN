@@ -11,6 +11,8 @@
 - Publishers can give an app tags. Search finds them, also several at once:
   `#2 #rts`. Tags are also in the API and MCP.
 - Categories can have sub-categories.
+- The SPUN theme has two modes, Smooth and Crunchy. Crunchy has the pixel
+  font of the Next everywhere. Smooth has a smooth font for the text.
 
 ### SPUNServer
 

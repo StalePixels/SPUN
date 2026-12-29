@@ -51,8 +51,30 @@ test("SPUN is the default theme", async ({ page }) => {
   await page.context().clearCookies({ name: "SPUN-theme" });
   await page.goto("/");
   await expect(html(page)).toHaveAttribute("data-theme", "spun");
+  await expect(html(page)).toHaveAttribute("data-mode", "smooth");
   await expect(html(page)).toHaveAttribute("data-bs-theme", "dark");
   await expectStylesheet(page, "spun");
+});
+
+test("the SPUN theme's modes change the font of the text, stay after a reload and leave the NextBestNetwork mode", async ({
+  page,
+}) => {
+  const textFont = () => page.locator("body").evaluate((body) => getComputedStyle(body).fontFamily.split(",")[0]);
+  await page.goto("/");
+  await chooseMode(page, "light");
+  for (const [mode, font] of [["crunchy", "specp437"], ["smooth", "specp437-smooth"]]) {
+    await clickHydrated(page.getByTestId("theme-toggle"));
+    await page.getByTestId(`theme-spun-${mode}`).click();
+    await expect(html(page)).toHaveAttribute("data-mode", mode);
+    await expect(html(page)).toHaveAttribute("data-bs-theme", "dark");
+    expect(await textFont()).toBe(font);
+    expect(await cookie(page, "SPUN-mode")).toBe(mode);
+    expect(await cookie(page, "NBN-theme")).toBe("light");
+
+    await page.reload();
+    await expect(html(page)).toHaveAttribute("data-mode", mode);
+    expect(await textFont()).toBe(font);
+  }
 });
 
 test("the SPUN theme stays after a reload and keeps the NextBestNetwork mode", async ({ page }) => {
@@ -61,7 +83,7 @@ test("the SPUN theme stays after a reload and keeps the NextBestNetwork mode", a
   await chooseMode(page, "light");
   await expectStylesheet(page, "nbn");
   await clickHydrated(page.getByTestId("theme-toggle"));
-  await page.getByTestId("theme-spun").click();
+  await page.getByTestId("theme-spun-smooth").click();
   await expect(html(page)).toHaveAttribute("data-theme", "spun");
   await expect(html(page)).toHaveAttribute("data-bs-theme", "dark");
   expect(await cookie(page, "SPUN-theme")).toBe("spun");
