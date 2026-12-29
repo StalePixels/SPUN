@@ -3,12 +3,16 @@ COMMON ?= ../../vendor/NBNtools/clients/common
 UNZIP ?= ../unzip
 UNZIP_BANK ?= 33
 
-# A build named <name> (make NAME=<name> zip) reads its settings from .env.<name> (gitignored):
+# A build named <name> (make NAME=<name> zip) reads its settings from .env.<name> (gitignored; .env.example):
 #   DISPLAY_NAME  the name the user sees (default: NAME in capitals)
 #   SERVER, PORT  the default server
 #   UPDATE_ID     the app id of the build itself on that server, for the self-update (default: NAME)
 #   NBNID_CLIENT_ID  the client id of that server's CMS at NBN:ID (AUTH_NBN_ID). .spun signs it when it logs in
 #                 with the key of .nbnid. Without it the build never logs in
+#   NBNID_SERVER, NBNID_PORT, NBNID_SERVER_KEY, NBNID_QR_HOST  the pairing server, its public X25519 key in hex, and
+#                 the host in the address the user can type: SERVER, PORT, SERVER_KEY and QR_HOST of
+#                 ../nbnid/.env.example. Without NBNID_SERVER the browser has no "Log In". With it,
+#                 NBNID_CLIENT_ID and the other three are needed too
 #   THEME_COLOUR  the 8-bit colour that takes the place of the SPUN blue in PALETTE (default 0x02, the FoaK
 #                 blue). The CMS's web theme takes the same byte, as THEME_COLOUR in docker/.env
 #   PALETTE       the tilemap's paper and ink pairs, in 8-bit colour, for the ATTR_ values in gui/gui.h
@@ -20,10 +24,22 @@ SERVER ?= s1.zx.immo
 PORT ?= 48128
 UPDATE_ID ?= $(NAME)
 NBNID_CLIENT_ID ?=
+NBNID_SERVER ?=
+NBNID_PORT ?=
+NBNID_SERVER_KEY ?=
+NBNID_QR_HOST ?=
 THEME_COLOUR ?= 0x02
 PALETTE ?= $(THEME_COLOUR),0xFF,$(THEME_COLOUR),0xFC,0xFF,$(THEME_COLOUR),0xFF,0xE0,0xE3,0xE3,0xFF,0x00,0x49,0x92
 SELF_REPAIR ?= $(if $(filter spun,$(NAME)),1,0)
 REPAIR_DEFINE := $(if $(filter 1,$(SELF_REPAIR)),-DSPUN_SELF_REPAIR)
+
+# The pairing, which .nbnid builds from too. Its messages are in main memory, where NextZXOS and the GUI read them
+ifneq ($(NBNID_SERVER),)
+PAIR_DEFINES := -DSPUN_PAIR '-DNBNID_SERVER="$(NBNID_SERVER)"' '-DNBNID_PORT="$(NBNID_PORT)"' \
+	'-DNBNID_SERVER_KEY=$(shell echo '$(NBNID_SERVER_KEY)' | sed 's/../0x&,/g')' '-DNBNID_QR_HOST="$(NBNID_QR_HOST)"'
+PAIR_LST := BANK_login/pair.lst
+PAIR_ERRORS := ../pair/errors.c
+endif
 
 # A build for a server given on the command line goes to BUILD-dev, so it never overwrites the release build
 ifeq ($(filter command line,$(origin SERVER) $(origin PORT)),)
@@ -60,7 +76,7 @@ Z88DK_RUN = docker run --rm --user $(shell id -u):$(shell id -g) -e HOME=/tmp -v
 ZOPT ?= --max-allocs-per-node200000
 CC=$(call Z88DK_RUN,$(CURDIR)) zcc
 CCFLAGS=+zxn -vn -startup=$(CRT) -clib=sdcc_iy -SO3 $(ZOPT) --opt-code-size -pragma-include:$(CURDIR)/zpragma.inc '-DSPUN_VERSION="$(VERSION)"' '-DSPUN_NAME="$(NAME)"' \
-	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' '-DSPUN_PALETTE=$(PALETTE)' '-DSPUN_NBNID_CLIENT_ID="$(NBNID_CLIENT_ID)"' $(REPAIR_DEFINE)
+	'-DSPUN_DISPLAY="$(DISPLAY_NAME)"' '-DSPUN_UPDATE_ID="$(UPDATE_ID)"' '-DSPUN_PALETTE=$(PALETTE)' '-DSPUN_NBNID_CLIENT_ID="$(NBNID_CLIENT_ID)"' $(REPAIR_DEFINE) $(PAIR_DEFINES)
 LDFLAGS=-m
 # Main ends below the stack, which starts at $BFD8 (zpragma.inc) with 1K reserved;
 # above it are the mouse variables and the IM2 table (gui/isr.asm).
@@ -98,7 +114,7 @@ dirs:
 # make compiles a bank again only when a file it is built from is newer than its object.
 # Any header, the build settings or this Makefile make every bank compile again
 lst_files = $(1) $(addprefix $(dir $(1)),$(shell cat $(1)))
-HEADERS := $(wildcard *.h */*.h $(COMMON)/*.h $(UNZIP)/*.h ../crypto/*.h ../keyfile/*.h)
+HEADERS := $(wildcard *.h */*.h $(COMMON)/*.h $(UNZIP)/*.h ../crypto/*.h ../keyfile/*.h ../pair/*.h)
 DEPS := $(HEADERS) zpragma.inc ../VERSION Makefile $(wildcard .env.$(NAME))
 
 # BANK_PACKAGES
@@ -116,19 +132,33 @@ $(TMP_DIR)/BANK_deps.o: $(call lst_files,BANK_deps/deps.lst) $(DEPS) | dirs
 		@BANK_deps/deps.lst -o$@
 
 # BANK_GUI: the GUI's own code, the modal boxes and the network code. The NBNtools code's BSS (nbnBuff)
-# stays in main, where main and every bank reach it
+# stays in main, where main and every bank reach it, and so do its UART and AT commands (spun.lst)
 $(TMP_DIR)/BANK_gui.o: $(call lst_files,BANK_gui/gui.lst) $(call lst_files,BANK_ui/ui.lst) $(DEPS) | dirs
 	$(CC) $(CCFLAGS) -c \
 		--codesegBANK_44 --constsegBANK_44 \
 		--datasegBANK_44 --bsssegBANK_44   \
 		@BANK_gui/gui.lst @BANK_ui/ui.lst -o$@
 
-# BANK_SCREEN: the screen set-up (layers, font, NextZXOS's back), the splash and the login
-$(TMP_DIR)/BANK_screen.o: $(call lst_files,BANK_screen/screen.lst) $(call lst_files,BANK_login/login.lst) BANK_screen/specp437_128-255.bin $(DEPS) | dirs
+# BANK_SCREEN: the screen set-up (layers, font, NextZXOS's back) and the splash
+$(TMP_DIR)/BANK_screen.o: $(call lst_files,BANK_screen/screen.lst) BANK_screen/specp437_128-255.bin $(DEPS) | dirs
 	$(CC) $(CCFLAGS) -c \
 		--codesegBANK_41 --constsegBANK_41 \
 		--datasegBANK_41 --bsssegBANK_41   \
-		@BANK_screen/screen.lst @BANK_login/login.lst -o$@
+		@BANK_screen/screen.lst -o$@
+
+# BANK_LOGIN: the login, the pairing and their crypto
+$(TMP_DIR)/BANK_login.o: $(call lst_files,BANK_login/login.lst) $(if $(PAIR_LST),$(call lst_files,$(PAIR_LST))) $(DEPS) | dirs pairing
+	$(CC) $(CCFLAGS) -c \
+		--codesegBANK_40 --constsegBANK_40 \
+		--datasegBANK_40 --bsssegBANK_40   \
+		@BANK_login/login.lst $(addprefix @,$(PAIR_LST)) -o$@
+
+pairing:
+ifneq ($(NBNID_SERVER),)
+	@echo '$(NBNID_SERVER_KEY)' | grep -Eq '^[0-9a-f]{64}$$' || { echo 'NBNID_SERVER_KEY must be 64 lower-case hex digits' >&2; exit 1; }
+	@echo '$(NBNID_QR_HOST)' | grep -Eq '^.{1,24}$$' || { echo 'NBNID_QR_HOST must be 1 to 24 characters, to fit on a line with the slug' >&2; exit 1; }
+	@[ -n '$(NBNID_PORT)' ] && [ -n '$(NBNID_CLIENT_ID)' ] || { echo 'NBNID_SERVER needs NBNID_PORT and NBNID_CLIENT_ID' >&2; exit 1; }
+endif
 
 $(TMP_DIR)/BANK_net.o: $(call lst_files,BANK_net/net.lst) $(DEPS) | dirs
 	$(CC) $(CCFLAGS) -c \
@@ -158,10 +188,11 @@ bank_44: $(TMP_DIR)/BANK_gui.o $(TMP_DIR)/BANK_net.o $(TMP_DIR)/BANK_net_nbn.o
 bank_43: $(TMP_DIR)/BANK_sprites.o
 bank_42: $(TMP_DIR)/BANK_app.o
 bank_41: $(TMP_DIR)/BANK_screen.o
+bank_40: $(TMP_DIR)/BANK_login.o
 
-banks: bank_46 bank_45 bank_44 bank_43 bank_42 bank_41
+banks: bank_46 bank_45 bank_44 bank_43 bank_42 bank_41 bank_40
 
-BANK_OBJS := $(addprefix $(TMP_DIR)/BANK_,net.o net_nbn.o packages.o deps.o gui.o screen.o sprites.o app.o)
+BANK_OBJS := $(addprefix $(TMP_DIR)/BANK_,net.o net_nbn.o packages.o deps.o gui.o screen.o sprites.o app.o login.o)
 
 # Run inside $(UNZIP): INCLUDE resolves from the current directory
 $(UNZIP)/inflate_PAGEA.bin $(UNZIP)/inflate_PAGEC.bin: $(UNZIP)/inflate.asm $(UNZIP)/inflate_job.inc
@@ -180,9 +211,9 @@ $(TMP_DIR)/help.asm: help.asm Makefile | dirs
 	sed 's|"help.txt"|"$(abspath $(TMP_DIR))/help.txt"|' $< > $@
 
 # Main: the server and port are compiled in here only
-$(TMP_DIR)/main.o: $(call lst_files,spun.lst) $(addprefix $(TMP_DIR)/,help.txt help.asm spun_messages.asm) \
+$(TMP_DIR)/main.o: $(call lst_files,spun.lst) $(PAIR_ERRORS) $(addprefix $(TMP_DIR)/,help.txt help.asm spun_messages.asm) \
 		$(UNZIP)/inflate_PAGEA.bin $(UNZIP)/inflate_PAGEC.bin $(UNZIP)/inflate_job.inc $(DEPS) | dirs
-	$(CC) $(CCFLAGS) $(DEFINES) -c @spun.lst $(TMP_DIR)/spun_messages.asm $(TMP_DIR)/help.asm -o$@
+	$(CC) $(CCFLAGS) $(DEFINES) -c @spun.lst $(PAIR_ERRORS) $(TMP_DIR)/spun_messages.asm $(TMP_DIR)/help.asm -o$@
 
 # appmake names a dot command from the first 8 characters of -o, in capitals, so the link runs inside TMP_DIR
 $(BUILD_DIR)/$(NAME): $(TMP_DIR)/main.o $(BANK_OBJS) | dirs
@@ -236,4 +267,4 @@ $(POSIX_DIR)/help.c: help.txt $(NAMED_DEPS)
 
 .DELETE_ON_ERROR:
 
-.PHONY: all clean dirs banks bank_46 bank_45 bank_44 bank_43 bank_42 dotn binaries spunzip zip posix
+.PHONY: all clean dirs banks bank_46 bank_45 bank_44 bank_43 bank_42 bank_41 bank_40 pairing dotn binaries spunzip zip posix

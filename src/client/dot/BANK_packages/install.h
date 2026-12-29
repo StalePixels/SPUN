@@ -7,6 +7,7 @@ extern unsigned char selfApp[7];
 // The app comes from My Apps, not from a name the user typed, so its name shows with -q too
 extern bool offering;
 
+unsigned char ask(const char *keys);
 void print_error(unsigned char *text) __z88dk_fastcall;
 unsigned char install(char *id, bool yes);
 unsigned char *dir_make(void);

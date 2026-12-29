@@ -1,0 +1,12 @@
+login_pair.c
+../../keyfile/keyfile_write.c
+../../crypto/derive.c
+../../crypto/x25519.c
+../../crypto/fe_mul_byte.asm
+../../pair/pair.c
+../../pair/protocol.c
+../../pair/link.c
+../../pair/clock.c
+../../pair/entropy.c
+../../pair/screen.c
+../../pair/keys.c

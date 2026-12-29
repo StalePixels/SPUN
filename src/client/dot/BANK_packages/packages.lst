@@ -6,4 +6,5 @@ gui_install.c
 updates_count.c
 rows_installed.c
 myapps.c
+apps_start.c
 ../../unzip/unzip.c

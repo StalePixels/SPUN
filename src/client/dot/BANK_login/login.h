@@ -3,5 +3,6 @@
 
 unsigned char *login_key(void);
 unsigned char *login(void);
+unsigned char *login_pair(void);
 
 #endif

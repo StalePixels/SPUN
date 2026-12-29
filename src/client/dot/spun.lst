@@ -39,6 +39,9 @@ gui/gui_open.c
 gui/gui_close.c
 gui/spun_gui.c
 ../../vendor/NBNtools/clients/common/messages.asm
+../../vendor/NBNtools/clients/common/util.c
+../../vendor/NBNtools/clients/common/uart.c
+../../vendor/NBNtools/clients/common/net.c
 ../../vendor/NBNtools/clients/common/nbn_pages.c
 ../unzip/unzip_pages.c
 ../unzip/unzip_stub.asm

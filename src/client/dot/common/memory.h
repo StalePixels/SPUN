@@ -10,12 +10,11 @@
 #define BANK_SPRITES    (43<<1)
 #define BANK_APP        (42<<1)
 #define BANK_SCREEN     (41<<1)
+#define BANK_LOGIN      (40<<1)
 
 // The GUI, UI and network code share one bank
 #define BANK_UI         BANK_GUI
 #define BANK_NET        BANK_GUI
-// So do the screen set-up and the login
-#define BANK_LOGIN      BANK_SCREEN
 
 // zsdcc misreads a function pointer type written inside a cast, so casts use these names
 typedef void *(*far_fn_t)(void);

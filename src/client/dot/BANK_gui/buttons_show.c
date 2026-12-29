@@ -19,6 +19,10 @@ void buttons_show(void) {
     if(categoriesShown) buttonsLive |= 1 << ACTION_BACK;
     else buttonsLive |= (1 << ACTION_SEARCH) | (1 << ACTION_CATEGORY) | (1 << ACTION_HELP) | (1 << ACTION_QUIT);
     if(queueCount && !categoriesShown) buttonsLive |= 1 << ACTION_QUEUE;
+#ifdef SPUN_PAIR
+    if(!loggedIn && !categoriesShown) buttonsLive |= 1 << ACTION_LOGIN;
+#endif
+    login_draw(!categoriesShown);
     tm_blank(0, BUTTON_ROW, GUI_COLUMNS, ATTR_TEXT);
     for(index = 0; index != pageButtonCount; index++) {
         button_draw(&pageButtons[index]);
@@ -31,11 +35,17 @@ void buttons_show(void) {
 uint8_t buttons_key(unsigned char key) __z88dk_fastcall {
     uint8_t action = button_key(pageButtons, pageButtonCount, key);
 
+#ifdef SPUN_PAIR
+    if(action == ACTION_NONE) action = button_key(&loginButton, 1, key);
+#endif
     return action != ACTION_NONE && (buttonsLive & (1 << action)) ? action : ACTION_NONE;
 }
 
 uint8_t buttons_click(void) {
     uint8_t action = button_at(pageButtons, pageButtonCount);
 
+#ifdef SPUN_PAIR
+    if(action == ACTION_NONE) action = button_at(&loginButton, 1);
+#endif
     return action != ACTION_NONE && (buttonsLive & (1 << action)) ? action : ACTION_NONE;
 }

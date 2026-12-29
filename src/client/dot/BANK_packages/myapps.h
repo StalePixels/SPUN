@@ -3,6 +3,7 @@
 
 unsigned char *apps_login(void);
 unsigned char *apps_sync(void);
+unsigned char *apps_start(void);
 void app_add(char *id) __z88dk_fastcall;
 unsigned char *app_stops(char *id);
 unsigned char *app_stop(char *id);

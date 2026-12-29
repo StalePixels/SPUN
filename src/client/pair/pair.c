@@ -6,9 +6,9 @@
 #include "../crypto/x25519.h"
 #include "clock.h"
 #include "entropy.h"
+#include "errors.h"
 #include "keys.h"
 #include "link.h"
-#include "messages.h"
 #include "pair.h"
 #include "protocol.h"
 #include "screen.h"
@@ -25,6 +25,8 @@ static uint8_t shared[X25519_SIZE];
 static struct pairing pairing;
 static struct qr qr;
 static uint16_t steps;
+// WORKAROUND(z88dk bank-static-local-init): plain is a static inside talk(), which gets no bytes in a bank
+static char nonce_text[13 + NONCE_HEX + 1] = "NBNID1 nbnid ";
 
 static bool step_shown(void) {
     bar_set(++steps, 2 * X25519_STEPS);
@@ -79,7 +81,6 @@ static void qr_show(void) {
 }
 
 static const char *talk(struct keyfile *file) {
-    static char nonce_text[13 + NONCE_HEX + 1] = "NBNID1 nbnid ";
     uint8_t mac[SHA256_SIZE];
     const char *error;
     char *line;
@@ -99,7 +100,7 @@ static const char *talk(struct keyfile *file) {
     return reply_ok(line, file->display) ? NULL : err_bad_reply;
 }
 
-int pair(struct keyfile *file) {
+int pair(struct keyfile *file, char *text) {
     const char *error;
 
     screen_open();
@@ -118,7 +119,7 @@ int pair(struct keyfile *file) {
     }
     pair_forget();
     screen_close();
-    return error ? (int)error : keyfile_write(file);
+    return error ? (int)error : keyfile_write(file, text);
 }
 
 void pair_forget(void) {

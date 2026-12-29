@@ -71,6 +71,8 @@ extern uint8_t dependsCount;
 extern uint32_t minCore;
 // The overwrite answer "All" holds for the rest of a get, an install in the browser, or an update run
 extern bool overwriteAll;
+// "Auto" installs the missing apps: no confirmations, and existing files are overwritten
+extern bool savedAuto;
 // Set when a dependency is not on SPUN; the browser shows it after the install or the update
 extern unsigned char *depWarning;
 // Where a new dependency with no suggested directory goes: the directory of the app that names it

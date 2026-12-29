@@ -1,7 +1,6 @@
 #include "../common/spun.h"
 #include "../gui/gui.h"
 #include "../BANK_net/net.h"
-#include "../BANK_app/app.h"
 #include "run.h"
 
 // The quit key is let go before NextZXOS gets the keyboard back, so that it does not see it.
@@ -17,14 +16,7 @@ void gui_run(void) {
     categoriesShown = false;
     page = 1;
     listSel = 0;
-    if(updateCount) updates_offer();
-    if(missingCount) {
-        _far(BANK_APP, (far_fn_t)missing_offer);
-        gui_draw();
-    }
-    page_show();
-    if(updateError) message_show(updateError);
-    if(loginError) message_show(loginError);
+    offers_run();
 
     while(action != ACTION_QUIT) {
         if(pending) {
@@ -66,6 +58,11 @@ void gui_run(void) {
             case ACTION_QUEUE:
                 queue_open(false);
                 break;
+#ifdef SPUN_PAIR
+            case ACTION_LOGIN:
+                login_open();
+                break;
+#endif
         }
         if(action == ACTION_QUIT && queueCount && !quit_ask()) action = ACTION_NONE;
     }

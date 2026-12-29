@@ -10,6 +10,7 @@ BUILD_DIR := BUILD-$(NAME)
 TMP_DIR := TMP-$(NAME)
 CRYPTO_DIR := ../crypto
 KEYFILE_DIR := ../keyfile
+PAIR_DIR := ../pair
 COMMON := ../../vendor/NBNtools/clients/common
 # The container sees all of src, as the sources are in several of its directories
 SRC_ROOT := $(abspath ../..)
@@ -25,15 +26,15 @@ CCFLAGS = +zxn -vn -startup=30 $(CLIB) -pragma-include:$(CURDIR)/zpragma.inc \
 	'-DNBNID_SERVER_KEY=$(KEY_BYTES)' '-DNBNID_QR_HOST="$(QR_HOST)"'
 
 CRYPTO := $(wildcard $(CRYPTO_DIR)/*.c) $(wildcard $(CRYPTO_DIR)/*.asm)
-CLIENT := $(wildcard *.c) $(wildcard $(KEYFILE_DIR)/*.c)
+CLIENT := $(wildcard *.c) $(wildcard $(PAIR_DIR)/*.c) $(wildcard $(KEYFILE_DIR)/*.c)
 NBNTOOLS := $(addprefix $(COMMON)/,util.c uart.c net.c messages.asm)
 SRC := $(CRYPTO) $(CLIENT) $(NBNTOOLS)
 OBJ := $(addprefix $(TMP_DIR)/,$(addsuffix .o,$(notdir $(SRC))))
-HEADERS := $(wildcard *.h $(CRYPTO_DIR)/*.h $(KEYFILE_DIR)/*.h $(COMMON)/*.h)
+HEADERS := $(wildcard *.h $(CRYPTO_DIR)/*.h $(KEYFILE_DIR)/*.h $(PAIR_DIR)/*.h $(COMMON)/*.h)
 
 all: $(BUILD_DIR)/nbnid
 
-vpath %.c $(CRYPTO_DIR) $(KEYFILE_DIR) $(COMMON)
+vpath %.c $(CRYPTO_DIR) $(KEYFILE_DIR) $(PAIR_DIR) $(COMMON)
 vpath %.asm $(CRYPTO_DIR) $(COMMON)
 
 settings:

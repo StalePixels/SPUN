@@ -28,6 +28,7 @@
 #define ACTION_OPEN     6
 #define ACTION_BACK     7
 #define ACTION_QUEUE    8
+#define ACTION_LOGIN    9
 
 extern const struct gui_button listButtons[];
 extern const uint8_t listButtonCount;
@@ -55,6 +56,8 @@ uint8_t list_key(unsigned char key) __z88dk_fastcall;
 uint8_t list_click(void);
 bool app_open(void);
 void updates_offer(void);
+void offers_run(void);
+void login_open(void);
 void queue_open(bool install);
 bool quit_ask(void);
 

@@ -1,0 +1,45 @@
+# The browser pairs, through the proxy of myapps-test.py (@PORT@), with a key
+# on the card that NBN:ID refuses. I ignores the update of myo001. A click on
+# Log In shows the QR code; the pairing server approves 3 s later. Then the
+# update again and Auto for mym001, as after a login at start. The second .spun logs in with the new key
+# by itself, and .nbnid reads it.
+put @SPUN@ /dot/SPUN
+put @NBNID@ /dot/NBNID
+put @CAT@ /sys/spun.cat
+@KEY@
+autostart .spun -p @PORT@ -q
+autostart .spun -p @PORT@ -q
+autostart .nbnid
+autostart PRINT "SPUNPAIRDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 116
+noreset 7.5
+keytiming 0.15
+mouse 2 move 128 128
+@TEXT 17 15 12 11 1 installed app has an update.
+@LOGIN 17 dim
+key 17.5 i
+@TEXT 20.5 25 1 2 Session expired - please run .nbnid pair to log in again
+@BUTTONS 20.5 schq
+@LOGIN 20.5 live
+@GOTO 21 304 12
+@CLICK 22
+screen 35 Making key
+screen 35 BREAK Cancel
+dump 57 0x4000 6912 qr
+screen 57 QR.XAL.IO/
+@TEXT 66 15 12 11 1 installed app has an update.
+@LOGIN 66 in
+key 67 u
+@TEXT 75 15 12 11 Install saved apps from server?
+key 76 a
+@BUTTONS 86 schq
+@LOGIN 86 in
+@NOULA 86
+key 87 q
+@BUTTONS 104 schq
+@LOGIN 104 in
+key 105 q
+snap 17 20.5 35 57 60 63 66 71 75 80 86 95 104 109 115
+screen 115 User Test User
+screen 115 SPUNPAIRDONE

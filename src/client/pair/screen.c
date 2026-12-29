@@ -8,7 +8,8 @@
 #define PIXELS ((uint8_t *)0x4000)
 #define ATTRS ((uint8_t *)0x5800)
 #define SCREEN_BYTES 6912
-#define KEPT ((uint8_t *)0xE000)
+// Through MMU3, as this code can be in a bank at $C000
+#define KEPT ((uint8_t *)0x6000)
 #define BLACK_ON_WHITE 0x78
 
 #define REG_ULA_SCROLL_X 0x26
@@ -36,11 +37,11 @@ static uint8_t layers, palette, ula_x, ula_y, ula, display, tilemap;
 static uint8_t bar_shown;
 
 static void screen_copy(uint8_t *to, const uint8_t *from) {
-    uint8_t top = ZXN_READ_REG(REG_MMU7);
+    uint8_t mmu3 = ZXN_READ_REG(REG_MMU3);
 
-    ZXN_WRITE_MMU7(_z_extra_table[0]);
+    ZXN_WRITE_MMU3(_z_extra_table[0]);
     memcpy(to, from, SCREEN_BYTES);
-    ZXN_WRITE_MMU7(top);
+    ZXN_WRITE_MMU3(mmu3);
 }
 
 // NextZXOS can show its command line on another layer or in another ULA mode

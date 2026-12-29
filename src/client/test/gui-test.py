@@ -25,7 +25,10 @@ rows   copies the scenario and expands each line "@ROWS T COMMAND": it sends
        ROW and COL, with attribute ATTR (a number), for example a line of a
        modal box (BANK_ui/modal_run.c). A line "@MODAL T LINES TITLE
        LABEL:KEY:INK..." becomes a "dump" at T of $4000-$5FFF: the ULA screen
-       and the font. INK is the Spectrum colour number of the shortcut letter. A line "@NOULA T" becomes a "dump" at T of the ULA screen.
+       and the font. INK is the Spectrum colour number of the shortcut letter. In TITLE, "_" is a space. A line "@NOULA T" becomes a "dump" at T of the ULA screen.
+       A line "@LOGIN T STATE" checks the right-hand end of the title bar: "live"
+       or "dim" for the Log In button, "in" for the text Logged In, "none" for
+       nothing.
 
        "SPCAT SLUG PAGE [TEXT]" works as a COMMAND too, with the category's name
        in the status line. A line "@CATS T [SEL [PAGE]]" checks the category
@@ -410,6 +413,20 @@ def list_buttons(t, live, picker=False):
     return expect_line(t, BUTTON_ROW, screen.rows[BUTTON_ROW][:56])
 
 
+def login_cells(state):
+    """The right-hand end of the title bar (gui/title_draw.c), from column 70."""
+    cells = [(0x20, ATTR_BAR)] * 10
+    if state == 'in':
+        cells = [(ord(c), ATTR_BAR) for c in 'Logged In ']
+    elif state in ('live', 'dim'):
+        cells[2:] = [(ord(c), ATTR_BAR if state == 'live' else ATTR_BAR_DIM) for c in ' Log In ']
+        if state == 'live':
+            cells[3] = (ord('L'), ATTR_BAR_KEY)
+    elif state != 'none':
+        raise SystemExit(f'@LOGIN {state}?')
+    return cells
+
+
 def row_cells(texts, attr=ATTR_TEXT):
     cells = [(0x20, ATTR_TEXT)] * COLUMNS
     for col, text in texts:
@@ -564,6 +581,11 @@ def expand(host, port):
             live = ''.join(r for r in rest if r != 'picker')
             print(f'# buttons live: {live}' + (' (picker)' if picker else ''))
             print(list_buttons(t, live, picker))
+        elif line.startswith('@LOGIN '):
+            _, t, state = line.split()
+            offset = (TITLE_ROW * COLUMNS + 70 - MARKER_CELL) * 2
+            print(f'# title bar: {state}')
+            print(f'expect {t} {MARKER} {offset} ' + ' '.join(f'{c:02x} {a:02x}' for c, a in login_cells(state)))
         elif line.startswith('@GOTO '):
             _, t, x, y = line.split()
             print(f'# pointer to {x},{y}')
@@ -886,6 +908,7 @@ def ula(scenario, rundir):
             label = 'the ULA screen all 0'
         else:
             count, title, *buttons = what.split()
+            title = title.replace('_', ' ')
             font = data[0x1C00:0x2000]
             want = modal_screen(int(count), title, [tuple(b.split(':')) for b in buttons], font)
             label = f'the box "{title}" with {count} lines and {" ".join(buttons)}, and nothing else'

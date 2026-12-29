@@ -9,6 +9,7 @@ writes each command line of the client and each error of the server, after
   pass  nothing else
   old   a SPUNServer from before 1.0: it answers each 1.0 command itself with
         BadCommand_ERROR, and closes the connection at the third
+  once  takes one connection, and refuses every later one
   drop  closes the first connection after the last block of the first zip,
         which the client has acknowledged. The ESP then opens a new one
 """
@@ -97,9 +98,12 @@ def main(listen, host, port, mode, log_path):
     while True:
         client, _ = server.accept()
         serve(client)
+        if mode == 'once':
+            server.close()
+            threading.Event().wait()
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 6 or sys.argv[4] not in ('pass', 'old', 'drop'):
+    if len(sys.argv) != 6 or sys.argv[4] not in ('pass', 'old', 'drop', 'once'):
         raise SystemExit(__doc__)
     main(int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5])

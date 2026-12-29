@@ -40,6 +40,7 @@ unsigned char *updateError;
 uint8_t dependsCount;
 uint32_t minCore;
 bool overwriteAll;
+bool savedAuto;
 unsigned char *depWarning;
 unsigned char parentDir[256];
 bool loggedIn;

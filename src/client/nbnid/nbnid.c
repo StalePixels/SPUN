@@ -5,15 +5,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <z80.h>
 
 #include "../../vendor/NBNtools/clients/common/uart.h"
 #include "../crypto/hex.h"
 #include "../keyfile/keyfile.h"
-#include "keys.h"
-#include "link.h"
+#include "../pair/errors.h"
+#include "../pair/keys.h"
+#include "../pair/link.h"
+#include "../pair/pair.h"
+#include "../pair/screen.h"
 #include "messages.h"
-#include "pair.h"
-#include "screen.h"
 
 #define UART_SELECT_BITS 0x40
 #define FLAGS_NEW_KEY 0x20
@@ -62,13 +64,21 @@ static void show(void) {
 }
 
 static int pair_and_show(void) {
-    int error = pair(&file);
+    int error = pair(&file, text);
 
     if(!error) {
         printf("Paired\n");
         show();
     }
     return error;
+}
+
+static bool ask_yes(void) {
+    keys_settle();
+    for(;;) {
+        if(break_down() || !(z80_inp(0x7FFE) & 8)) return false;
+        if(!(z80_inp(0xDFFE) & 16)) return true;
+    }
 }
 
 static int remove_key(uint8_t found) {

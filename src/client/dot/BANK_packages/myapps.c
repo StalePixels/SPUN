@@ -130,13 +130,21 @@ unsigned char *missing_next(unsigned char *id) {
 unsigned char *spun_missing(void) {
     unsigned char id[7];
     unsigned char *error;
+    unsigned char answer;
 
+    if(!missing_next(id)) return NULL;
+    printf("Install saved apps from server? (y/n/a) ");
+    // At the end of the input ask gives the last key
+    answer = ask("yan");
+    if(answer == 'n') return NULL;
+
+    savedAuto = answer == 'a';
     offering = true;
-    while(missing_next(id)) {
+    do {
         if(!(error = spun_get(id))) continue;
         printf("%s ", id);
         print_error(error);
-    }
+    } while(missing_next(id));
     getInstalled = false;
     return NULL;
 }

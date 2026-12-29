@@ -8,6 +8,7 @@
 void buttons_draw(uint8_t count) __z88dk_fastcall {
     uint8_t index;
 
+    login_draw(false);
     tm_blank(0, BUTTON_ROW, GUI_COLUMNS, ATTR_TEXT);
     for(index = 0; index != count; index++) button_draw(&appButtons[index]);
 }

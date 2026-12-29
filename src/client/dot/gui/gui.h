@@ -111,6 +111,9 @@ extern uint16_t updateCount;
 extern uint8_t installCase;
 // The apps that wait in the install queue (BANK_app/queue.c)
 extern uint8_t queueCount;
+// NextZXOS's text of a card error, for message_show
+extern unsigned char cardError[33];
+extern const struct gui_button loginButton;
 
 void im2_save(void);
 void im2_on(void);
@@ -136,6 +139,7 @@ uint8_t button_at(const struct gui_button *table, uint8_t count);
 uint8_t button_key(const struct gui_button *table, uint8_t count, unsigned char key);
 void message_show(unsigned char *message) __z88dk_fastcall;
 void title_draw(void);
+void login_draw(bool live) __z88dk_fastcall;
 uint8_t modal_ask(const unsigned char *title, unsigned char **lines, uint8_t lineCount, const struct modal_button *buttons, uint8_t count);
 void tm_cut(uint8_t col, uint8_t row, unsigned char *text, uint8_t width, uint8_t attr);
 

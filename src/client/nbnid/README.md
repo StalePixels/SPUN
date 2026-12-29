@@ -32,7 +32,7 @@ Fill in `.env.nbnid` before `make`. The dot command is `BUILD-nbnid/nbnid`; copy
 
 `SERVER_KEY` is the server's public X25519 key, and it is built into the program. The Next trusts the server that holds the private half. A new server key needs a new build.
 
-`.nbnid` and `.spun` build from the same `src/client/crypto` and `src/client/keyfile`. The network code is NBNtools, in `src/vendor/NBNtools`.
+`.nbnid` and `.spun` build from the same `src/client/crypto`, `src/client/keyfile` and `src/client/pair`. The last has the pairing, its protocol, the connection and the screen. `.nbnid` needs nothing from `.spun`. The network code is NBNtools, in `src/vendor/NBNtools`.
 
 ## Protocol
 

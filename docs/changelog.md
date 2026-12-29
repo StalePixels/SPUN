@@ -18,13 +18,17 @@
 ### `.spun`
 
 - Logs in with the key of `.nbnid`, when the Next has one.
+- Log In on the browser's title bar pairs the Next with your account and
+  logs in.
 - Installing an app adds it to My Apps. Installed apps are added too.
-- Asks to install the apps in My Apps that are not on this Next.
+- Asks to install the apps in My Apps that are not on this Next: Yes
+  with the questions of each app, No, or Auto for all without questions.
 - Stops updates of an app: Stop, in Advanced on its page.
 - Install queue: Queue on an app's page adds it, and Queue on the list
   installs all of them.
 - Fixed updates and reinstalls that stopped with an error when the app's
   install directory was missing. The directory is made again.
+- The key hints on an app's page are hidden during an install.
 
 ## 0.9.9 - 20261225
 

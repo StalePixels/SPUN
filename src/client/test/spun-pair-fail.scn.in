@@ -1,0 +1,37 @@
+# The browser, through the proxy of myapps-test.py (@PORT@), with a key on the
+# card that NBN:ID refuses. Key L pairs, and the pairing or the login after it fails; mame-pair.sh
+# runs it for each way, with its BREAK (@BREAK@) and its message (@MESSAGE@).
+# The list comes back with the message. Then the search, the page of the app it
+# finds and its install use the link to SPUN again. BASIC prints FLAGS bit 5:
+# no key of the pairing waits for it.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+@KEY@
+autostart .spun -p @PORT@ -q
+autostart PRINT "KEY";% PEEK 23611 & 32
+autostart PRINT "SPUNPAIRDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 108
+noreset 7.5
+keytiming 0.15
+@LOGIN 18 live
+key 19 l
+@BREAK@
+@TEXT 75 25 1 2 @MESSAGE@
+@BUTTONS 75 schq
+@LOGIN 75 live
+@NOULA 75
+key 76 s
+key 77 Myapps Missing
+key 82 {ENTER}
+key 85 {ENTER}
+@LOGIN 89 dim
+key 90 i
+@TEXT 92.5 14 12 11 Install Myapps Missing 1.0 to:
+key 93 y
+@TEXT 101 25 1 0 Installed to C:/apps/myapps/mym001
+@LOGIN 101 dim
+key 102 q
+snap 18 21 30 55 58 65 75 84 89 92.5 97 101 107
+screen 107 KEY0
+screen 107 SPUNPAIRDONE

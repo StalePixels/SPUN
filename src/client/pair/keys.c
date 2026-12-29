@@ -24,11 +24,3 @@ bool keys_settle(void) {
     }
     return go;
 }
-
-bool ask_yes(void) {
-    keys_settle();
-    for(;;) {
-        if(break_down() || !(z80_inp(0x7FFE) & 8)) return false;
-        if(!(z80_inp(0xDFFE) & 16)) return true;
-    }
-}

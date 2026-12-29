@@ -1,0 +1,19 @@
+# As spun-pair-fail.scn.in with a BREAK, but SPUN's server takes no second
+# connection (myapps-test.py once, @PORT@): .spun ends with an error, as it
+# does with no server at start. ON ERROR keeps the autoexec running and prints
+# SPUNERR. It has no noreset, for the reason in spun-drop.scn.in.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+@KEY@
+autostart PRINT "SPUNBEFORE"
+autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NEXT i
+autostart .spun -p @PORT@ -q
+autostart PRINT "SPUNNOERROR"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+seconds 50
+keytiming 0.15
+key 19 l
+key 28 {BREAK}
+snap 18 27 32 49
+screen 49 SPUNBEFORE
+screen 49 SPUNERR 255 40

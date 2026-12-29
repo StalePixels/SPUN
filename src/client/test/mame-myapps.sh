@@ -13,13 +13,15 @@
 #     drop         the connection closes before SPADD: a new login, then SPADD again
 #   spun-myapps-update.scn.in  the backfill, a removed app and a missing app
 #   spun-myapps-gui.scn.in     the same in the browser, Stop, and its undo
+#   spun-saved-update.scn.in, spun-saved-gui.scn.in
+#                              the question for the saved apps, No and then Auto
 #   spun-queue.scn.in          the install queue in the browser, with no key file
 # Before the runs it adds the user e2emyapps with its apps to the e2e database
 # and storage (myapps.mjs), and removes them after. .spun reaches the server
 # through the proxy of myapps-test.py, whose log of commands must match. After
 # each run it reads spun.cat and the files from the SD image with hdfmonkey,
 # and My Apps from the database. The runs of one group go at the same time.
-# usage: mame-myapps.sh [get|update|gui ...], all three with no name.
+# usage: mame-myapps.sh [get|update|gui|saved ...], all of them with no name.
 # SPUN_BIN=FILE runs another build of .spun instead.
 # Exits with 1 if a run or a check fails.
 set -euo pipefail
@@ -34,7 +36,7 @@ spun=${SPUN_BIN:-$here/../dot/BUILD-test/spun}
 [ -f "$spun" ] || { echo "No $spun: run build.sh first" >&2; exit 1; }
 [ -n "${HDFMONKEY:-}" ] || { echo "HDFMONKEY is not set in .env" >&2; exit 1; }
 
-groups=" ${*:-get update gui} "
+groups=" ${*:-get update gui saved} "
 wanted() { [[ $groups == *" $1 "* ]]; }
 data() { (cd "$web" && node "$here/myapps.mjs" "$@"); }
 
@@ -222,6 +224,35 @@ if wanted gui; then
         "myo001 0001 1.0 C:/apps/myapps/myo001")" "$(catalogue gui /sys/spun.cat)"
     for app in mym001 mym002 myo001; do installed gui $app; done
     check "gui my apps" "$(lines "mym001 saved" "mym002 saved" "myo001 saved" "myr001 removed")" "$(data show)"
+fi
+
+if wanted saved; then
+    # The server gives them in the order of their titles: Broken, Card, Denied, Fails, Group, Missing, Nodir, Other
+    apps=(myg001 mym001 mym002 myn001 myc001 myd001 myf001 myz001)
+    want=$(lines "myg001 0001 1.0 C:/apps/myapps/myg001" "mym001 0001 1.0 C:/apps/myapps/mym001" "mym002 0001 1.0 C:/apps/myapps/mym002" \
+        "myn001 0001 1.0 C:/" "myp001 0001 1.0 C:/apps/myapps/myp001")
+    want=$(lines "$want" "mys001 0001 $version C:/apps/self")
+    printf 'mys001 0001 %s C:/apps/self\n' "$version" > "$work/saved.cat"
+    printf 'myn001 for mame-myapps.sh\n' > "$work/myn001.txt"
+    login=$(lines "$auth" SPSIGN "SPSYNC 1")
+    data state $(printf '%s saved ' "${apps[@]}")
+    start saved-update spun-saved-update pass good saved
+    start saved-gui spun-saved-gui pass good saved
+    finished
+    python3 "$here/gui-test.py" ula "$work/spun-myapps-saved-gui.scn" "$(run_dir saved-gui)" || status=1
+    for name in saved-update saved-gui; do
+        check "$name commands" "$(lines "$login" "$login" "GET e2emyapps/myz001-0001.zip" "GET e2emyapps/myc001-0001.zip" \
+            "GET e2emyapps/myd001-0001.zip" "GET e2emyapps/myf001-0001.zip" "< NoFile_ERROR" \
+            "$get_part" "$get_group" "SPADD myg001" "GET e2emyapps/mym001-0001.zip" "SPADD mym001" "GET e2emyapps/myn001-0001.zip" "SPADD myn001" \
+            "GET e2emyapps/mym002-0001.zip" "SPADD mym002")" "$(commands $name)"
+        check "$name spun.cat after No" "$(cat "$work/saved.cat")" "$(catalogue $name /tmp/mid.cat)"
+        check "$name spun.cat" "$want" "$(catalogue $name /sys/spun.cat | sort)"
+        for app in myg001 myp001 mym001 mym002; do installed $name $app; done
+        file $name /myn001.txt "$work/myn001.txt"
+        for app in myc001 myd001 myf001 myz001; do file $name /tmp/$app-0001.zip none; done
+        file $name /apps/myapps/myd001 "$work/old"
+    done
+    check "my apps after Auto" "$(printf '%s saved\n' "${apps[@]}" | sort)" "$(data show)"
 fi
 
 # The runs keep their images so that this script can read them; it deletes them when every check passed.

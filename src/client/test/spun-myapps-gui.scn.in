@@ -1,10 +1,11 @@
 # The browser twice with the key, through the proxy of myapps-test.py
 # (@PORT@). spun.cat (@CAT@) has an older release of myo001 and a line of an
 # app removed from My Apps; mym001 and mym002 are in My Apps with no line.
-# First: U updates myo001, Y installs mym001, and N, the browser's directory
-# and C cancel mym002. Then the search finds myo001, and Stop, in Advanced
-# on its page, stops its updates. BASIC keeps a copy of spun.cat. Second: Y installs mym002, and
-# Install on the page of myo001 brings its updates back.
+# First: U updates myo001, Y answers the question for the saved apps, Y
+# installs mym001, and N, the browser's directory and C cancel mym002. Then the
+# search finds myo001, and Stop, in Advanced on its page, stops its updates.
+# BASIC keeps a copy of spun.cat. Second: Y, Y installs mym002, and Install on
+# the page of myo001 brings its updates back.
 put @SPUN@ /dot/SPUN
 put @CAT@ /sys/spun.cat
 put @OLD@ /apps/myapps/myo001/OLD.TXT
@@ -14,44 +15,54 @@ autostart COPY "C:/sys/spun.cat" TO "C:/tmp/mid.cat"
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNGUIDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 110
+seconds 124
 noreset 7.5
 
 @TEXT 17 15 12 11 1 installed app has an update.
 key 18 u
-@TEXT 26 14 12 11 Install Myapps Missing 1.0 to:
-@TEXT 26 15 12 11 C:/apps/myapps/mym001
-key 27 y
-@TEXT 35 14 12 11 Install Myapps Other 1.0 to:
-key 36 n
-key 40 {SPACE}
-@TEXT 44 14 12 11 Install Myapps Other 1.0 to:
-@MODAL 44 3 Install Install:i:4 Cancel:c:2
-key 45 c
-key 49 s
-key 50 Myapps Old
-key 52.5 {ENTER}
-key 55 {ENTER}
-key 57.5 a
-@TEXT 58.5 15 12 11 Stop   Never update this app again. Its files stay.
-@MODAL 58.5 2 Advanced Cache:a:6 Stop:s:6 Cancel:c:2
-key 59 s
-@TEXT 62 25 1 0 Updates stopped
-@NOULA 62
-key 63 q
+@TEXT 25 15 12 11 Install saved apps from server?
+@MODAL 25 1 My_Apps Yes:y:4 No:n:2 Auto:a:6
+@LOGIN 25 in
+key 26 y
+@TEXT 32 14 12 11 Install Myapps Missing 1.0 to:
+@TEXT 32 15 12 11 C:/apps/myapps/mym001
+key 33 y
+@TEXT 41 14 12 11 Install Myapps Other 1.0 to:
+key 42 n
+key 46 {SPACE}
+@TEXT 50 14 12 11 Install Myapps Other 1.0 to:
+@MODAL 50 3 Install Install:i:4 Cancel:c:2
+key 51 c
+key 55 s
+key 56 Myapps Old
+key 58.5 {ENTER}
+key 61 {ENTER}
+key 63.5 a
+@TEXT 64.5 15 12 11 Stop   Never update this app again. Its files stay.
+@MODAL 64.5 2 Advanced Cache:a:6 Stop:s:6 Cancel:c:2
+key 65 s
+@TEXT 68 25 1 0 Updates stopped
+@NOULA 68
+@LOGIN 68 in
+key 69 q
 
-@TEXT 76 14 12 11 Install Myapps Other 1.0 to:
-key 77 y
-key 85 s
-key 86 Myapps Old
-key 88.5 {ENTER}
-key 91 {ENTER}
-key 95 i
-@TEXT 97.5 14 12 11 Install Myapps Old 1.0 to:
-key 98.5 y
-@TEXT 101 15 12 11 C:/apps/myapps/myo001/myo001.txt
-key 102 a
-@TEXT 105 25 1 0 Installed to C:/apps/myapps/myo001
-key 106 q
-snap 17 26 35 39 44 48 54 58.5 62 69 76 84 90 94 97.5 101 105 109
-screen 109.5 SPUNGUIDONE
+@TEXT 84 15 12 11 Install saved apps from server?
+key 85 y
+@TEXT 91 14 12 11 Install Myapps Other 1.0 to:
+key 92 y
+key 97 s
+key 98 Myapps Old
+key 100.5 {ENTER}
+key 103 {ENTER}
+key 107 i
+@TEXT 109.5 14 12 11 Install Myapps Old 1.0 to:
+key 110.5 y
+@TEXT 113 15 12 11 C:/apps/myapps/myo001/myo001.txt
+# The unzip waits for the answer, and no key of the page works: no hint
+@TEXT 113 27 1 0                                                                     
+key 114 a
+@TEXT 117 25 1 0 Installed to C:/apps/myapps/myo001
+@TEXT 117 27 1 0 Up/Down: release   ENTER or click: changelog   1-5 or click: picture
+key 118 q
+snap 17 25 32 41 45 50 54 60 64.5 68 75 84 91 96 102 106 109.5 113 117 122
+screen 123 SPUNGUIDONE

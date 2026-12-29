@@ -37,7 +37,7 @@ In short: `.spun find TEXT`, `.spun info APPID`, `.spun get APPID` and `.spun up
 
 Run `.spun` with no command, or choose "Browse the catalogue" in the menu.
 
-- **The list.** It shows the apps in the catalogue with their id, title, publisher, version and release date. A checkmark in the Inst column marks each installed app. Move with the cursor keys and open an app with ENTER or a click. The buttons are Prev, Next, Search, Category, Help and Quit. A button that does nothing on the current screen is grey, and its key and click do nothing. Help shows the same text as `help.txt`.
+- **The list.** It shows the apps in the catalogue with their id, title, publisher, version and release date. A checkmark in the Inst column marks each installed app. Move with the cursor keys and open an app with ENTER or a click. The buttons are Prev, Next, Search, Category, Help and Quit. A button that does nothing on the current screen is grey, and its key and click do nothing. The title bar has Log In, or shows "Logged In". See "My Apps" below. Help shows the same text as `help.txt`.
 - **Search.** Search (key S) opens a box at the bottom of the screen. ENTER searches; EDIT or BREAK closes the box. Once the mouse has moved, a click closes the box and acts on what you clicked.
 - **Category.** Category (key C) shows the categories in place of the list. Choose one with the cursor keys and ENTER, or a click. "All" removes the filter. Back (key B), EDIT or BREAK returns to the list unchanged. With a category chosen, the list and a search show only the apps in it, and the status line names it.
 - **The pointer.** The mouse pointer hides when you press a key, and comes back when the mouse moves.
@@ -49,16 +49,20 @@ Run `.spun` with no command, or choose "Browse the catalogue" in the menu.
 
 ## My Apps
 
-My Apps is the list of apps in your SPUN account. SPUN logs in to your account when your Next has the key file `C:/sys/nbnid.key`, which the dot command `.nbnid` makes. The browser, `.spun update` and `.spun get` log in. With no key file, SPUN works without an account.
+My Apps is the list of apps in your SPUN account. SPUN logs in to your account when your Next has the key file `C:/sys/nbnid.key`. Log In in the browser makes that file, and so does the dot command `.nbnid`. The browser, `.spun update` and `.spun get` log in. With no key file, SPUN works without an account.
 
+- **Logging in.** Log In (key L) is at the right-hand end of the browser's title bar, and works on the list. Your Next makes a key, which takes about half a minute, then shows a QR code. Scan it with your phone, or type the address under it, and approve the Next when both show the same check code. BREAK cancels. The browser then logs in, offers updates and saved apps as it does when it starts, and the title bar shows "Logged In". If the pairing fails, the list shows why, and a key file that was there stays as it was.
 - **Installing adds.** When you install an app, SPUN adds it to My Apps. Its dependencies are not added.
 - **Apps you already have.** When the browser or `.spun update` starts, SPUN adds the installed apps to My Apps. It does not add `.spun` itself, a dependency of another installed app, or an app you removed.
-- **Apps you do not have.** For each app in My Apps that is not installed on this Next, the browser and `.spun update` ask where to install it, after the updates. If you say no, they ask again next time.
+- **Apps you do not have.** When apps in My Apps are not installed on this Next, the browser and `.spun update` ask "Install saved apps from server?", after the updates.
+  - Yes asks where to install each app, with the same questions as a single install.
+  - No installs none of them. SPUN asks again next time.
+  - Auto installs all of them and asks nothing. Each app goes to the directory its publisher suggested, and SPUN overwrites files that are already there. When apps have no suggested directory, SPUN asks for one. When apps cannot be installed, SPUN shows why and goes on with the others.
 - **Stopping updates.** Stop, in Advanced on the app screen, or "Remove from My Apps" on the web site, takes the app out of My Apps. SPUN then deletes its line from the catalogue file. After a removal on the web site, this happens the next time you start the browser or `.spun update`. The files of the app stay, and SPUN no longer updates it.
 - **Stopping without an account.** With no key file, Stop only deletes the line. With a key file, SPUN must be logged in: Stop tries to log in again, and shows why when it cannot.
-- **Undoing that.** Install the app again on the Next. If you save it again on the web site, SPUN asks to install it.
+- **Undoing that.** Install the app again on the Next. If you save it again on the web site, it is one of the saved apps that SPUN asks to install.
 
-If you see "Session expired - please run .nbnid pair to log in again", your account no longer accepts the key. `.nbnid pair` makes a new one. SPUN still installs and updates apps without it.
+If you see "Session expired - please run .nbnid pair to log in again", your account no longer accepts the key. `.nbnid pair` makes a new one, and so does Log In. SPUN still installs and updates apps without it.
 
 ## The screenshot cache
 

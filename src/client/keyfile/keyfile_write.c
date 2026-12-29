@@ -8,14 +8,12 @@
 #define NEW_PATH "C:/sys/nbnid.tmp"
 #define OLD_PATH "C:/sys/nbnid.old"
 
-static char text[160];
-
 static char *add(char *at, const char *from) {
     while(*from) *at++ = *from++;
     return at;
 }
 
-static int new_write(const struct keyfile *file) {
+static int new_write(const struct keyfile *file, char *text) {
     uint8_t handle;
     uint16_t length;
     int error;
@@ -41,11 +39,11 @@ static int new_write(const struct keyfile *file) {
 }
 
 // A rename does not replace a file, so the old one moves away first and comes back if the new one cannot take its place
-int keyfile_write(const struct keyfile *file) {
-    int error = new_write(file);
+int keyfile_write(const struct keyfile *file, char *text) {
+    int error = new_write(file, text);
     bool had;
 
-    memset(text, 0, sizeof(text));
+    memset(text, 0, KEYFILE_TEXT);
     if(!error) {
         esx_f_unlink(OLD_PATH);
         errno = 0;

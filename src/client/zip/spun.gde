@@ -68,8 +68,9 @@ With no command, .spun opens the SPUN browser.
 
 @{b}update@{ub}
     Installs the latest release of each app that SPUN installed, and
-    their dependencies. With My Apps, it then asks about each app that
-    is not on this Next.
+    their dependencies. With My Apps, it then asks whether to install
+    the apps that are not on this Next: y for yes, n for no, a for
+    all without questions.
 
 @{h2}Options
 
@@ -86,13 +87,29 @@ With no command, .spun opens the SPUN browser.
 @{c}@{h1}My Apps
 
 My Apps is the list of apps in your SPUN account. SPUN logs in when your
-Next has a key from the dot command @{b}.nbnid@{ub}. The key is in the file
-@{i}C:/sys/nbnid.key@{ui}.
+Next has a key, in the file @{i}C:/sys/nbnid.key@{ui}. The dot command
+@{b}.nbnid@{ub} makes one too.
+
+@{b}Log In@{ub}
+    At the top right of the list in the browser (key L). It makes the key
+    in about half a minute, then shows a QR code. Scan it with your phone,
+    or type the address, and approve when both show the same code. BREAK
+    cancels. The title bar then shows "Logged In".
 
 When you install an app, SPUN adds it to My Apps. The browser and
-@{b}.spun update@{ub} also add the apps that are already installed, and ask where
-to install each app in My Apps that is not on this Next. If you say no,
-they ask again next time.
+@{b}.spun update@{ub} also add the apps that are already installed. When apps in
+My Apps are not on this Next, they ask "Install saved apps from server?":
+
+@{b}Yes@{ub}
+    Asks where to install each app.
+
+@{b}No@{ub}
+    Installs none of them. SPUN asks again next time.
+
+@{b}Auto@{ub}
+    Installs all of them to their suggested directories without questions,
+    and overwrites existing files. It asks only for the directory of an app
+    that suggests none.
 
 @{b}Stop@{ub}
     In Advanced on an installed app's page in the browser (keys A, S).
@@ -100,4 +117,4 @@ they ask again next time.
     again to get updates again.
 
 If you see @{b}Session expired@{ub}, your account no longer accepts the key. Run
-@{b}.nbnid pair@{ub} to make a new one.
+@{b}.nbnid pair@{ub} to make a new one, or use Log In in the browser.

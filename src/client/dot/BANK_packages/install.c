@@ -15,9 +15,11 @@ bool offering;
 
 static uint16_t updates;
 
+// The last is the error before the unzip, for NOT_UNZIPPED
+#define NOT_UNZIPPED (UNZIP_E_ABORT + 1)
 unsigned char *unzipErrors[] = {
     err_no_memory, err_unzip_read, err_unzip_format, err_unzip_unsupported, err_unzip_path,
-    err_unzip_create, err_unzip_write, err_unzip_data, err_unzip_check, err_unzip_abort
+    err_unzip_create, err_unzip_write, err_unzip_data, err_unzip_check, err_unzip_abort, NULL
 };
 
 #ifdef __ZXNEXT
@@ -37,7 +39,7 @@ void print_error(unsigned char *text) __z88dk_fastcall {
 }
 
 // Returns the key pressed, one of keys. At the end of POSIX input it returns the last key, the safe answer
-static unsigned char ask(const char *keys) {
+unsigned char ask(const char *keys) {
     unsigned char chr;
 
 #ifdef __ZXNEXT
@@ -108,6 +110,7 @@ unsigned char *dir_make(void) {
         if(!make_dir()) {
             code = errno ? errno : IO_ERROR;
             *at = chr;
+            if(savedAuto) return err_bad_directory;
             gui_end();
             print_error(err_bad_directory);
             exit(code);
@@ -125,11 +128,13 @@ static void name_print(void) {
 static bool use_suggested(void) {
     if(!*suggestDir) return false;
     sprintf(installDir, "C:%s", suggestDir);
+    if(savedAuto) return true;
     printf("Install to %s? (y/n) ", installDir);
     return ask("yn") == 'y';
 }
 
-// The directory of a line in the catalogue can be gone from the card, so every install makes it
+// The directory of a line in the catalogue can be gone from the card, so every install makes it.
+// With Auto, an error of the card or the server is this app's only, and the others go on
 unsigned char install(char *id, bool yes) {
     unsigned char *error;
     unsigned char result;
@@ -138,15 +143,20 @@ unsigned char install(char *id, bool yes) {
 #ifdef __ZXNEXT
     if(!guiOpen) SYSVAR_SCRCT = 255;
 #endif
-    dir_make();
+    error = dir_make();
     sprintf(zipPath, "C:/tmp/%s-%04x.zip", id, serial);
-    if((error = _farWithPointer(BANK_NET, (far_ptr_fn_t)download, id))) NBN_Fail(error);
+    if(!error) error = _farWithPointer(BANK_NET, (far_ptr_fn_t)download, id);
+    if(error) {
+        if(!savedAuto) NBN_Fail(error);
+        unzipErrors[NOT_UNZIPPED - 1] = error;
+        return NOT_UNZIPPED;
+    }
 
     if(!quiet) printf("Installing to %s\nUnzipping %s\n", installDir, title);
     result = unzip(zipPath, installDir, yes || overwriteAll ? UNZIP_YES : 0);
     progress_end();
     if(result == UNZIP_E_NOMEM) NBN_Fail(err_no_memory);
-    if(result == UNZIP_E_READ || result == UNZIP_E_CREATE || result == UNZIP_E_WRITE) {
+    if(!savedAuto && (result == UNZIP_E_READ || result == UNZIP_E_CREATE || result == UNZIP_E_WRITE)) {
         code = errno ? errno : IO_ERROR;
         gui_end();
         print_error(unzipErrors[result - 1]);
@@ -162,9 +172,9 @@ unsigned char install(char *id, bool yes) {
 
 static bool walking;
 
-// A get, an install in the browser and an update each start with no "All" answer and no warning
+// A get, an install in the browser and an update each start with no "All" answer and no warning; Auto is an "All"
 void install_start(void) {
-    overwriteAll = false;
+    overwriteAll = savedAuto;
     depWarning = NULL;
     walking = false;
 }

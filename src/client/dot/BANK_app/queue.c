@@ -43,6 +43,7 @@ void queue_add(void) {
 static void queue_draw(void) {
     uint8_t at;
 
+    login_draw(false);
     tm_blank(0, TITLE_ROW + 1, GUI_COLUMNS * (BUTTON_ROW - TITLE_ROW), ATTR_TEXT);
     tm_text(1, QUEUE_ROW - 1, (const unsigned char *)"Queue", ATTR_KEY);
     for(at = 0; at != queueCount; at++) {

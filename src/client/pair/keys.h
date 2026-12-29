@@ -8,6 +8,5 @@ bool break_down(void);
 
 // Waits for all keys to be up. False: BREAK was down
 bool keys_settle(void);
-bool ask_yes(void);
 
 #endif

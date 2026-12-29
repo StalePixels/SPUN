@@ -4,9 +4,9 @@
 #include "../../vendor/NBNtools/clients/common/net.h"
 #include "../../vendor/NBNtools/clients/common/util.h"
 #include "clock.h"
+#include "errors.h"
 #include "keys.h"
 #include "link.h"
-#include "messages.h"
 #include "protocol.h"
 
 // The link runs in the ESP's normal mode. In passthrough, which NBNtools uses, the ESP opens a
@@ -109,6 +109,7 @@ const char *link_open(char *server, char *port) {
     uint8_t got;
 
     stopped = false;
+    at_used = payload = 0;
     uart_open();
     UART_Drain();
     if(!esp_ready()) return err_no_wifi;
@@ -118,7 +119,7 @@ const char *link_open(char *server, char *port) {
 
     if(stop_wanted()) return err_cancelled;
 
-    received_used = line_bytes = payload = 0;
+    received_used = line_bytes = 0;
     overflow = false;
     connected = true;
     reply = REPLY_NONE;
@@ -181,4 +182,13 @@ void link_close(void) {
     if(!connected) return;
     for(tries = 5; tries && command("AT+CIPCLOSE") == REPLY_BUSY; tries--) wait_frames(30);
     connected = false;
+}
+
+// link_close gives up on an ESP that takes long to connect. A program that needs the ESP next waits here for the
+// end of that connect, and closes the link if it opened after all
+void link_settle(void) {
+    uint32_t deadline = clock_after(30);
+
+    while(command("AT") == REPLY_BUSY && !clock_past(deadline)) wait_frames(30);
+    command("AT+CIPCLOSE");
 }

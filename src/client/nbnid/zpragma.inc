@@ -1,6 +1,6 @@
 #pragma output REGISTER_SP = 0xBFD8
 #pragma output CLIB_EXIT_STACK_SIZE = 1
-// Holds BASIC's screen while the pairing screen shows (screen.c)
+// Holds BASIC's screen while the pairing screen shows (../pair/screen.c)
 #pragma output DOTN_NUM_EXTRA = 1
 // The page of CRYPTO_BANK (Makefile)
 #pragma output DOTN_LAST_PAGE = 64
