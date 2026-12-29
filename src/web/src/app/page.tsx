@@ -24,8 +24,8 @@ export default async function Home({
   return (
     <>
       {feature && (
-        <div className="row g-4 align-items-center mb-4" data-testid="hero">
-          <div className="col-md-6">
+        <div className="clearfix mb-4" data-testid="hero">
+          <div className="float-md-start col-md-6 pe-md-4 mb-3">
             {shot ? (
               <Screenshot
                 url={shot.url}
@@ -38,14 +38,12 @@ export default async function Home({
               <Screenshot url="/placeholder.png" width={320} scale={2} alt="SPUN" testId="hero-placeholder" />
             )}
           </div>
-          <div className="col-md-6">
-            <h2 data-testid="hero-title">{feature.title}</h2>
-            <div data-testid="hero-article" dangerouslySetInnerHTML={{ __html: feature.articleHtml }} />
-            <Link href="/catalogue/featured" className="btn btn-primary" data-testid="hero-link">
-              <i className="bi bi-arrow-right me-1" />
-              View the app
-            </Link>
-          </div>
+          <h2 data-testid="hero-title">{feature.title}</h2>
+          <div data-testid="hero-article" dangerouslySetInnerHTML={{ __html: feature.articleHtml }} />
+          <Link href="/catalogue/featured" className="btn btn-primary" data-testid="hero-link">
+            <i className="bi bi-arrow-right me-1" />
+            View the app
+          </Link>
         </div>
       )}
       {spun && (
