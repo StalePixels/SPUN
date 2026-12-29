@@ -10,7 +10,7 @@ import * as sass from "sass";
 
 const SOURCE = "src/themes";
 const OUTPUT = "public/themes";
-const NOT_ASSETS = new Set([".scss", ".ts", ".py"]);
+const NOT_ASSETS = new Set([".scss", ".ts"]);
 
 function themeIds() {
   return readdirSync(SOURCE, { withFileTypes: true })
