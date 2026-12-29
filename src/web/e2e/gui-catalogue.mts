@@ -91,7 +91,7 @@ function apps(): GuiApp[] {
 const connection = await mysql.createConnection(databaseUrl);
 try {
   const ids = apps().map((app) => app.id);
-  for (const table of ["app_categories", "saved_apps", "screenshots", "releases"]) {
+  for (const table of ["app_categories", "saved_apps", "screenshots", "download_days", "releases"]) {
     await connection.query(`delete from ${table} where app_id in (?)`, [ids]);
   }
   await connection.query("delete from apps where id in (?)", [ids]);
