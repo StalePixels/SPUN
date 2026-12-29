@@ -31,7 +31,7 @@ $enable-rounded: false;
 $font-family-sans-serif: specp437, monospace;
 $font-family-monospace: specp437, monospace;
 $headings-font-weight: 400;
-// An 8x8 glyph is sharp only at whole multiples of 8px.
+// A font pixel is 1x2 CSS pixels at 1rem. On a 1x screen only multiples of 1rem are sharp, on a 2x screen multiples of 0.5rem.
 $h1-font-size: 2rem;
 $h2-font-size: 1.5rem;
 $h3-font-size: 1rem;
@@ -194,21 +194,17 @@ pre code {
   --bs-btn-close-filter: #{$btn-close-filter-dark};
 }
 
-// Below 1rem, the only sharp size is 0.5rem.
+// Bootstrap's smaller sizes are not sharp.
 .catalogue-row {
   .small,
   .badge,
   .btn-sm {
-    font-size: 0.5rem;
+    font-size: 1rem;
   }
 
   .badge {
     padding: 0.25rem 0.375rem;
   }
-}
-
-.form-control[type="file"] {
-  font-size: 0.5rem;
 }
 
 .nav-pills {
