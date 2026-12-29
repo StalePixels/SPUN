@@ -2,7 +2,7 @@
 //   node test/mame.mjs [--jobs N] [--esp FIRMWARE] [CASE ...]
 // It makes a server key, builds .nbnid with NAME=test for it, and gives each case its own server, which takes a
 // free port: the port text in a copy of the dot command is changed, so the cases can run at the same time.
-// A case has no times. Its steps (pinesy-harness, "Steps instead of times") wait for the screen of .nbnid, and the
+// A case has no times. Its steps (pinesy-harness, "Write every test with steps") wait for the screen of .nbnid, and the
 // server answers when the scenario has seen the QR code and made the file "answer".
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
