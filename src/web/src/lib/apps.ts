@@ -17,6 +17,7 @@ import {
   checkCategoryChoice,
   checkDescription,
   checkRequiredInstallDir,
+  checkTags,
   checkTitle,
   checkVisibility,
   isoDay,
@@ -151,6 +152,8 @@ export type AppFields = {
   minCore: string;
   categories: number[];
   visibility: string;
+  // Left out: a new app has none, and an edit keeps the stored tags.
+  tags?: string;
 };
 
 export type OwnRelease = {
@@ -164,6 +167,7 @@ export type OwnAppView = {
   id: AppId;
   title: string;
   description: string;
+  tags: string;
   installDir: string | null;
   minCore: string | null;
   visibility: Visibility;
@@ -191,13 +195,17 @@ export async function withCategoryInstallDir(fields: AppFields): Promise<AppFiel
 }
 
 type AppFieldsCheck =
-  | { ok: true; installDir: string; minCore: number | null; categoryIds: number[]; visibility: Visibility }
+  | { ok: true; installDir: string; minCore: number | null; categoryIds: number[]; visibility: Visibility; tags?: string }
   | { ok: false; error: Problem };
 
 export async function checkAppFields(fields: AppFields): Promise<AppFieldsCheck> {
   const error = checkTitle(fields.title) ?? checkDescription(fields.description);
   if (error) {
     return { ok: false, error };
+  }
+  const tags = fields.tags === undefined ? undefined : checkTags(fields.tags);
+  if (tags && !tags.ok) {
+    return tags;
   }
   const choice = checkCategoryChoice(fields.categories, (await liveCategories()).map((category) => category.id));
   if (!choice.ok) {
@@ -215,7 +223,14 @@ export async function checkAppFields(fields: AppFields): Promise<AppFieldsCheck>
   if (!shown.ok) {
     return shown;
   }
-  return { ok: true, installDir: dir.installDir, minCore: core.minCore, categoryIds: choice.ids, visibility: shown.visibility };
+  return {
+    ok: true,
+    installDir: dir.installDir,
+    minCore: core.minCore,
+    categoryIds: choice.ids,
+    visibility: shown.visibility,
+    tags: tags?.tags,
+  };
 }
 
 export async function addApp(userId: string, fields: AppFields): Promise<{ error: Problem } | { id: AppId }> {
@@ -236,6 +251,7 @@ export async function addApp(userId: string, fields: AppFields): Promise<{ error
         userId,
         title: fields.title,
         description: fields.description,
+        tags: choice.tags,
         installDir: choice.installDir,
         minCore: choice.minCore,
         visibility: choice.visibility,
@@ -266,6 +282,7 @@ export async function editApp(
       .set({
         title: fields.title,
         description: fields.description,
+        tags: choice.tags,
         installDir: choice.installDir,
         minCore: choice.minCore,
         visibility: choice.visibility,
@@ -307,6 +324,7 @@ export async function ownAppView(userId: string, appId: AppId): Promise<OwnAppVi
     id: appId,
     title: app.title,
     description: app.description,
+    tags: app.tags,
     installDir: app.installDir,
     minCore: app.minCore === null ? null : formatMinCore(app.minCore),
     visibility: app.visibility,

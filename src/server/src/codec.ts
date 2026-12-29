@@ -35,8 +35,10 @@ export const Tag = {
   nonce: 0x24,
   removedId: 0x25,
   missingId: 0x26,
+  parent: 0x27,
   description: 0x80,
   changelog: 0x81,
+  tags: 0x82,
 } as const;
 
 export interface FindPage {
@@ -162,6 +164,9 @@ export function encodeCategories(page: CategoriesPage): Uint8Array {
     out.group(Tag.categoryEntry, (entry) => {
       entry.text(Tag.slug, category.slug);
       entry.text(Tag.category, category.name);
+      if (category.parent !== null) {
+        entry.text(Tag.parent, category.parent);
+      }
     });
   }
   return out.reply();
@@ -174,6 +179,9 @@ export function encodeInfo(page: InfoPage): Uint8Array {
   out.text(Tag.username, page.app.username);
   out.text(Tag.title, page.app.title);
   out.text(Tag.description, page.app.description);
+  if (page.app.tags !== "") {
+    out.text(Tag.tags, page.app.tags);
+  }
   out.u32(Tag.downloads, page.app.downloads);
   if (page.app.installDir !== null) {
     out.text(Tag.installDir, page.app.installDir);
@@ -356,10 +364,11 @@ export function decodeCategories(bytes: Uint8Array): CategoriesPage {
   const fields = readReply(bytes);
   const categories: Category[] = [];
   for (const entry of fields.filter((field) => field.tag === Tag.categoryEntry)) {
-    const category: Category = { slug: "", name: "" };
+    const category: Category = { slug: "", name: "", parent: null };
     for (const { tag, value } of readFields(entry.value)) {
       if (tag === Tag.slug) category.slug = fieldText(value);
       if (tag === Tag.category) category.name = fieldText(value);
+      if (tag === Tag.parent) category.parent = fieldText(value);
     }
     categories.push(category);
   }
@@ -373,6 +382,7 @@ export function decodeInfo(bytes: Uint8Array): InfoPage {
     username: "",
     title: "",
     description: "",
+    tags: "",
     downloads: 0,
     categories: [],
     screenshots: [],
@@ -386,6 +396,7 @@ export function decodeInfo(bytes: Uint8Array): InfoPage {
     if (tag === Tag.username) app.username = fieldText(value);
     if (tag === Tag.title) app.title = fieldText(value);
     if (tag === Tag.description) app.description = fieldText(value);
+    if (tag === Tag.tags) app.tags = fieldText(value);
     if (tag === Tag.downloads) app.downloads = fieldNumber(value);
     if (tag === Tag.category) app.categories.push(fieldText(value));
     if (tag === Tag.installDir) app.installDir = fieldText(value);

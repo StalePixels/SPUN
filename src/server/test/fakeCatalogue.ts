@@ -3,6 +3,7 @@ import {
   type AppId,
   type Catalogue,
   dependsList,
+  searchTerms,
   type Category,
   type ClientLog,
   type FoundApp,
@@ -33,6 +34,7 @@ export interface AppRow {
   userId: string;
   title: string;
   description: string;
+  tags?: string;
   downloads?: number;
   categories?: string[];
   screenshots?: Screenshot[];
@@ -69,6 +71,7 @@ export interface FeatureRow {
 
 export interface CategoryRow {
   id: number;
+  parentId?: number;
   slug: string;
   name: string;
   deleted?: boolean;
@@ -120,10 +123,20 @@ export function fakeCatalogue(tables: Tables): Catalogue {
   const publicApps = (): AppRow[] =>
     tables.apps.filter((app) => !app.deleted && liveReleases(app.id).length > 0);
 
-  const liveCategories = (): CategoryRow[] =>
-    (tables.categoryRows ?? [])
+  const matches = (app: AppRow, text: string): boolean =>
+    searchTerms(text.toLowerCase()).every((term) =>
+      [app.title, app.description, app.tags ?? ""].some((value) => value.toLowerCase().includes(term)),
+    );
+
+  // The top-level ones by name, each followed by its sub-categories by name.
+  const liveCategories = (): CategoryRow[] => {
+    const live = (tables.categoryRows ?? [])
       .filter((row) => !row.deleted)
       .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+    return live
+      .filter((row) => row.parentId === undefined)
+      .flatMap((top) => [top, ...live.filter((row) => row.parentId === top.id)]);
+  };
 
   const liveFeature = (): FeatureRow | undefined =>
     (tables.features ?? [])
@@ -166,14 +179,11 @@ export function fakeCatalogue(tables: Tables): Catalogue {
     },
 
     async find(text, offset, limit) {
-      const needle = text.toLowerCase();
-      const matches = publicApps()
-        .filter(
-          (app) => app.title.toLowerCase().includes(needle) || app.description.toLowerCase().includes(needle),
-        )
+      const matched = publicApps()
+        .filter((app) => matches(app, text))
         .sort(byTitle)
         .map(found);
-      return slice(matches, offset, limit);
+      return slice(matched, offset, limit);
     },
 
     async list(offset, limit) {
@@ -184,27 +194,30 @@ export function fakeCatalogue(tables: Tables): Catalogue {
     },
 
     async categories(offset, limit) {
-      const live: Category[] = liveCategories().map(({ slug, name }) => ({ slug, name }));
+      const rows = liveCategories();
+      const live: Category[] = rows.map(({ slug, name, parentId }) => ({
+        slug,
+        name,
+        parent: rows.find((row) => row.id === parentId)?.slug ?? null,
+      }));
       return slice(live, offset, limit);
     },
 
     async inCategory(slug, text, offset, limit) {
-      const category = liveCategories().find((row) => row.slug === slug);
+      const live = liveCategories();
+      const category = live.find((row) => row.slug === slug);
       if (!category) {
         return null;
       }
+      const shown = live.filter((row) => row.id === category.id || row.parentId === category.id).map((row) => row.id);
       const linked = new Set(
-        (tables.appCategories ?? []).filter((row) => row.categoryId === category.id).map((row) => row.appId),
+        (tables.appCategories ?? []).filter((row) => shown.includes(row.categoryId)).map((row) => row.appId),
       );
-      const needle = text.toLowerCase();
-      const matches = publicApps()
+      const matched = publicApps()
         .filter((app) => linked.has(app.id))
-        .filter(
-          (app) =>
-            text === "" || app.title.toLowerCase().includes(needle) || app.description.toLowerCase().includes(needle),
-        );
-      matches.sort((a, b) => (text === "" ? newestFirst(a, b) : 0) || byTitle(a, b));
-      return slice(matches.map(found), offset, limit);
+        .filter((app) => text === "" || matches(app, text));
+      matched.sort((a, b) => (text === "" ? newestFirst(a, b) : 0) || byTitle(a, b));
+      return slice(matched.map(found), offset, limit);
     },
 
     async app(id) {
@@ -217,6 +230,7 @@ export function fakeCatalogue(tables: Tables): Catalogue {
         username: username(app.userId),
         title: app.title,
         description: app.description,
+        tags: app.tags ?? "",
         downloads: app.downloads ?? 0,
         categories: [...(app.categories ?? [])].sort(),
         screenshots: [...(app.screenshots ?? [])].sort((a, b) => a.slot - b.slot),

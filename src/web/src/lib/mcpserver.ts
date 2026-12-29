@@ -129,6 +129,7 @@ const appFieldsInput = {
   minCore: z.string().optional().describe(MCP_FIELDS.minCore),
   categories: z.array(z.number().int()).optional().describe(MCP_FIELDS.categories),
   visibility: z.string().optional().describe(MCP_FIELDS.visibility),
+  tags: z.string().optional().describe(MCP_FIELDS.tags),
 };
 
 type McpContext = { user: ApiUser; grantId: string };
@@ -141,7 +142,7 @@ function mcpServer({ user, grantId }: McpContext): McpServer {
   server.registerTool(
     MCP_TOOLS.listCategories,
     { description: MCP_DESCRIPTIONS.listCategories, annotations: READ_ONLY },
-    safe(async () => toolValue({ categories: (await liveCategories()).map(({ id, name }) => ({ id, name })) })),
+    safe(async () => toolValue({ categories: (await liveCategories()).map(({ id, name, parentId }) => ({ id, name, parent: parentId })) })),
   );
   server.registerTool(
     MCP_TOOLS.listApps,

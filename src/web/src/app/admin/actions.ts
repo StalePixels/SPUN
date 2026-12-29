@@ -71,6 +71,7 @@ import {
   checkDescription,
   checkCategoryInstallDir,
   checkRequiredInstallDir,
+  checkTags,
   checkPublishAt,
   checkReleaseDate,
   checkTermsText,
@@ -182,6 +183,10 @@ export async function saveAdminApp(rawId: string, _prev: FormState, formData: Fo
   if (error) {
     return { error };
   }
+  const tags = checkTags(text(formData, "tags"));
+  if (!tags.ok) {
+    return { error: tags.error };
+  }
   const dir = checkRequiredInstallDir(text(formData, "installDir"));
   if (!dir.ok) {
     return { error: dir.error };
@@ -204,7 +209,7 @@ export async function saveAdminApp(rawId: string, _prev: FormState, formData: Fo
   }
   const result = await adminUpdateApp(
     appId,
-    { title, description, installDir: dir.installDir, minCore: core.minCore, visibility: shown.visibility },
+    { title, description, tags: tags.tags, installDir: dir.installDir, minCore: core.minCore, visibility: shown.visibility },
     choice.ids,
   );
   if (result.error) {
@@ -543,11 +548,13 @@ export async function deleteAdminUser(userId: string): Promise<FormState> {
 function categoryInput(formData: FormData): { fields: CategoryFields; error: Problem | null } {
   const slug = text(formData, "slug");
   const name = text(formData, "name");
-  const dir = checkCategoryInstallDir(text(formData, "installDir"));
+  const parent = text(formData, "parent");
+  const dir = checkCategoryInstallDir(text(formData, "installDir"), parent !== "");
   const specificity = parseSpecificity(text(formData, "specificity"));
   const fields = {
     slug,
     name,
+    parentId: parent === "" ? null : Number(parent),
     installDir: dir.ok ? dir.installDir : "",
     specificity: specificity.ok ? specificity.specificity : 0,
   };
@@ -587,16 +594,18 @@ export async function saveAdminCategory(id: number, _prev: FormState, formData: 
   return { saved: true };
 }
 
-export async function deleteAdminCategory(id: number): Promise<void> {
+export async function deleteAdminCategory(id: number): Promise<FormState> {
   await requireAdmin();
-  await adminDeleteCategory(id);
+  const result = await adminDeleteCategory(id);
   revalidatePath("/admin/categories");
+  return result;
 }
 
-export async function restoreAdminCategory(id: number): Promise<void> {
+export async function restoreAdminCategory(id: number): Promise<FormState> {
   await requireAdmin();
-  await adminRestoreCategory(id);
+  const result = await adminRestoreCategory(id);
   revalidatePath("/admin/categories");
+  return result;
 }
 
 const RESERVED_PATH = "/admin/reserved";

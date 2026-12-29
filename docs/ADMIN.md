@@ -60,7 +60,7 @@ The site has no "restore user". "Enable" lets the user log in again, but the app
   - **Revalidate** runs the checks of an app edit and of a release upload again, on the app and on the stored zip of each release that is not deleted. It reports what fails and changes nothing.
 - **Dependencies** has the same picker and checks as the publisher's form. Its list of apps to pick from is the owner's apps, and its search finds the owner's secret apps, as if the owner searched. A change reaches the Next only with the app's next release. Under the picker, **Needed by** lists the apps that list this app as a dependency, deleted ones too. The list shows the dependencies as the publishers set them now, which can differ from those of their latest releases.
 - **Screenshots**: add, replace or clear a slot. A deleted app has no Screenshots tab.
-- **Details**: title, description, install directory, minimum core version, categories and visibility. The same fields as the publisher's form.
+- **Details**: title, description, tags, install directory, minimum core version, categories and visibility. The same fields as the publisher's form.
 - **Names**: aliases, dot command overrides and core overrides. See below.
 - **Owner**: move the app to another user who has a username. The app limit does not apply to a move. The release zips and screenshots move to the new owner's directory, so the download paths change.
 - **Delete**, or **Restore** while the app is deleted. See below.
@@ -102,10 +102,13 @@ Each release keeps its own `deleted_at`. An app restore brings back only the rel
 
 - A slug: the URL of the category, `/catalogue/<slug>`. It has up to 16 characters from `a-z`, `0-9` and `-`. It cannot be a page of the site, `featured`, or six letters and digits, which is the form of an app id. A change breaks the old URL.
 - A name, up to 32 characters.
-- An install directory, which SPUN suggests to an app in this category, with the app's title under it. It can be `/`: the suggestion is then the title at the root of the card.
+- An install directory, which SPUN suggests to an app in this category, with the app's title under it. It can be `/`: the suggestion is then the title at the root of the card. A sub-category can leave it empty. SPUN then uses the directory and the specificity of its parent.
 - A specificity, a whole number from 0 to 65535. When an app has several categories, SPUN suggests the directory of the category with the highest specificity. On a tie, it suggests the longest directory.
+- A parent, optional. It makes the category a sub-category of the parent. The parent in the catalogue also shows the apps of its sub-categories. There is one level: a sub-category cannot be a parent.
 
-An admin can restore a deleted category. While it is deleted, no other category can use its slug.
+A category with sub-categories cannot be deleted and cannot get a parent. Delete or move its sub-categories first.
+
+An admin can restore a deleted category. While it is deleted, no other category can use its slug. Before you restore a sub-category, restore its parent.
 
 ## Reserved names
 

@@ -2,17 +2,19 @@ import "server-only";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { appCategories, categories } from "@/db/schema";
 import type { AppId } from "./apps";
-import type { PathCategory } from "./rules";
+import { categoryTree, withParentInstallDirs, type PathCategory } from "./rules";
 import { db } from "./db";
 
 export type Category = { id: number; slug: string; name: string };
 
-export type LiveCategory = Category & PathCategory;
+export type LiveCategory = Category & PathCategory & { parentId: number | null };
 
+// Top-level categories by name, each followed by its sub-categories by name.
 export async function liveCategories(): Promise<LiveCategory[]> {
-  return db()
+  const rows = await db()
     .select({
       id: categories.id,
+      parentId: categories.parentId,
       slug: categories.slug,
       name: categories.name,
       installDir: categories.installDir,
@@ -21,6 +23,7 @@ export async function liveCategories(): Promise<LiveCategory[]> {
     .from(categories)
     .where(isNull(categories.deletedAt))
     .orderBy(asc(categories.name), asc(categories.id));
+  return withParentInstallDirs(categoryTree(rows));
 }
 
 // Exact match only: the column's collation ignores case and accents.

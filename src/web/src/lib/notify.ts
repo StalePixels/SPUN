@@ -122,6 +122,7 @@ export async function appSnapshot(appId: AppId): Promise<Record<string, string>>
     .select({
       title: apps.title,
       description: apps.description,
+      tags: apps.tags,
       installDir: apps.installDir,
       minCore: apps.minCore,
       visibility: apps.visibility,
@@ -137,6 +138,7 @@ export async function appSnapshot(appId: AppId): Promise<Record<string, string>>
   return {
     Title: row?.title ?? "",
     Description: row?.description ?? "",
+    Tags: row?.tags ?? "",
     "Install directory": row?.installDir ?? "",
     "Minimum core version": formatMinCore(row?.minCore ?? null),
     Visibility: row?.visibility ?? "",

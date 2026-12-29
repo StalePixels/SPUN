@@ -6,9 +6,11 @@ import {
   insertRelease,
   insertUser,
   linkCategory,
+  markCategoryDeleted,
   publicAppIdsIn,
   removeCategories,
   removeTestUser,
+  unlinkCategory,
 } from "../support/db";
 import { listedAppIds, uniqueSlug } from "../support/categories";
 import { uniqueTitle } from "../support/pages";
@@ -115,4 +117,33 @@ test("the old catalogue, category and app URLs redirect permanently, with their 
   }
   expect((await redirectOf(page, `/${uniqueSlug()}`)).status).toBe(404);
   expect((await redirectOf(page, "/")).status).toBe(200);
+});
+
+test("a category also shows the apps of its live sub-categories, each app once", async ({ page, setup }) => {
+  const sub = { slug: `${setup.own.slug}-s`, id: 0 };
+  sub.id = await insertCategory(sub.slug, "E2E Sub", undefined, 0, setup.own.id);
+  try {
+    const inSub = await insertApp(setup.owner, uniqueTitle("Sub"));
+    await insertRelease(inSub, 1, "1.0");
+    await linkCategory(inSub, sub.id);
+    await linkCategory(setup.appId, sub.id);
+
+    const both = [setup.appId, inSub].sort();
+    expect((await listedAppIds(page, `/catalogue/${setup.own.slug}`)).sort()).toEqual(both);
+    expect((await listedAppIds(page, `/catalogue/${sub.slug}`)).sort()).toEqual(both);
+    expect(await listedAppIds(page, "/catalogue/apps")).not.toContain(inSub);
+
+    const order = await page
+      .getByTestId(/^category-link-/)
+      .evaluateAll((links) => links.map((link) => (link.getAttribute("data-testid") ?? "").replace("category-link-", "")));
+    expect(order.indexOf(sub.slug)).toBe(order.indexOf(setup.own.slug) + 1);
+
+    await unlinkCategory(setup.appId, sub.id);
+    expect(await listedAppIds(page, `/catalogue/${sub.slug}`)).toEqual([inSub]);
+
+    await markCategoryDeleted(sub.id);
+    expect(await listedAppIds(page, `/catalogue/${setup.own.slug}`)).toEqual([setup.appId]);
+  } finally {
+    await removeCategories([sub.id]);
+  }
 });

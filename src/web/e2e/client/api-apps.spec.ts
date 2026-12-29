@@ -57,6 +57,7 @@ test("create, read, edit and delete an app through the API", async ({ page }) =>
         id,
         title,
         description: "Made by the API",
+        tags: "",
         installDir: "/apps/myapp",
         minCore: "3.01.10",
         visibility: "listed",
@@ -156,6 +157,36 @@ test("create, read, edit and delete an app through the API", async ({ page }) =>
   }
 });
 
+test("tags: set through the API, kept by an edit that leaves them out, and cleared by an empty string", async ({ page }) => {
+  const key = await makeApiKey(page);
+  const [category] = await categoryIds(page, key);
+  const fields = { title: uniqueTitle("API tags"), description: "", categories: [category] };
+  const created: string[] = [];
+  try {
+    const made = await signedJson(page.request, key, "POST", "/api/apps", { ...fields, tags: "RTS, 2-Player" });
+    expect(made.status).toBe(201);
+    const id = made.body.id as string;
+    created.push(id);
+    const tags = async () => (await signedJson(page.request, key, "GET", `/api/apps/${id}`)).body.tags;
+    const put = (body: Record<string, unknown>) =>
+      signedJson(page.request, key, "PUT", `/api/apps/${id}`, { ...fields, ...body });
+    expect(await tags()).toBe("#rts #2-player");
+
+    for (const body of [{}, { tags: null }, { tags: ["co-op"] }]) {
+      expect(await put(body), JSON.stringify(body)).toEqual({ status: 200, body: {} });
+      expect(await tags(), JSON.stringify(body)).toBe("#rts #2-player");
+    }
+    expect((await put({ tags: "a_b" })).body.error).toEqual({ code: "tags.invalidCharacters", chars: ["_"] });
+    expect(await tags(), "a refused edit changes nothing").toBe("#rts #2-player");
+    expect(await put({ tags: "co-op" })).toEqual({ status: 200, body: {} });
+    expect(await tags()).toBe("#co-op");
+    expect(await put({ tags: "" })).toEqual({ status: 200, body: {} });
+    expect(await tags()).toBe("");
+  } finally {
+    await removeApps(created);
+  }
+});
+
 test("the API stores the directory of the categories and the title's slug when installDir is missing or empty", async ({ page }) => {
   const key = await makeApiKey(page);
   const [low, high] = [uniqueSlug(), uniqueSlug()];
@@ -201,6 +232,8 @@ test("the API refuses each bad title, description, install directory and categor
     [{ ...good, title: "Rocket 🚀" }, "title.invalidCharacters"],
     [{ ...good, description: "x".repeat(257) }, "description.length"],
     [{ ...good, description: "a\ttab" }, "description.invalidCharacters"],
+    [{ ...good, tags: "a_b" }, "tags.invalidCharacters"],
+    [{ ...good, tags: "a".repeat(256) }, "tags.length"],
     [{ ...good, installDir: "C:\\apps" }, "installDir.drive"],
     [{ ...good, installDir: "/apps/a|b" }, "installDir.invalidCharacters"],
     [{ ...good, installDir: "/apps/café" }, "installDir.invalidCharacters"],

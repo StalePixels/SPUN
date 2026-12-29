@@ -92,6 +92,7 @@ const INFO_PAGE: InfoPage = {
     username: user,
     title: "Test App",
     description: "A test app",
+    tags: "",
     downloads: 7,
     categories: ["Games", "Tools"],
     screenshots: [
@@ -157,6 +158,14 @@ test("SPINFO encodes to the agreed bytes", () => {
 
 test("SPINFO decodes the agreed bytes", () => {
   assert.deepEqual(decodeInfo(bytes(INFO_HEX)), INFO_PAGE);
+});
+
+test("SPINFO sends the tags after the description, only when there are some", () => {
+  const tagged: InfoPage = { ...INFO_PAGE, app: { ...INFO_PAGE.app, tags: "#rts #2-player" } };
+  const description = field(0x80, ascii("A test app"));
+  const expected = reply(INFO_BODY.replace(description, description + field(0x82, ascii("#rts #2-player"))));
+  assert.equal(toHex(encodeInfo(tagged)), expected);
+  assert.deepEqual(decodeInfo(bytes(expected)), tagged);
 });
 
 test("SPINFO sends the suggested install directory after the download count, only when there is one", () => {
@@ -325,6 +334,7 @@ const MAX = {
   title: 32,
   version: 16,
   description: 256,
+  tags: 256,
   category: 32,
   changelog: 1024,
   slots: 5,
@@ -360,6 +370,7 @@ test("the largest SPINFO page fits in one block", () => {
       username: "u".repeat(MAX.username),
       title: "t".repeat(MAX.title),
       description: "d".repeat(MAX.description),
+      tags: "#".repeat(MAX.tags),
       downloads: 0xffffffff,
       categories: Array.from({ length: INFO_CATEGORIES_MAX }, () => "c".repeat(MAX.category)),
       screenshots: Array.from({ length: MAX.slots }, (_, i) => ({
@@ -381,9 +392,10 @@ test("the largest SPINFO page fits in one block", () => {
       date: "2026-10-01",
     })),
   });
-  // counts 12, app id 8, username 18, title 34, description 259, downloads 6, install directory 66,
+  // counts 12, app id 8, username 18, title 34, description 259, tags 259, downloads 6, install directory 66,
   // dependency count 3, minimum core 6, categories 34 each, screenshots 21 each, releases 36 each.
-  const body = 12 + 8 + 18 + 34 + 259 + 6 + 66 + 3 + 6 + INFO_CATEGORIES_MAX * 34 + MAX.slots * 21 + INFO_PAGE_SIZE * 36;
+  const body = 12 + 8 + 18 + 34 + 259 + 259 + 6 + 66 + 3 + 6 + INFO_CATEGORIES_MAX * 34 + MAX.slots * 21 + INFO_PAGE_SIZE * 36;
+  assert.equal(body, 3624);
   assert.equal(page.length - 5, body);
   assert.ok(body <= MAX_BLOCK_SIZE);
 });
@@ -407,22 +419,29 @@ test("the largest SPCATS page fits in one block", () => {
     categories: Array.from({ length: CATEGORY_PAGE_SIZE }, () => ({
       slug: "s".repeat(16),
       name: "n".repeat(MAX.category),
+      parent: "p".repeat(16),
     })),
   });
-  // 12 bytes of counts, then a group of 2 + 18 + 34 bytes for each entry.
-  assert.equal(page.length - 5, 12 + CATEGORY_PAGE_SIZE * 54);
+  // 12 bytes of counts, then a group of 2 + 18 + 34 + 18 bytes for each entry.
+  assert.equal(page.length - 5, 12 + CATEGORY_PAGE_SIZE * 72);
   assert.ok(page.length - 5 <= MAX_BLOCK_SIZE);
 });
 
 test("an SPCATS page has the agreed bytes and decodes back", () => {
   const categories = [
-    { slug: "games", name: "Games" },
-    { slug: "tools", name: "Tools" },
+    { slug: "games", name: "Games", parent: null },
+    { slug: "rts", name: "RTS", parent: "games" },
+    { slug: "tools", name: "Tools", parent: null },
   ];
-  const entry = (slug: string, name: string): string =>
-    field(0x20, field(0x21, ascii(slug)) + field(0x19, ascii(name)));
-  const golden = reply(counts(2, 1, 1) + entry("games", "Games") + entry("tools", "Tools"));
-  const page = encodeCategories({ total: 2, page: 1, pages: 1, categories });
+  const entry = (slug: string, name: string, parent = ""): string =>
+    field(0x20, field(0x21, ascii(slug)) + field(0x19, ascii(name)) + parent);
+  const golden = reply(
+    counts(3, 1, 1) +
+      entry("games", "Games") +
+      entry("rts", "RTS", field(0x27, ascii("games"))) +
+      entry("tools", "Tools"),
+  );
+  const page = encodeCategories({ total: 3, page: 1, pages: 1, categories });
   assert.equal(toHex(page), golden);
-  assert.deepEqual(decodeCategories(page), { total: 2, page: 1, pages: 1, categories });
+  assert.deepEqual(decodeCategories(page), { total: 3, page: 1, pages: 1, categories });
 });

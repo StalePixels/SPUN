@@ -11,6 +11,13 @@ import {
   searchOf,
   invalidCharacters,
   canCreateApp,
+  categoryLabel,
+  categoryTree,
+  checkCategoryParent,
+  checkTags,
+  hasLiveSubcategories,
+  searchTerms,
+  TAGS_MAX,
   CHANGELOG_MAX,
   checkCategoryChoice,
   checkCategoryName,
@@ -30,6 +37,7 @@ import {
   checkRequiredInstallDir,
   parseSpecificity,
   suggestInstallDir,
+  withParentInstallDirs,
   checkPublishAt,
   checkReleaseDate,
   checkReleaseText,
@@ -207,6 +215,12 @@ describe("catalogueHref", () => {
     expect(catalogueHref("/", "", 2)).toBe("/?page=2");
     expect(catalogueHref("/games", "a&b c", 1)).toBe("/games?q=a%26b+c");
     expect(catalogueHref("/index.md", "zx", 3)).toBe("/index.md?q=zx&page=3");
+  });
+
+  it("encodes the # of a tag, so it is not the URL's fragment", () => {
+    expect(catalogueHref("/catalogue", "#rts", 1)).toBe("/catalogue?q=%23rts");
+    expect(catalogueHref("/catalogue", "#2 #rts", 2)).toBe("/catalogue?q=%232+%23rts&page=2");
+    expect(searchOf({ q: "#2 #rts" })).toBe("?q=%232+%23rts");
   });
 });
 
@@ -463,11 +477,17 @@ describe("checkRequiredInstallDir", () => {
 
 describe("checkCategoryInstallDir", () => {
   it("allows the root, and passes the rest through checkRequiredInstallDir", () => {
-    expect(checkCategoryInstallDir(" / ")).toEqual({ ok: true, installDir: "/" });
-    expect(checkCategoryInstallDir("\\")).toEqual({ ok: true, installDir: "/" });
-    expect(checkCategoryInstallDir(" ")).toEqual({ ok: false, error: { code: "installDir.missing" } });
-    expect(checkCategoryInstallDir("cores/")).toEqual({ ok: true, installDir: "/cores" });
-    expect(checkCategoryInstallDir("/machines")).toEqual({ ok: false, error: { code: "installDir.banned" } });
+    expect(checkCategoryInstallDir(" / ", false)).toEqual({ ok: true, installDir: "/" });
+    expect(checkCategoryInstallDir("\\", false)).toEqual({ ok: true, installDir: "/" });
+    expect(checkCategoryInstallDir(" ", false)).toEqual({ ok: false, error: { code: "installDir.missing" } });
+    expect(checkCategoryInstallDir("cores/", false)).toEqual({ ok: true, installDir: "/cores" });
+    expect(checkCategoryInstallDir("/machines", false)).toEqual({ ok: false, error: { code: "installDir.banned" } });
+  });
+
+  it("lets only a sub-category have none", () => {
+    expect(checkCategoryInstallDir(" ", true)).toEqual({ ok: true, installDir: "" });
+    expect(checkCategoryInstallDir("games/rts/", true)).toEqual({ ok: true, installDir: "/games/rts" });
+    expect(checkCategoryInstallDir("/sys", true)).toEqual({ ok: false, error: { code: "installDir.banned" } });
   });
 });
 
@@ -847,5 +867,116 @@ describe("checkVisibility", () => {
     for (const input of ["Listed", "hidden", "true", " listed"]) {
       expect(checkVisibility(input), input).toEqual({ ok: false, error: { code: "visibility.unknown" } });
     }
+  });
+});
+
+describe("checkTags", () => {
+  it("puts a # before each tag, in lowercase, and drops repeats", () => {
+    expect(checkTags("RTS, #remaster\r\n2-Player ##rts,,")).toEqual({ ok: true, tags: "#rts #remaster #2-player" });
+    expect(checkTags("#rts#co-op")).toEqual({ ok: true, tags: "#rts #co-op" });
+  });
+
+  it("reads its own output unchanged, and no tags as empty", () => {
+    expect(checkTags("#rts #2-player")).toEqual({ ok: true, tags: "#rts #2-player" });
+    expect(checkTags("")).toEqual({ ok: true, tags: "" });
+    expect(checkTags(" #,\n# ")).toEqual({ ok: true, tags: "" });
+  });
+
+  it("names the characters a tag cannot have", () => {
+    expect(checkTags("r_ts, caf\u00e9 a.b")).toEqual({
+      ok: false,
+      error: { code: "tags.invalidCharacters", chars: ["_", "\u00e9", "."] },
+    });
+  });
+
+  it("limits the stored text, not the typed text", () => {
+    const fits = "a".repeat(TAGS_MAX - 1);
+    expect(checkTags(`${fits}  ,  ${fits}`)).toEqual({ ok: true, tags: `#${fits}` });
+    expect(checkTags(`${fits}a`)).toEqual({ ok: false, error: { code: "tags.length", max: TAGS_MAX } });
+  });
+});
+
+describe("searchTerms", () => {
+  it("makes each tag and each run of text between tags a term", () => {
+    expect(searchTerms("#2 #rts")).toEqual(["#2", "#rts"]);
+    expect(searchTerms("#2#RTS")).toEqual(["#2", "#RTS"]);
+    expect(searchTerms("tank battle #rts")).toEqual(["tank battle", "#rts"]);
+    expect(searchTerms("tank #2-player  battle ")).toEqual(["tank", "#2-player", "battle"]);
+  });
+
+  it("leaves out punctuation between tags", () => {
+    expect(searchTerms("#2, #rts")).toEqual(["#2", "#rts"]);
+    expect(searchTerms("& #2 + #rts!")).toEqual(["#2", "#rts"]);
+  });
+
+  it("keeps a search with no tag as one phrase", () => {
+    expect(searchTerms("...")).toEqual(["..."]);
+    expect(searchTerms("tank battle")).toEqual(["tank battle"]);
+    expect(searchTerms("C# tips")).toEqual(["C# tips"]);
+    expect(searchTerms("#")).toEqual(["#"]);
+  });
+
+  it("gives the text itself when nothing is left", () => {
+    expect(searchTerms("")).toEqual([""]);
+    expect(searchTerms("  ")).toEqual(["  "]);
+  });
+});
+
+describe("sub-categories", () => {
+  const row = (id: number, parentId: number | null = null, deletedAt: Date | null = null) => ({
+    id,
+    parentId,
+    name: `C${id}`,
+    deletedAt,
+  });
+  const gone = new Date(0);
+  const ids = (rows: { id: number }[]) => rows.map(({ id }) => id);
+
+  it("suggests the parent's directory for a sub-category with none", () => {
+    const games = { id: 1, parentId: null, installDir: "/games", specificity: 5 };
+    const rts = { id: 2, parentId: 1, installDir: "", specificity: 0 };
+    const puzzle = { id: 3, parentId: 1, installDir: "/games/puzzle", specificity: 9 };
+    const tools = { id: 4, parentId: null, installDir: "/tools", specificity: 2 };
+    const rows = withParentInstallDirs([games, rts, puzzle, tools]);
+    expect(rows).toEqual([games, { ...rts, installDir: "/games", specificity: 5 }, puzzle, tools]);
+    expect(suggestInstallDir([rows[1], rows[3]], "Dune")).toBe("/games/dune");
+    expect(suggestInstallDir([rts], "Dune"), "no parent in the rows").toBeNull();
+  });
+
+  it("lists each top-level category, then its sub-categories, in the order of the rows", () => {
+    expect(ids(categoryTree([row(5, 2), row(1), row(4, 1), row(2), row(3, 1)]))).toEqual([1, 4, 3, 2, 5]);
+  });
+
+  it("lists every row once, also under a parent that is missing or is a sub-category", () => {
+    expect(ids(categoryTree([row(1), row(2, 9), row(3, 1), row(4, 3)]))).toEqual([1, 3, 2, 4]);
+  });
+
+  it("labels a sub-category with its parent", () => {
+    const rows = [row(1), row(2, 1)];
+    expect(rows.map((one) => categoryLabel(one, rows))).toEqual(["C1", "C1 / C2"]);
+  });
+
+  it("takes no parent, or another live top-level category", () => {
+    const rows = [row(1), row(2), row(3, 1)];
+    expect(checkCategoryParent(null, null, rows)).toBeNull();
+    expect(checkCategoryParent(null, 1, rows)).toBeNull();
+    expect(checkCategoryParent(2, 1, rows)).toBeNull();
+    expect(checkCategoryParent(3, 1, rows)).toBeNull();
+    expect(checkCategoryParent(1, null, rows)).toBeNull();
+  });
+
+  it("refuses a parent that is unknown, deleted, a sub-category or the category itself", () => {
+    const rows = [row(1), row(2, null, gone), row(3, 1), row(4)];
+    for (const parent of [9, Number.NaN, 2, 3, 4]) {
+      expect(checkCategoryParent(4, parent, rows), String(parent)).toEqual({ code: "category.parent" });
+    }
+  });
+
+  it("refuses a parent for a category with live sub-categories only", () => {
+    expect(checkCategoryParent(1, 2, [row(1), row(2), row(3, 1)])).toEqual({ code: "category.hasSubcategories" });
+    const deleted = [row(1), row(2), row(3, 1, gone)];
+    expect(checkCategoryParent(1, 2, deleted)).toBeNull();
+    expect(hasLiveSubcategories(1, deleted)).toBe(false);
+    expect(hasLiveSubcategories(null, deleted)).toBe(false);
   });
 });

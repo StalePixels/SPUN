@@ -17,7 +17,7 @@ import { appSnapshot, notify, releaseSnapshot } from "./notify";
 import { addRelease, appBinStore, notifyRelease, notifyReleaseEdit, reservedNameTable, type Upload } from "./releases";
 import { checkOverrideName, checkReservedName, type NameKind, type NameLists } from "./reservednames";
 import { revalidateApp, type AppRevalidation } from "./revalidate";
-import { canChangeTerms, checkAlias, checkVersionUnused, currentTermsOf, type Visibility } from "./rules";
+import { canChangeTerms, categoryTree, checkAlias, checkCategoryParent, checkVersionUnused, currentTermsOf, hasLiveSubcategories, type Visibility } from "./rules";
 import { currentUser, isAdmin, requireTerms } from "./session";
 import { DEFAULT_APP_LIMIT, getSetting } from "./settings";
 import { databaseNow } from "./terms";
@@ -273,6 +273,7 @@ export async function adminGetApp(appId: AppId) {
       id: apps.id,
       title: apps.title,
       description: apps.description,
+      tags: apps.tags,
       installDir: apps.installDir,
       minCore: apps.minCore,
       visibility: apps.visibility,
@@ -494,7 +495,7 @@ export async function adminGetRelease(appId: AppId, serial: number) {
 
 export async function adminUpdateApp(
   appId: AppId,
-  changes: { title: string; description: string; installDir: string | null; minCore: number | null; visibility: Visibility },
+  changes: { title: string; description: string; tags: string; installDir: string | null; minCore: number | null; visibility: Visibility },
   categoryIds: number[],
 ): Promise<{ error?: Problem }> {
   const admin = await requireAdmin();
@@ -673,7 +674,7 @@ export async function adminRestoreRelease(appId: AppId, serial: number): Promise
 
 export async function adminListCategories() {
   await requireAdmin();
-  return db().select().from(categories).orderBy(asc(categories.name), asc(categories.id));
+  return categoryTree(await db().select().from(categories).orderBy(asc(categories.name), asc(categories.id)));
 }
 
 async function slugTaken(slug: string, exceptId?: number): Promise<boolean> {
@@ -681,12 +682,16 @@ async function slugTaken(slug: string, exceptId?: number): Promise<boolean> {
   return rows.some((row) => row.id !== exceptId);
 }
 
-export type CategoryFields = { slug: string; name: string; installDir: string; specificity: number };
+export type CategoryFields = { slug: string; name: string; parentId: number | null; installDir: string; specificity: number };
 
 export async function adminAddCategory(fields: CategoryFields): Promise<{ error?: Problem }> {
   await requireAdmin();
   if (await slugTaken(fields.slug)) {
     return { error: { code: "category.taken" } };
+  }
+  const error = checkCategoryParent(null, fields.parentId, await adminListCategories());
+  if (error) {
+    return { error };
   }
   try {
     await db().insert(categories).values(fields);
@@ -704,6 +709,10 @@ export async function adminUpdateCategory(id: number, fields: CategoryFields): P
   if (await slugTaken(fields.slug, id)) {
     return { error: { code: "category.taken" } };
   }
+  const error = checkCategoryParent(id, fields.parentId, await adminListCategories());
+  if (error) {
+    return { error };
+  }
   try {
     await db().update(categories).set(fields).where(eq(categories.id, id));
   } catch (err) {
@@ -715,17 +724,27 @@ export async function adminUpdateCategory(id: number, fields: CategoryFields): P
   return {};
 }
 
-export async function adminDeleteCategory(id: number): Promise<void> {
+export async function adminDeleteCategory(id: number): Promise<{ error?: Problem }> {
   await requireAdmin();
+  if (hasLiveSubcategories(id, await adminListCategories())) {
+    return { error: { code: "category.hasSubcategories" } };
+  }
   await db()
     .update(categories)
     .set({ deletedAt: new Date() })
     .where(and(eq(categories.id, id), isNull(categories.deletedAt)));
+  return {};
 }
 
-export async function adminRestoreCategory(id: number): Promise<void> {
+export async function adminRestoreCategory(id: number): Promise<{ error?: Problem }> {
   await requireAdmin();
+  const rows = await adminListCategories();
+  const error = checkCategoryParent(id, rows.find((row) => row.id === id)?.parentId ?? null, rows);
+  if (error) {
+    return { error };
+  }
   await db().update(categories).set({ deletedAt: null }).where(eq(categories.id, id));
+  return {};
 }
 
 function appPublic() {

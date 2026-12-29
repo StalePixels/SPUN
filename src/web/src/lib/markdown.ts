@@ -2,7 +2,7 @@ import "server-only";
 import type { AppId } from "./apps";
 import { NO_CATEGORY } from "./appfilter";
 import { appView, catalogueView, publicAppIdByAlias, type AppView, type CatalogueView } from "./catalogue";
-import { liveCategories, type Category } from "./categories";
+import { liveCategories, type Category, type LiveCategory } from "./categories";
 import { DEFAULT_STATS_RANGE, STATS_RANGES } from "./clientstats";
 import { liveFeature, type LiveFeature } from "./featured";
 import {
@@ -27,6 +27,7 @@ import {
   MAX_UPLOAD_TEXT,
   RELEASE_FIELDS_BYTES,
   SCREENSHOT_SLOTS,
+  TAGS_MAX,
   TITLE_MAX,
   UPLOADS_PER_HOUR,
   VERSION_MAX,
@@ -62,6 +63,11 @@ function categoryLinks(categories: Category[]): string {
   return categories.map((category) => link(category.name, `/catalogue/${category.slug}.md`)).join(", ");
 }
 
+// A list item for the category; a sub-category's is under its parent's.
+function categoryItem(category: LiveCategory): string {
+  return `${category.parentId === null ? "" : "  "}- ${link(category.name, `/catalogue/${category.slug}.md`)}`;
+}
+
 function catalogueMarkdown(view: CatalogueView, page: number, query: string): string {
   const base = view.category ? `/catalogue/${view.category.slug}.md` : "/catalogue.md";
   const lines = [`# ${escapeText(view.category?.name ?? "Apps")}`, ""];
@@ -70,7 +76,7 @@ function catalogueMarkdown(view: CatalogueView, page: number, query: string): st
   }
   if (view.categories.length > 0) {
     lines.push("## Categories", "");
-    lines.push(...view.categories.map((category) => `- ${link(category.name, `/catalogue/${category.slug}.md`)}`), "");
+    lines.push(...view.categories.map(categoryItem), "");
   }
   lines.push("## Apps", "");
   if (view.rows.length === 0) {
@@ -110,6 +116,9 @@ function appMarkdown({ app, releases, categories, screenshots }: AppView): strin
   }
   if (app.description) {
     lines.push(escapeParagraph(app.description), "");
+  }
+  if (app.tags) {
+    lines.push(`Tags: ${app.tags.split(" ").map((tag) => link(tag, catalogueHref("/catalogue.md", tag, 1))).join(", ")}`, "");
   }
   lines.push(
     `- Latest version: ${escapeText(latest.version)}`,
@@ -162,7 +171,7 @@ function homeMarkdown(feature: LiveFeature | null, spun: AppId | null): string {
   return lines.join("\n");
 }
 
-function llmsText(categories: Category[]): string {
+function llmsText(categories: LiveCategory[]): string {
   return [
     "# SPUN",
     "",
@@ -176,15 +185,15 @@ function llmsText(categories: Category[]): string {
     "",
     "## Categories",
     "",
-    ...categories.map((category) => `- ${link(category.name, `/catalogue/${category.slug}.md`)}: the catalogue with only this category.`),
+    ...categories.map((category) => `${categoryItem(category)}: the catalogue with only this category${categories.some((other) => other.parentId === category.id) ? " and its sub-categories" : ""}.`),
     "",
     "## Search",
     "",
-    "- `/catalogue.md?q={text}`: the listed apps whose title or description contains the text, in any case. `/catalogue/{category}.md?q={text}` searches in one category. `?page=N` works here too.",
+    "- `/catalogue.md?q={text}`: the listed apps whose title, description or tags contain the text, in any case. Each `#tag` in the text is a separate term, and an app must match every term: `?q=%232-player+%23rts` finds the apps with both tags. Write `#` as `%23`. `/catalogue/{category}.md?q={text}` searches in one category. `?page=N` works here too.",
     "",
     "## App pages",
     "",
-    "- `/catalogue/{id}.md`: one app, with its publisher, description, categories, download total and every live release with its changelog. The catalogue links each app. An app id is 6 lowercase letters and digits, and a category slug never is, so `/catalogue/{x}` is an app when `x` has that form and a category otherwise.",
+    "- `/catalogue/{id}.md`: one app, with its publisher, description, tags, categories, download total and every live release with its changelog. The catalogue links each app. An app id is 6 lowercase letters and digits, and a category slug never is, so `/catalogue/{x}` is an app when `x` has that form and a category otherwise.",
     "",
     "## Downloads",
     "",
@@ -306,7 +315,7 @@ function apiText(): string {
     "The user's apps that are not deleted, public or not, by title. The query can filter them; the filters work together:",
     "",
     "- `q`: part of a title, or an exact app id or alias.",
-    `- \`category\`: a category id from \`GET /api/categories\`, or \`${NO_CATEGORY}\` for apps in no category.`,
+    `- \`category\`: a category id from \`GET /api/categories\`, or \`${NO_CATEGORY}\` for apps in no category. A top-level category also gives the apps in its sub-categories.`,
     "- `visibility`: `listed`, `unlisted` or `secret`.",
     "",
     "A filter that is missing, empty or unknown is not used.",
@@ -317,21 +326,22 @@ function apiText(): string {
     "",
     "### GET /api/categories",
     "",
-    "The categories an app can be in, with the id that `POST /api/apps` and `PUT /api/apps/{id}` take.",
+    "The categories an app can be in, with the id that `POST /api/apps` and `PUT /api/apps/{id}` take. `parent` is the id of the category that a sub-category belongs to, or `null` for a top-level category. Top-level categories are in name order, each followed by its sub-categories in name order.",
     "",
     "```json",
-    '{ "categories": [{ "id": 1, "name": "Games" }] }',
+    '{ "categories": [{ "id": 1, "name": "Games", "parent": null }, { "id": 9, "name": "RTS", "parent": 1 }] }',
     "```",
     "",
     "### GET /api/apps/{id}",
     "",
-    "One of the user's apps: its title, description, suggested install directory (`null` when there is none), minimum core version (`minCore`, as `major.minor.sub`, `null` when there is none), its visibility (`listed`, `unlisted` or `secret`), category ids and dependencies (see `PUT /api/apps/{id}/depends`), all its releases, newest first, deleted ones too, and its screenshots. `deletedDay` is the day a release was deleted, or `null`. `404`, `app.notFound`: no such app, it is deleted, or it is another user's.",
+    "One of the user's apps: its title, description, tags (one text, each tag with its `#`, or empty), suggested install directory (`null` when there is none), minimum core version (`minCore`, as `major.minor.sub`, `null` when there is none), its visibility (`listed`, `unlisted` or `secret`), category ids and dependencies (see `PUT /api/apps/{id}/depends`), all its releases, newest first, deleted ones too, and its screenshots. `deletedDay` is the day a release was deleted, or `null`. `404`, `app.notFound`: no such app, it is deleted, or it is another user's.",
     "",
     "```json",
     "{",
     '  "id": "abc123",',
     '  "title": "My App",',
     '  "description": "What it does.",',
+    '  "tags": "#rts #2-player",',
     '  "installDir": "/apps/myapp",',
     '  "minCore": "3.01.10",',
     '  "visibility": "listed",',
@@ -347,25 +357,26 @@ function apiText(): string {
     "Makes an app. The body is JSON:",
     "",
     "```json",
-    '{ "title": "My App", "description": "What it does.", "installDir": "/apps/myapp", "minCore": "3.01.10", "categories": [1], "visibility": "listed" }',
+    '{ "title": "My App", "description": "What it does.", "installDir": "/apps/myapp", "minCore": "3.01.10", "categories": [1], "visibility": "listed", "tags": "rts 2-player" }',
     "```",
     "",
     `- \`title\`: 1 to ${TITLE_MAX} characters of printable ASCII (space to \`~\`).`,
     `- \`description\`: up to ${DESCRIPTION_MAX} characters of printable ASCII and line feeds. A CR LF counts as one line feed. It can be empty.`,
     `- \`installDir\`: the directory where SPUN on the Next installs the app the first time. The user can change it, and it is not used after the first install. If it is missing or empty, the server uses the install directory of the chosen categories. The server stores it in one form: \`\\\` becomes \`/\`, it starts with \`/\`, repeated slashes become one, and a slash at the end goes, so \`apps\\myapp\\\` is stored as \`/apps/myapp\`. Up to ${INSTALL_DIR_MAX} characters in that form. It is printable ASCII (space to \`}\`), and it cannot have a colon (so no drive letter), a \`.\` or \`..\` part, a part that ends with a dot or a space, or any of \`" * ? < > | ~\`. It cannot be \`/\`, or be in or under ${INSTALL_DIR_BANNED.slice(1).map((dir) => `\`${dir}\``).join(", ")}, in any case.`,
     "- `minCore`: the oldest Next core that the app runs on, as `major.minor.sub`, for example `3.01.10`. The major and minor numbers go from 0 to 15 and have one or two digits. The sub number goes from 0 to 255 and has one to three digits. If it is missing or empty, the app runs on any core. SPUN on the Next does not install any apps that depend on a newer core, directly or through a dependency.",
-    "- `categories`: category ids from `GET /api/categories`, at least one. Unknown ids are left out.",
+    "- `categories`: category ids from `GET /api/categories`, at least one. Unknown ids are left out. A sub-category alone is enough: the lists of its parent show the app too.",
     "- `visibility`: `listed`, `unlisted` or `secret`; missing or empty, it is `listed`. A listed app is in the catalogue lists and search, on the web and on the Next. An unlisted app is in neither, but its owner finds it in the web search and other publishers find it in the dependency picker on the web; use it for the parts of a larger app. A secret app is in neither, and only its owner finds it in the web search and the dependency picker; others can pick it only by its exact app id or alias. A direct link, downloads, installs and dependencies work for all three.",
+    `- \`tags\`: the app's tags for search, with spaces, commas, line breaks or \`#\` between them. The server stores each tag once, in lowercase and with its \`#\`, so \`RTS, 2-Player\` is stored as \`#rts #2-player\`. A tag has only letters, digits and hyphens, and the stored text is up to ${TAGS_MAX} characters. It can be empty.`,
     "",
     "A field that is missing or of the wrong type counts as empty, as does a body that is not a JSON object.",
     "",
     'The answer is `201` and `{ "id": "abc123" }`. An app is public when it has a release that is not deleted.',
     "",
-    "Errors, all `400`: `title.length`, `title.invalidCharacters`, `description.length`, `description.invalidCharacters`, `installDir.drive`, `installDir.invalidCharacters`, `installDir.dots`, `installDir.partEnd`, `installDir.banned`, `installDir.length`, `minCore.format`, `minCore.range`, `category.missing`, `visibility.unknown`, and `app.limitReached` when the user has as many apps as their limit permits (`limit` gives the limit).",
+    "Errors, all `400`: `title.length`, `title.invalidCharacters`, `description.length`, `description.invalidCharacters`, `tags.invalidCharacters`, `tags.length`, `installDir.drive`, `installDir.invalidCharacters`, `installDir.dots`, `installDir.partEnd`, `installDir.banned`, `installDir.length`, `minCore.format`, `minCore.range`, `category.missing`, `visibility.unknown`, and `app.limitReached` when the user has as many apps as their limit permits (`limit` gives the limit).",
     "",
     "### PUT /api/apps/{id}",
     "",
-    "Changes an app's title, description, suggested install directory, minimum core version, categories and visibility. The body is the same JSON as for `POST /api/apps`, with all six fields: a field left out is made empty, and a missing visibility is `listed`. The answer is `200` and `{}`. Errors: those of `POST /api/apps` except `app.limitReached`, and `404`, `app.notFound`.",
+    "Changes an app's title, description, suggested install directory, minimum core version, categories, visibility and tags. The body is the same JSON as for `POST /api/apps`. Send every field; only `tags` can be left out. Any other field left out is made empty, and a missing visibility is `listed`. When `tags` is missing or is not a string, the app keeps its tags; an empty string removes them. The answer is `200` and `{}`. Errors: those of `POST /api/apps` except `app.limitReached`, and `404`, `app.notFound`.",
     "",
     "### PUT /api/apps/{id}/depends",
     "",
@@ -383,7 +394,7 @@ function apiText(): string {
     "",
     "### GET /api/apps/{id}/depends/search",
     "",
-    "Searches the public apps on SPUN, any user's, for dependencies of one of the user's apps, as the dependency picker on the web does. Put the search text in `q`, for example `/api/apps/abc123/depends/search?q=library`. Text in the title or description finds listed and unlisted apps, and all the user's own apps. Capitals do not matter. An exact app id or alias finds any public app, secret ones too. The app itself is never found. A missing or empty `q` finds nothing.",
+    "Searches the public apps on SPUN, any user's, for dependencies of one of the user's apps, as the dependency picker on the web does. Put the search text in `q`, for example `/api/apps/abc123/depends/search?q=library`. Text in the title, description or tags finds listed and unlisted apps, and all the user's own apps. Capitals do not matter. An exact app id or alias finds any public app, secret ones too. The app itself is never found. A missing or empty `q` finds nothing.",
     "",
     "```json",
     '{ "apps": [{ "id": "def456", "title": "A Library", "username": "someone", "deleted": false }] }',

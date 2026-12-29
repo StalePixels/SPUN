@@ -105,6 +105,7 @@ export function apiAppFields(body: Record<string, unknown>): AppFields {
     minCore: textField(body.minCore),
     categories: Array.isArray(body.categories) ? body.categories.filter((value) => Number.isInteger(value)) : [],
     visibility: textField(body.visibility),
+    tags: typeof body.tags === "string" ? body.tags : undefined,
   };
 }
 

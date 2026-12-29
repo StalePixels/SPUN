@@ -1,4 +1,5 @@
 import { test as base } from "@playwright/test";
+import { makeApiKey, signedJson } from "../support/api";
 import { appCategoryIds, insertCategory, removeApps, removeCategories } from "../support/db";
 import { listedAppIds, uniqueSlug } from "../support/categories";
 import {
@@ -15,7 +16,7 @@ import { makeZip, sampleEntries, tempFiles } from "../support/zips";
 // The test's categories and app exist only for this test and are removed
 // outright at the end.
 type Fixture = {
-  category(): Promise<{ id: number; slug: string }>;
+  category(parentId?: number): Promise<{ id: number; slug: string }>;
   app(title: string, slugs: string[]): Promise<string>;
 };
 
@@ -25,9 +26,9 @@ const test = base.extend<{ made: Fixture }>({
       const categories: number[] = [];
       const apps: string[] = [];
       await provide({
-        async category() {
+        async category(parentId) {
           const slug = uniqueSlug();
-          const id = await insertCategory(slug, `E2E ${slug}`, `/e2e/${slug}`, 1);
+          const id = await insertCategory(slug, `E2E ${slug}`, `/e2e/${slug}`, 1, parentId);
           categories.push(id);
           return { id, slug };
         },
@@ -78,4 +79,21 @@ test("an app needs a category; with two, it shows on both category pages and not
   await expect(page.getByTestId(`public-app-category-${first.slug}`)).toBeVisible();
   await expect(page.getByTestId(`public-app-category-${second.slug}`)).toBeVisible();
   await expect(page.getByTestId(`public-app-category-${third.slug}`)).toHaveCount(0);
+});
+
+test("a sub-category alone is enough for an app, and the API gives its parent", async ({ page, made }) => {
+  const parent = await made.category();
+  const sub = await made.category(parent.id);
+  const id = await made.app(uniqueTitle("SubCategory"), [sub.slug]);
+  expect(await appCategoryIds(id)).toEqual([sub.id]);
+  await page.goto(`/publish/apps/${id}/details`);
+  await expect(page.getByTestId(`app-category-${sub.slug}`)).toBeChecked();
+  await expect(page.getByTestId(`app-category-${parent.slug}`)).not.toBeChecked();
+
+  const key = await makeApiKey(page);
+  const { body } = await signedJson(page.request, key, "GET", "/api/categories");
+  const listed = body.categories as { id: number; parent: number | null }[];
+  const at = listed.findIndex((category) => category.id === parent.id);
+  expect(listed[at]).toEqual({ id: parent.id, name: `E2E ${parent.slug}`, parent: null });
+  expect(listed[at + 1]).toEqual({ id: sub.id, name: `E2E ${sub.slug}`, parent: parent.id });
 });

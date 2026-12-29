@@ -47,6 +47,8 @@ export interface AppInfo {
   username: string;
   title: string;
   description: string;
+  // Each with its #, lowercase, one space between: "#rts #2-player".
+  tags: string;
   downloads: number;
   categories: string[];
   screenshots: Screenshot[];
@@ -82,6 +84,8 @@ export interface SavedApp {
 export interface Category {
   slug: string;
   name: string;
+  // The slug of a sub-category's top-level category; null for a top-level category.
+  parent: string | null;
 }
 
 export interface Slice<T> {
@@ -93,8 +97,10 @@ export interface Slice<T> {
 // serial that is not deleted. find(), list() and app() show only apps that have one.
 // resolve() gives the id that an app id or an alias names, deleted or not; an alias
 // can move to another app at any time, so the server resolves on every request.
-// categories() lists the live ones by name; inCategory() gives null for a slug that is not live,
-// else find() (text) or list() (no text) limited to the category's apps.
+// find() needs every one of searchTerms() in the title, the description or the tags.
+// categories() lists the live top-level ones by name, each followed by its live sub-categories by name.
+// inCategory() gives null for a slug that is not live, else find() (text) or list() (no text)
+// limited to the apps of the category and of its live sub-categories.
 // featured gives the app of the live feature: the latest published one whose time
 // has passed and whose app is public.
 export interface Catalogue {
@@ -171,6 +177,16 @@ export function zipRelease(relativePath: string): { id: AppId; serial: number } 
 // The ids of a release's depends column: app ids with one space between them.
 export function dependsList(text: string): AppId[] {
   return text.split(" ").flatMap((value) => parseAppId(value) ?? []);
+}
+
+// The same rule as searchTerms in the CMS (src/web/src/lib/rules.ts). Text between tags with only
+// punctuation, such as the comma in "#2, #rts", is not a term.
+export function searchTerms(text: string): string[] {
+  const terms = text
+    .split(/(#[a-z0-9-]+)/i)
+    .map((term) => term.trim())
+    .filter((term, _, all) => (all.length > 1 ? /[a-z0-9]/i.test(term) : term !== ""));
+  return terms.length === 0 ? [text] : terms;
 }
 
 // "key=value" from a LOG command, split at the first "=". The key is stored lowercase.

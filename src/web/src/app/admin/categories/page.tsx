@@ -1,13 +1,14 @@
-import Button from "react-bootstrap/Button";
 import { adminListCategories, requireAdmin } from "@/lib/admin";
-import { formatDay, isoDay } from "@/lib/rules";
+import { categoryLabel, checkCategoryParent, formatDay, isoDay } from "@/lib/rules";
 import { Breadcrumbs } from "../../Breadcrumbs";
-import { deleteAdminCategory, restoreAdminCategory } from "../actions";
 import { CategoryForm } from "./CategoryForm";
+import { CategoryStatus } from "./CategoryStatus";
 
 export default async function AdminCategoriesPage() {
   await requireAdmin();
   const rows = await adminListCategories();
+  const parentsFor = (id: number | null) =>
+    rows.filter((row) => checkCategoryParent(id, row.id, rows) === null).map(({ id, name }) => ({ id, name }));
   return (
     <>
       <Breadcrumbs items={[{ label: "Admin", href: "/admin" }, { label: "Categories" }]} />
@@ -19,7 +20,7 @@ export default async function AdminCategoriesPage() {
           New category
         </div>
         <div className="card-body">
-          <CategoryForm />
+          <CategoryForm parents={parentsFor(null)} />
         </div>
       </div>
 
@@ -27,7 +28,7 @@ export default async function AdminCategoriesPage() {
         <div key={category.id} className="card mb-4" data-testid={`admin-category-${category.id}`}>
           <div className="card-header d-flex justify-content-between align-items-center">
             <span className={category.deletedAt ? "text-body-secondary" : "fw-medium"}>
-              {category.name} <code className="ms-1">/catalogue/{category.slug}</code>
+              {categoryLabel(category, rows)} <code className="ms-1">/catalogue/{category.slug}</code>
             </span>
             {category.deletedAt && (
               <span className="text-body-secondary" data-testid="category-deleted">
@@ -37,29 +38,17 @@ export default async function AdminCategoriesPage() {
           </div>
           <div className="card-body">
             <CategoryForm
+              parents={parentsFor(category.id)}
               category={{
                 id: category.id,
                 slug: category.slug,
                 name: category.name,
+                parentId: category.parentId,
                 installDir: category.installDir,
                 specificity: category.specificity,
               }}
             />
-            {category.deletedAt ? (
-              <form action={restoreAdminCategory.bind(null, category.id)}>
-                <Button data-testid="category-restore" type="submit" variant="outline-primary">
-                  <i className="bi bi-arrow-counterclockwise me-1" />
-                  Restore
-                </Button>
-              </form>
-            ) : (
-              <form action={deleteAdminCategory.bind(null, category.id)}>
-                <Button data-testid="category-delete" type="submit" variant="outline-danger">
-                  <i className="bi bi-trash me-1" />
-                  Delete
-                </Button>
-              </form>
-            )}
+            <CategoryStatus id={category.id} deleted={category.deletedAt !== null} />
           </div>
         </div>
       ))}

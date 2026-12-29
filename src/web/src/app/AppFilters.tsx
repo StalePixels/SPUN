@@ -33,7 +33,7 @@ export function AppFilters({
   path: AppsPath;
   filter: Partial<AppFilter>;
   owners?: string[];
-  categories: { slug: string; name: string }[];
+  categories: { slug: string; label: string }[];
 }) {
   const router = useRouter();
   // The form has the text typed in the search box too, so a change of a list keeps it.
@@ -86,7 +86,7 @@ export function AppFilters({
         {filter.owner !== undefined && list("owner", "Owner", [ALL, ...owners.map((name) => ({ value: name, label: name }))])}
         {list("category", "Category", [
           ALL,
-          ...categories.map(({ slug, name }) => ({ value: slug, label: name })),
+          ...categories.map(({ slug, label }) => ({ value: slug, label })),
           { value: NO_CATEGORY, label: "None" },
         ])}
         {list("visibility", "Visibility", [ALL, ...VISIBILITY])}

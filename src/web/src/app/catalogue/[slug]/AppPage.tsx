@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { appView } from "@/lib/catalogue";
-import { formatDay } from "@/lib/rules";
+import { catalogueHref, formatDay } from "@/lib/rules";
 import { savedIds } from "@/lib/saved";
 import { currentUser } from "@/lib/session";
 import { Breadcrumbs } from "../../Breadcrumbs";
@@ -39,6 +39,16 @@ export async function AppPage({ id }: { id: string }) {
 
       {app.description && (
         <p className="mb-4" data-testid="public-app-description">{app.description}</p>
+      )}
+
+      {app.tags && (
+        <p className="mb-4" data-testid="public-app-tags">
+          {app.tags.split(" ").map((tag) => (
+            <Link key={tag} href={catalogueHref("/catalogue", tag, 1)} className="me-2">
+              {tag}
+            </Link>
+          ))}
+        </p>
       )}
 
       <ScreenshotGallery title={app.title} shots={screenshots} />

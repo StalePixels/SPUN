@@ -34,6 +34,7 @@ function appFields(formData: FormData): AppFields {
       .filter((value) => typeof value === "string")
       .map(Number),
     visibility: text(formData, "visibility"),
+    tags: text(formData, "tags"),
   };
 }
 

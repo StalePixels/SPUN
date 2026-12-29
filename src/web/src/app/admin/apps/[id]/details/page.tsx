@@ -22,6 +22,7 @@ export default async function AdminDetailsPage({ params }: { params: Promise<{ i
               id: app.id,
               title: app.title,
               description: app.description,
+              tags: app.tags,
               installDir: app.installDir,
               minCore: formatMinCore(app.minCore),
               visibility: app.visibility,

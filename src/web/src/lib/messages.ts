@@ -66,6 +66,10 @@ export function problemMessage(problem: Problem): string {
       return `The description cannot use: ${characters(problem.chars)}`;
     case "description.length":
       return `The description must be ${max} characters or fewer.`;
+    case "tags.invalidCharacters":
+      return `Tags cannot use: ${characters(problem.chars)}`;
+    case "tags.length":
+      return `The tags must be ${max} characters or fewer in total, with a # for each and a space between.`;
     case "changelog.invalidCharacters":
       return `The changelog cannot use: ${characters(problem.chars)}`;
     case "changelog.length":
@@ -110,6 +114,10 @@ export function problemMessage(problem: Problem): string {
       return "Choose at least one category.";
     case "category.specificity":
       return `The specificity must be a whole number from 0 to ${max}.`;
+    case "category.parent":
+      return "The parent must be another category that is top-level and not deleted.";
+    case "category.hasSubcategories":
+      return "This category has sub-categories. Delete them or change their parent first.";
     case "releaseDate.invalid":
       return "The release date is not a real date.";
     case "releaseDate.future":

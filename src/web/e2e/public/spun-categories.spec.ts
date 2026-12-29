@@ -1,4 +1,4 @@
-import { liveCategoriesByName } from "../support/db";
+import { insertCategory, linkCategory, liveCategoriesInOrder, removeCategories } from "../support/db";
 import { test, expect } from "../support/searchData";
 import { spun, type SpunReply } from "../support/spunServer";
 
@@ -10,8 +10,8 @@ function ok(reply: SpunReply) {
   return reply;
 }
 
-test("SPCATS lists every live category in name order, and none that is deleted", async ({ data }) => {
-  const want = await liveCategoriesByName();
+test("SPCATS lists every live category, sub-categories after their parent, and none that is deleted", async ({ data }) => {
+  const want = await liveCategoriesInOrder();
   const got = [];
   let page = 1;
   for (;;) {
@@ -73,4 +73,37 @@ test("SPCAT gives an error for an unknown, deleted or malformed slug and for a b
     const reply = await spun(command);
     expect(reply.error, command).toMatch(/_ERROR/);
   }
+});
+
+test("SPCATS gives a sub-category its parent, and SPCAT of the parent includes its apps", async ({ data }) => {
+  const slug = `${data.one.slug.slice(0, 14)}-s`;
+  const sub = await insertCategory(slug, "E2E Sub", undefined, 0, data.one.id);
+  try {
+    await linkCategory(data.inOne.id, sub);
+    await linkCategory(data.inTwo.id, sub);
+    const listed = [];
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const reply = ok(await spun(`SPCATS ${page}`));
+      pages = reply.pages;
+      listed.push(...reply.categories);
+    }
+    expect(listed).toEqual(await liveCategoriesInOrder());
+    expect(listed).toContainEqual({ slug, name: "E2E Sub", parent: data.one.slug });
+
+    const both = [data.inOne.id, data.inTwo.id].sort();
+    const parent = ok(await spun(`SPCAT ${data.one.slug} 1`));
+    expect([...parent.apps].sort()).toEqual(both);
+    expect(parent.total).toBe(2);
+    expect([...ok(await spun(`SPCAT ${slug} 1`)).apps].sort()).toEqual(both);
+  } finally {
+    await removeCategories([sub]);
+  }
+});
+
+test("SPFIND and SPCAT need every tag and text of the search, as the web does", async ({ data }) => {
+  expect(ok(await spun(`SPFIND 1 ${data.tag}`)).apps).toEqual([data.inOne.id, data.inTwo.id]);
+  expect(ok(await spun(`SPFIND 1 #2 ${data.tag}`)).apps).toEqual([data.inOne.id]);
+  expect(ok(await spun(`SPFIND 1 ${data.tag} #2`)).apps).toEqual([data.inOne.id]);
+  expect(ok(await spun(`SPCAT ${data.two.slug} 1 ${data.titleWord} ${data.tag}`)).apps).toEqual([data.inTwo.id]);
+  expect(ok(await spun(`SPCAT ${data.two.slug} 1 #2 ${data.tag}`)).apps).toEqual([]);
 });

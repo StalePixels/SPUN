@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("./categories", () => ({ liveCategories: async () => [{ id: 1 }], appCategoryList: async () => [], setAppCategories: async () => {} }));
 
 const { checkAppFields } = await import("./apps");
+const { apiAppFields } = await import("./api");
 
 const fields = { title: "My App", description: "", installDir: "/apps/myapp", minCore: "", categories: [1], visibility: "" };
 
@@ -40,5 +41,34 @@ describe("checkAppFields and the visibility", () => {
     expect(await checkAppFields({ ...fields, minCore: "bad", visibility: "hidden" })).toMatchObject({
       error: { code: "minCore.format" },
     });
+  });
+});
+
+describe("checkAppFields and the tags", () => {
+  it("cleans the tags", async () => {
+    expect(await checkAppFields({ ...fields, tags: "RTS, 2-player" })).toMatchObject({ ok: true, tags: "#rts #2-player" });
+    expect(await checkAppFields({ ...fields, tags: "" })).toMatchObject({ ok: true, tags: "" });
+  });
+
+  it("gives no tags when they are left out, so an edit keeps the stored ones", async () => {
+    expect(await checkAppFields(fields)).toMatchObject({ ok: true, tags: undefined });
+  });
+
+  it("refuses bad tags with their code", async () => {
+    expect(await checkAppFields({ ...fields, tags: "a_b" })).toMatchObject({ error: { code: "tags.invalidCharacters" } });
+    expect(await checkAppFields({ ...fields, tags: "a".repeat(256) })).toMatchObject({ error: { code: "tags.length" } });
+  });
+});
+
+describe("apiAppFields and the tags", () => {
+  it("passes a string through, and an empty one", () => {
+    expect(apiAppFields({ tags: "rts" }).tags).toBe("rts");
+    expect(apiAppFields({ tags: "" }).tags).toBe("");
+  });
+
+  it("reads a missing value, or one that is not a string, as left out", () => {
+    for (const body of [{}, { tags: null }, { tags: ["rts"] }, { tags: 5 }]) {
+      expect(apiAppFields(body).tags, JSON.stringify(body)).toBeUndefined();
+    }
   });
 });

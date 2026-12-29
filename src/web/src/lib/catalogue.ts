@@ -4,10 +4,10 @@ import { alias } from "drizzle-orm/mysql-core";
 import { aliases, appCategories, apps, categories, releases, savedApps, users } from "@/db/schema";
 import { NO_CATEGORY, type OwnAppFilter } from "./appfilter";
 import { parseAppId, type AppId } from "./apps";
-import { appCategoryList, appCategoryMap, liveCategories, liveCategory, type Category } from "./categories";
+import { appCategoryList, appCategoryMap, liveCategories, liveCategory, type Category, type LiveCategory } from "./categories";
 import { db } from "./db";
 import { liveFeature } from "./featured";
-import { CATALOGUE_PAGE_SIZE, FEATURED, type Visibility } from "./rules";
+import { CATALOGUE_PAGE_SIZE, FEATURED, searchTerms, type Visibility } from "./rules";
 import { appScreenshots, mainScreenshots, type Screenshot } from "./screenshots";
 
 export type CatalogueRow = {
@@ -25,6 +25,7 @@ export type PublicApp = {
   id: AppId;
   title: string;
   description: string;
+  tags: string;
   username: string | null;
   downloads: number;
 };
@@ -54,12 +55,20 @@ function latestSerial() {
     .where(and(eq(latest.appId, apps.id), isNull(latest.deletedAt)))})`;
 }
 
+// The category itself or one of its live sub-categories.
 function inCategory(categoryId: number) {
   return exists(
     db()
       .select({ one: sql`1` })
       .from(appCategories)
-      .where(and(eq(appCategories.appId, apps.id), eq(appCategories.categoryId, categoryId))),
+      .innerJoin(categories, eq(categories.id, appCategories.categoryId))
+      .where(
+        and(
+          eq(appCategories.appId, apps.id),
+          isNull(categories.deletedAt),
+          or(eq(categories.id, categoryId), eq(categories.parentId, categoryId)),
+        ),
+      ),
   );
 }
 
@@ -75,18 +84,20 @@ function namedLike(text: string) {
   );
 }
 
-// With no slug, a link to any live category.
+// With no slug, a link to any live category; with one, to that category or one of its live sub-categories.
 function inLiveCategory(slug?: string) {
+  const parent = alias(categories, "parent");
   return exists(
     db()
       .select({ one: sql`1` })
       .from(appCategories)
       .innerJoin(categories, eq(categories.id, appCategories.categoryId))
+      .leftJoin(parent, eq(parent.id, categories.parentId))
       .where(
         and(
           eq(appCategories.appId, apps.id),
           isNull(categories.deletedAt),
-          slug === undefined ? undefined : eq(categories.slug, slug),
+          slug === undefined ? undefined : or(eq(categories.slug, slug), eq(parent.slug, slug)),
         ),
       ),
   );
@@ -109,8 +120,16 @@ export function shownIn(states: Visibility[], viewerId: string | null) {
 // A copy of SPUNServer's FIND rule (src/server/src/mysqlCatalogue.ts), so the
 // web and the Next find the same apps for the same text.
 export function matches(query: string) {
-  const pattern = likePattern(query);
-  return or(sql`lower(${apps.title}) like ${pattern}`, sql`lower(${apps.description}) like ${pattern}`);
+  return and(
+    ...searchTerms(query).map((term) => {
+      const pattern = likePattern(term);
+      return or(
+        sql`lower(${apps.title}) like ${pattern}`,
+        sql`lower(${apps.description}) like ${pattern}`,
+        sql`lower(${apps.tags}) like ${pattern}`,
+      );
+    }),
+  );
 }
 
 async function withDetails(rows: Omit<CatalogueRow, "categories" | "screenshot">[]): Promise<CatalogueRow[]> {
@@ -198,6 +217,7 @@ export async function publicApp(id: AppId): Promise<PublicApp | null> {
       id: apps.id,
       title: apps.title,
       description: apps.description,
+      tags: apps.tags,
       username: users.username,
       downloads: apps.downloads,
     })
@@ -245,7 +265,7 @@ export async function liveReleases(id: AppId): Promise<PublicRelease[]> {
 
 export type CatalogueView = {
   category: Category | null;
-  categories: Category[];
+  categories: LiveCategory[];
   rows: CatalogueRow[];
   more: boolean;
 };

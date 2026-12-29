@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  categoryBySlug,
   insertAlias,
   insertApp,
   insertCategory,
@@ -8,6 +9,7 @@ import {
   markAppDeleted,
   removeCategories,
   removeTestUser,
+  setCategoryParent,
   setAppVisibility,
 } from "../support/db";
 import { uniqueSlug } from "../support/categories";
@@ -94,6 +96,19 @@ test("the filters work together, keep the search, and Back undoes them", async (
   await page.getByTestId("apps-category").selectOption(data.slug);
   await expectApps(page, [data.game]);
   await expect(page.getByTestId("admin-app-categories")).toHaveText(data.slug);
+
+  const parentSlug = `${data.slug}-p`;
+  const parent = await insertCategory(parentSlug, parentSlug);
+  try {
+    await setCategoryParent((await categoryBySlug(data.slug))!.id, parent);
+    await page.reload();
+    await waitForHydration(page.getByTestId("apps-category"));
+    await page.getByTestId("apps-category").selectOption(parentSlug);
+    await expect(page).toHaveURL((url) => url.searchParams.get("category") === parentSlug);
+    await expectApps(page, [data.game]);
+  } finally {
+    await removeCategories([parent]);
+  }
 });
 
 test("an owner's name and app count open that owner's apps", async ({ page, data }) => {

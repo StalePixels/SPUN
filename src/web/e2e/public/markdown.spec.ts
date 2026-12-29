@@ -67,6 +67,8 @@ test("the app page has a Markdown copy with the same details", async ({ page, da
   expect(lines.some((line) => line.includes(data.owner.username))).toBe(true);
   expect(text).toContain(`[${data.one.name}](/catalogue/${data.one.slug}.md)`);
   expect(lines).toContain(`Has ${data.descriptionWord} in it`);
+  expect(text).toContain(`](/catalogue.md?q=${encodeURIComponent(data.tag)})`);
+  expect(await markdownAppIds(page, `/catalogue.md?q=${encodeURIComponent(data.tag)}`)).toEqual([id, data.inTwo.id]);
   expect(text).toContain(`[${id}-0002.zip](/catalogue/${id}/download)`);
   // The latest version is in the details, and each release has a heading, newest first.
   expect(lines.some((line) => !line.startsWith("#") && line.includes("1.1"))).toBe(true);

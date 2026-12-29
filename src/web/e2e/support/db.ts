@@ -28,11 +28,12 @@ export async function appRow(appId: string) {
     user_id: string;
     title: string;
     description: string;
+    tags: string;
     install_dir: string | null;
     visibility: string;
     deleted_at: Date | null;
   }>(
-    "select id, user_id, title, description, install_dir, visibility, deleted_at from apps where id = ?",
+    "select id, user_id, title, description, tags, install_dir, visibility, deleted_at from apps where id = ?",
     [appId],
   );
   return row;
@@ -156,6 +157,11 @@ export async function insertAppWithId(
     installDir,
   ]);
   return id;
+}
+
+// Only on an app that the test made. Tags are in the stored form: "#rts #2-player".
+export async function setAppTags(appId: string, tags: string): Promise<void> {
+  await query("update apps set tags = ? where id = ?", [tags, appId]);
 }
 
 // Only on an app that the test made.
@@ -427,6 +433,7 @@ export async function setReleaseCreatedAt(appId: string, serial: number, created
 
 export type CategoryRow = {
   id: number;
+  parent_id: number | null;
   slug: string;
   name: string;
   install_dir: string;
@@ -436,7 +443,7 @@ export type CategoryRow = {
 
 export async function categoryBySlug(slug: string): Promise<CategoryRow | undefined> {
   const [row] = await query<CategoryRow>(
-    "select id, slug, name, install_dir, specificity, deleted_at from categories where slug = ?",
+    "select id, parent_id, slug, name, install_dir, specificity, deleted_at from categories where slug = ?",
     [slug],
   );
   return row;
@@ -453,12 +460,13 @@ export async function insertCategory(
   name: string,
   installDir = `/e2e/${slug}`,
   specificity = 0,
+  parentId: number | null = null,
 ): Promise<number> {
   const connection = await mysql.createConnection(settings.databaseUrl);
   try {
     const [result] = await connection.query<ResultSetHeader>(
-      "insert into categories (slug, name, install_dir, specificity) values (?, ?, ?, ?)",
-      [slug, name, installDir, specificity],
+      "insert into categories (slug, name, install_dir, specificity, parent_id) values (?, ?, ?, ?, ?)",
+      [slug, name, installDir, specificity, parentId],
     );
     return result.insertId;
   } finally {
@@ -470,6 +478,10 @@ export async function linkCategory(appId: string, categoryId: number): Promise<v
   await query("insert into app_categories (app_id, category_id) values (?, ?)", [appId, categoryId]);
 }
 
+export async function unlinkCategory(appId: string, categoryId: number): Promise<void> {
+  await query("delete from app_categories where app_id = ? and category_id = ?", [appId, categoryId]);
+}
+
 export async function appCategoryIds(appId: string): Promise<number[]> {
   const rows = await query<{ category_id: number }>(
     "select category_id from app_categories where app_id = ? order by category_id",
@@ -478,11 +490,13 @@ export async function appCategoryIds(appId: string): Promise<number[]> {
   return rows.map((row) => row.category_id);
 }
 
-// The public apps in a category, by the rule the catalogue uses.
+// The public apps in a category or in its live sub-categories, by the rule the catalogue uses.
 export async function publicAppIdsIn(categoryId: number): Promise<string[]> {
   const rows = await query<{ id: string }>(
-    `select a.id from apps a join app_categories ac on ac.app_id = a.id
-     where ac.category_id = ? and a.deleted_at is null
+    `select distinct a.id from apps a
+     join app_categories ac on ac.app_id = a.id
+     join categories c on c.id = ac.category_id
+     where c.deleted_at is null and ? in (c.id, c.parent_id) and a.deleted_at is null
        and exists (select 1 from releases r where r.app_id = a.id and r.deleted_at is null)`,
     [categoryId],
   );
@@ -491,6 +505,10 @@ export async function publicAppIdsIn(categoryId: number): Promise<string[]> {
 
 export async function markCategoryDeleted(id: number): Promise<void> {
   await query("update categories set deleted_at = now() where id = ?", [id]);
+}
+
+export async function setCategoryParent(id: number, parentId: number | null): Promise<void> {
+  await query("update categories set parent_id = ? where id = ?", [parentId, id]);
 }
 
 export async function liveCategorySlugs(): Promise<string[]> {
@@ -502,6 +520,7 @@ export async function liveCategorySlugs(): Promise<string[]> {
 export async function removeCategories(ids: number[]): Promise<void> {
   if (ids.length === 0) return;
   await query("delete from app_categories where category_id in (?)", [ids]);
+  await query("update categories set parent_id = null where parent_id in (?)", [ids]);
   await query("delete from categories where id in (?)", [ids]);
 }
 
@@ -705,7 +724,12 @@ export async function removeClientLog(names: string[]): Promise<void> {
   await query("delete from client_log where name in (?)", [names]);
 }
 
-// The live categories in the order SPCATS lists them: by name, then id.
-export async function liveCategoriesByName(): Promise<{ slug: string; name: string }[]> {
-  return query("select slug, name from categories where deleted_at is null order by name, id");
+// The live categories in the order SPCATS and the CMS list them: the top-level ones by name
+// then id, each followed by its sub-categories by name then id. parent is the parent's slug.
+export async function liveCategoriesInOrder(): Promise<{ slug: string; name: string; parent: string | null }[]> {
+  return query(
+    `select c.slug, c.name, p.slug as parent from categories c left join categories p on p.id = c.parent_id
+     where c.deleted_at is null
+     order by coalesce(p.name, c.name), coalesce(p.id, c.id), p.id is not null, c.name, c.id`,
+  );
 }

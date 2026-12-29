@@ -18,6 +18,7 @@ const Tag = {
   slug: 0x21,
   dependsCount: 0x22,
   minCore: 0x23,
+  parent: 0x27,
 };
 
 type Field = { tag: number; value: Buffer };
@@ -59,7 +60,7 @@ export type Counts = { total: number; page: number; pages: number };
 export type SpunReply =
   | ({
       error: null;
-      categories: { slug: string; name: string }[];
+      categories: { slug: string; name: string; parent: string | null }[];
       apps: string[];
       ids: string[];
       dependsCount: number | null;
@@ -73,7 +74,7 @@ export async function spun(command: string): Promise<SpunReply> {
   const size = raw[2] | (raw[3] << 8);
   const top = fields(raw.subarray(4, 4 + size));
   const counts: Counts = { total: 0, page: 0, pages: 0 };
-  const categories: { slug: string; name: string }[] = [];
+  const categories: { slug: string; name: string; parent: string | null }[] = [];
   const apps: string[] = [];
   const ids: string[] = [];
   let dependsCount: number | null = null;
@@ -88,7 +89,7 @@ export async function spun(command: string): Promise<SpunReply> {
     if (tag === Tag.categoryEntry) {
       const entry = fields(value);
       const get = (t: number) => entry.find((f) => f.tag === t)?.value.toString("latin1") ?? "";
-      categories.push({ slug: get(Tag.slug), name: get(Tag.category) });
+      categories.push({ slug: get(Tag.slug), name: get(Tag.category), parent: get(Tag.parent) || null });
     }
     if (tag === Tag.app) apps.push(fields(value).find((f) => f.tag === Tag.appId)?.value.toString("latin1") ?? "");
   }

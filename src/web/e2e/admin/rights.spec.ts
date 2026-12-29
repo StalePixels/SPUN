@@ -167,6 +167,24 @@ test("an admin saves another user's install directory through the same rules", a
   expect(await appRow(id)).toMatchObject({ install_dir: "/apps/theirs" });
 });
 
+test("an admin saves another user's tags through the same rules", async ({ page, people }) => {
+  const owner = await people.user();
+  const id = await people.app(owner, "Rights tags");
+  await page.goto(`/admin/apps/${id}/details`);
+
+  await page.getByTestId("app-tags").fill("RTS, 2-Player");
+  await clickHydrated(page.getByTestId("app-submit"));
+  await expect(page.getByTestId("form-saved")).toBeVisible();
+  expect(await appRow(id)).toMatchObject({ tags: "#rts #2-player" });
+  await page.reload();
+  await expect(page.getByTestId("app-tags")).toHaveValue("#rts #2-player");
+
+  await page.getByTestId("app-tags").fill("a_b");
+  await clickHydrated(page.getByTestId("app-submit"));
+  await expect(page.getByTestId("form-error")).toHaveAttribute("data-error", "tags.invalidCharacters");
+  expect(await appRow(id)).toMatchObject({ tags: "#rts #2-player" });
+});
+
 test("aliases: add, refuse bad names and clashes, move to another app, remove", async ({ page, people }) => {
   const owner = await people.user();
   const first = await people.app(owner, "Alias one");

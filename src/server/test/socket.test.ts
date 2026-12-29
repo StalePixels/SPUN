@@ -350,9 +350,9 @@ describe("SPCATS", () => {
     assert.deepEqual([first.total, first.page, first.pages], [29, 1, 2]);
     assert.equal(first.categories.length, 20);
     assert.deepEqual(first.categories.slice(0, 3), [
-      { slug: "empty", name: "Empty" },
-      { slug: "filler-1", name: "Filler 01" },
-      { slug: "filler-2", name: "Filler 02" },
+      { slug: "empty", name: "Empty", parent: null },
+      { slug: "filler-1", name: "Filler 01", parent: null },
+      { slug: "filler-2", name: "Filler 02", parent: null },
     ]);
     client.send("SPCATS 2\n");
     const second = await client.reply(decodeCategories);

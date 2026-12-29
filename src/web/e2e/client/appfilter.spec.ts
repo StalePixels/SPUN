@@ -17,7 +17,7 @@ import {
 import { expect, test as base, waitForHydration } from "../support/pages";
 import { accounts } from "../support/settings";
 
-type Data = { stamp: string; slug: string; category: number; game: string; bare: string };
+type Data = { stamp: string; slug: string; category: number; parent: { id: number; slug: string }; game: string; bare: string };
 
 // Titles share a stamp, so a search for it shows only these apps. The deleted
 // app and the other publisher's app must never show.
@@ -32,15 +32,16 @@ const test = base.extend<{ data: Data }>({
       const gone = await insertApp(client.id, `${stamp} Gone`);
       await insertApp(other, `${stamp} Theirs`);
       const slug = uniqueSlug();
-      const category = await insertCategory(slug, slug);
+      const parent = { id: await insertCategory(`${slug}-p`, `${slug}-p`), slug: `${slug}-p` };
+      const category = await insertCategory(slug, slug, undefined, 0, parent.id);
       await linkCategory(game, category);
       await setAppVisibility(bare, "secret");
       await markAppDeleted(gone);
       await insertAlias(`${stamp}al`, bare);
-      await provide({ stamp, slug, category, game, bare });
+      await provide({ stamp, slug, category, parent, game, bare });
       await removeApps([game, bare, gone]);
       await removeTestUser(other);
-      await removeCategories([category]);
+      await removeCategories([category, parent.id]);
     },
     { timeout: 30_000 },
   ],
@@ -78,6 +79,10 @@ test("a publisher searches and filters their own live apps", async ({ page, data
   await expectApps(page, [data.game]);
   await page.getByTestId("apps-category").selectOption("_none");
   await expectApps(page, [data.bare]);
+  await page.getByTestId("apps-category").selectOption(data.parent.slug);
+  await expectApps(page, [data.game]);
+  await page.getByTestId("apps-category").selectOption("_none");
+  await expectApps(page, [data.bare]);
   await page.getByTestId("apps-visibility").selectOption("listed");
   await expectApps(page, []);
   await page.goBack();
@@ -93,6 +98,7 @@ test("GET /api/apps takes the same filters", async ({ page, data }) => {
   for (const [query, ids] of [
     ["", [data.bare, data.game]],
     [`&category=${data.category}`, [data.game]],
+    [`&category=${data.parent.id}`, [data.game]],
     ["&category=_none", [data.bare]],
     ["&visibility=secret", [data.bare]],
     [`&visibility=secret&category=${data.category}`, []],

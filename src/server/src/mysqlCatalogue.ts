@@ -2,6 +2,7 @@ import mysql, { type RowDataPacket } from "mysql2/promise";
 import {
   dependsList,
   FEATURED,
+  searchTerms,
   type AppId,
   type AppName,
   type Catalogue,
@@ -19,9 +20,6 @@ const PUBLIC = `a.deleted_at IS NULL
 const LISTED = `${PUBLIC}
   AND a.visibility = 'listed'`;
 
-const MATCH = `${LISTED}
-  AND (LOWER(a.title) LIKE ? OR LOWER(a.description) LIKE ?)`;
-
 const FOUND = `SELECT a.id, u.username, a.title, r.serial, r.version, r.release_date AS date, a.downloads
   FROM apps a
   JOIN users u ON u.id = a.user_id
@@ -29,10 +27,21 @@ const FOUND = `SELECT a.id, u.username, a.title, r.serial, r.version, r.release_
     SELECT MAX(serial) FROM releases WHERE app_id = a.id AND deleted_at IS NULL)`;
 
 const IN_CATEGORY = `AND EXISTS (
-  SELECT 1 FROM app_categories WHERE app_id = a.id AND category_id = ?)`;
+  SELECT 1 FROM app_categories ac
+  JOIN categories c ON c.id = ac.category_id
+  WHERE ac.app_id = a.id AND c.deleted_at IS NULL AND ? IN (c.id, c.parent_id))`;
 
 function likePattern(text: string): string {
   return `%${text.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+function matching(text: string): { where: string; args: string[] } {
+  const patterns = searchTerms(text).map(likePattern);
+  const term = "AND (LOWER(a.title) LIKE ? OR LOWER(a.description) LIKE ? OR LOWER(a.tags) LIKE ?)";
+  return {
+    where: [LISTED, ...patterns.map(() => term)].join(" "),
+    args: patterns.flatMap((pattern) => [pattern, pattern, pattern]),
+  };
 }
 
 const foundApp = (row: RowDataPacket): FoundApp => ({
@@ -69,17 +78,17 @@ export function mysqlCatalogue(uri: string): Catalogue {
     },
 
     async find(text, offset, limit) {
-      const pattern = likePattern(text);
+      const { where, args } = matching(text);
       const [[count]] = await pool.query<RowDataPacket[]>(
-        `SELECT COUNT(*) AS total FROM apps a WHERE ${MATCH}`,
-        [pattern, pattern],
+        `SELECT COUNT(*) AS total FROM apps a WHERE ${where}`,
+        args,
       );
       const [rows] = await pool.query<RowDataPacket[]>(
         `${FOUND}
-         WHERE ${MATCH}
+         WHERE ${where}
          ORDER BY a.title, a.id
          LIMIT ? OFFSET ?`,
-        [pattern, pattern, limit, offset],
+        [...args, limit, offset],
       );
       return { total: Number(count.total), items: rows.map(foundApp) };
     },
@@ -103,9 +112,11 @@ export function mysqlCatalogue(uri: string): Catalogue {
         "SELECT COUNT(*) AS total FROM categories WHERE deleted_at IS NULL",
       );
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT slug, name FROM categories
-         WHERE deleted_at IS NULL
-         ORDER BY name, id
+        `SELECT c.slug, c.name, p.slug AS parent
+         FROM categories c
+         LEFT JOIN categories p ON p.id = c.parent_id
+         WHERE c.deleted_at IS NULL
+         ORDER BY COALESCE(p.name, c.name), COALESCE(p.id, c.id), p.id IS NOT NULL, c.name, c.id
          LIMIT ? OFFSET ?`,
         [limit, offset],
       );
@@ -121,10 +132,10 @@ export function mysqlCatalogue(uri: string): Catalogue {
         return null;
       }
       const categoryId = categories[0].id;
-      const pattern = likePattern(text);
-      const where = text === "" ? `${LISTED} ${IN_CATEGORY}` : `${MATCH} ${IN_CATEGORY}`;
+      const match = text === "" ? { where: LISTED, args: [] } : matching(text);
+      const where = `${match.where} ${IN_CATEGORY}`;
       const order = text === "" ? "r.release_date DESC, r.created_at DESC, a.title, a.id" : "a.title, a.id";
-      const args = text === "" ? [categoryId] : [pattern, pattern, categoryId];
+      const args = [...match.args, categoryId];
       const [[count]] = await pool.query<RowDataPacket[]>(
         `SELECT COUNT(*) AS total FROM apps a WHERE ${where}`,
         args,
@@ -141,7 +152,7 @@ export function mysqlCatalogue(uri: string): Catalogue {
 
     async app(id) {
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT u.username, a.title, a.description, a.downloads, a.install_dir, a.min_core,
+        `SELECT u.username, a.title, a.description, a.tags, a.downloads, a.install_dir, a.min_core,
            (SELECT depends_count FROM releases
             WHERE app_id = a.id AND deleted_at IS NULL
             ORDER BY serial DESC LIMIT 1) AS depends_count
@@ -171,6 +182,7 @@ export function mysqlCatalogue(uri: string): Catalogue {
         username: app.username,
         title: app.title,
         description: app.description,
+        tags: app.tags,
         downloads: Number(app.downloads),
         categories: categories.map((row) => row.name as string),
         screenshots: screenshots as Screenshot[],

@@ -7,6 +7,7 @@ import {
   DESCRIPTION_MAX,
   INSTALL_DIR_BANNED,
   INSTALL_DIR_MAX,
+  TAGS_MAX,
   MAX_IMAGE_PIXELS_TEXT,
   MAX_SCREENSHOT_TEXT,
   MAX_UNPACKED_TEXT,
@@ -81,11 +82,12 @@ export const MCP_FIELDS = {
     "The minimum core version, as major.minor.sub, for example 3.01.10. Left out or empty, the app runs on any core.",
   categories: "Category ids from list_categories, at least one. Unknown ids are left out.",
   visibility: "listed, unlisted or secret. Left out or empty, it is listed.",
+  tags: `The app's tags for search, for example "rts 2-player": letters, digits and hyphens, with spaces, commas or # between tags, up to ${TAGS_MAX} characters as stored. Left out, update_app keeps the tags the app has; an empty string removes them.`,
   depends: `App ids of other apps on SPUN that are not deleted, any user's, up to ${DEPENDS_MAX}. Not aliases, and not the app itself. An empty or missing list removes every dependency.`,
   dependsQuery:
-    "The search text: part of an app's title or description, or an exact app id or alias. Capitals do not matter. Left out or empty, nothing is found.",
+    "The search text: part of an app's title, description or tags, or an exact app id or alias. Each #tag in it is a separate term, and an app must match every term. Capitals do not matter. Left out or empty, nothing is found.",
   appsQuery: "Part of an app's title, or an exact app id or alias. Capitals do not matter. Left out or empty, it is no filter.",
-  appsCategory: `A category id from list_categories, or ${NO_CATEGORY} for apps in no category. Left out or unknown, it is no filter.`,
+  appsCategory: `A category id from list_categories (a top-level category includes its sub-categories), or ${NO_CATEGORY} for apps in no category. Left out or unknown, it is no filter.`,
   appsVisibility: "listed, unlisted or secret. Left out or any other value, it is no filter.",
   downloadsApp: "The id of one of the user's apps, for its downloads by version. Left out or empty, all the user's apps, by app.",
   downloadsRange: `The number of days, up to today: ${STATS_RANGES.join(", ")}. Left out or any other value, it is ${DEFAULT_STATS_RANGE}.`,
@@ -96,7 +98,8 @@ export const MCP_FIELDS = {
 
 const APP_FIELD_RULES = [
   `title is 1 to ${TITLE_MAX} characters of printable ASCII (space to ~). description is up to ${DESCRIPTION_MAX} characters of printable ASCII and line feeds; it can be empty.`,
-  "categories takes ids from list_categories, at least one; unknown ids are left out.",
+  "categories takes ids from list_categories, at least one; unknown ids are left out. A sub-category alone is enough: its parent's lists show the app too.",
+  `tags is text with spaces, commas, line breaks or # between the tags. SPUN stores each tag once, in lowercase and with its #, so "RTS, 2-Player" is stored as "#rts #2-player". A tag has only letters, digits and hyphens (tags.invalidCharacters), and the stored text is up to ${TAGS_MAX} characters (tags.length). Search finds an app by its tags.`,
   "visibility is listed, unlisted or secret; left out or empty, it is listed (visibility.unknown for any other value). A listed app is in the catalogue lists and search, on the web and on the Next. An unlisted app is in neither, but its owner finds it in the web search and other publishers find it in the dependency picker on the web; use it for the parts of a larger app. A secret app is in neither, and only its owner finds it in the web search and the dependency picker; others can pick it only by its exact app id or alias. A direct link, downloads, installs and dependencies work for all three.",
   "installDir is the directory where SPUN on the Next installs the app the first time. The user can change it on the Next, and it is not used after the first install. Leave it out, or empty, to use the install directory of the chosen categories with a folder for the app under it, named from the title: Jet Set Willy in a category at /games gives /games/jet-set-willy.",
   `SPUN stores installDir in one form: \\ becomes /, it starts with /, repeated slashes become one, and a slash at the end goes, so apps\\myapp\\ is stored as /apps/myapp. It is refused when, in that form, it is over ${INSTALL_DIR_MAX} characters (installDir.length); has a colon, so a drive letter (installDir.drive); has a character that is not printable ASCII (space to }) or is one of " * ? < > | ~ (installDir.invalidCharacters); has a . or .. part (installDir.dots); has a part that ends with a dot or a space, such as /games./x (installDir.partEnd); or is /, or is in or under ${INSTALL_DIR_BANNED.slice(1).join(", ")}, in any case (installDir.banned).`,
@@ -104,7 +107,7 @@ const APP_FIELD_RULES = [
 ];
 
 const APP_FIELD_ERRORS =
-  "title.length, title.invalidCharacters, description.length, description.invalidCharacters, installDir.drive, installDir.invalidCharacters, installDir.dots, installDir.partEnd, installDir.banned, installDir.length, minCore.format, minCore.range, category.missing and visibility.unknown";
+  "title.length, title.invalidCharacters, description.length, description.invalidCharacters, tags.invalidCharacters, tags.length, installDir.drive, installDir.invalidCharacters, installDir.dots, installDir.partEnd, installDir.banned, installDir.length, minCore.format, minCore.range, category.missing and visibility.unknown";
 
 const CHANGELOG_RULES = `People read the changelog on the Next, an 8-bit machine, so write it for the Next: short, with the new features and fixes a user will notice, not internal work. Plain ASCII only, no UTF-8, no markdown and no links. Up to ${CHANGELOG_MAX} characters of printable ASCII and line feeds (changelog.length, changelog.invalidCharacters).`;
 
@@ -141,7 +144,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     "Lists the categories an app on SPUN can be in, with the id of each.",
     "Choose categories before you make an app with create_app: an app needs at least one, and create_app and update_app take the ids this tool gives. Unknown ids are left out.",
     "No input.",
-    'Returns { "categories": [{ "id": 1, "name": "Games" }] }.',
+    'Returns { "categories": [{ "id": 1, "name": "Games", "parent": null }, { "id": 9, "name": "RTS", "parent": 1 }] }. parent is the id of the category that a sub-category belongs to, or null for a top-level category. Each top-level category is followed by its sub-categories.',
   ].join("\n\n"),
   listApps: [
     "Lists the user's own apps that are not deleted, public or not, by title.",
@@ -152,7 +155,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
   getApp: [
     "Gives one of the user's own apps.",
     "Input: id, the app id.",
-    "Returns its id, title, description, suggested install directory (installDir, null when there is none), minimum core version (minCore, as major.minor.sub, null when there is none), visibility (listed, unlisted or secret), category ids, dependencies (depends: the app ids that SPUN on the Next installs or updates first; set_depends changes them), all its releases, newest first, deleted ones too, and its screenshots.",
+    "Returns its id, title, description, tags (one text, each tag with its #, or empty), suggested install directory (installDir, null when there is none), minimum core version (minCore, as major.minor.sub, null when there is none), visibility (listed, unlisted or secret), category ids, dependencies (depends: the app ids that SPUN on the Next installs or updates first; set_depends changes them), all its releases, newest first, deleted ones too, and its screenshots.",
     "Each release has serial, version, releaseDate (YYYY-MM-DD) and deletedDay, the day it was deleted or null. An app is public when it has a release that is not deleted.",
     `Each screenshot has slot (1 to ${SCREENSHOT_SLOTS}; slot 1 is the main screenshot), width (256 or 320) and url, a path on the SPUN site.`,
     "installDir is where SPUN on the Next installs the app the first time. The user can change it on the Next, and it is not used after the first install.",
@@ -170,7 +173,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
   searchDepends: [
     "Searches the public apps on SPUN, any user's, for dependencies of one of the user's apps, as the dependency picker on the SPUN site does. Use it to find the app ids that set_depends takes.",
     "Input: id, the app id, and q, the search text.",
-    `Text in the title or description finds listed and unlisted apps, and all the user's own apps. An exact app id or alias finds any public app, secret ones too. The app itself is never found. Up to ${DEPENDS_SEARCH_MAX} apps, by title.`,
+    `Text in the title, description or tags finds listed and unlisted apps, and all the user's own apps. An exact app id or alias finds any public app, secret ones too. The app itself is never found. Up to ${DEPENDS_SEARCH_MAX} apps, by title.`,
     'Returns { "apps": [{ "id": "def456", "title": "A Library", "username": "someone", "deleted": false }] }. username is the publisher.',
     "Error app.notFound: no such app, it is deleted, or it is another user's.",
   ].join("\n\n"),
@@ -189,15 +192,15 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
   createApp: [
     "Makes a new app for the user, with no releases. An app is public only when it has a release that is not deleted.",
     "The order of the work: get the category ids with list_categories, check with list_apps that the app does not exist already, make the app here and keep the id it returns, then add a release with upload_release and screenshots with upload_screenshot.",
-    "Input: title, description, installDir, minCore, categories and visibility.",
+    "Input: title, description, installDir, minCore, categories, visibility and tags.",
     ...APP_FIELD_RULES,
     'Returns { "id": "abc123" }, the new app id.',
     `Errors: ${APP_FIELD_ERRORS}, and app.limitReached when the user has as many apps as their limit permits (limit gives the limit).`,
   ].join("\n\n"),
   updateApp: [
-    "Changes the title, description, suggested install directory, minimum core version, categories and visibility of one of the user's apps.",
-    "Send all six fields each time: a field left out is made empty or false, and an empty installDir is set again from the categories. An empty minCore removes the minimum. Read the current values with get_app first.",
-    "Input: id, the app id, and title, description, installDir, minCore, categories and visibility, as for create_app.",
+    "Changes the title, description, suggested install directory, minimum core version, categories, visibility and tags of one of the user's apps.",
+    "Send every field each time; only tags can be left out. Any other field left out is made empty or false, and an empty installDir is set again from the categories. An empty minCore removes the minimum. tags left out stay as they are, and an empty tags removes them. Read the current values with get_app first.",
+    "Input: id, the app id, and title, description, installDir, minCore, categories, visibility and tags, as for create_app.",
     ...APP_FIELD_RULES,
     "Returns {}.",
     `Errors: ${APP_FIELD_ERRORS}, and app.notFound (no such app, it is deleted, or it is another user's).`,

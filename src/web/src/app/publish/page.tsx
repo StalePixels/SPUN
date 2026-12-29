@@ -2,6 +2,7 @@ import Link from "next/link";
 import { parseOwnAppFilter } from "@/lib/appfilter";
 import { ownAppRows } from "@/lib/catalogue";
 import { liveCategories } from "@/lib/categories";
+import { categoryLabel } from "@/lib/rules";
 import { requirePublisher } from "@/lib/session";
 import { AppFilters } from "../AppFilters";
 import { PublishMenu } from "./PublishMenu";
@@ -12,7 +13,8 @@ export default async function Publish({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requirePublisher();
-  const categories = (await liveCategories()).map(({ slug, name }) => ({ slug, name }));
+  const live = await liveCategories();
+  const categories = live.map((category) => ({ slug: category.slug, label: categoryLabel(category, live) }));
   const filter = parseOwnAppFilter(await searchParams, categories.map(({ slug }) => slug));
   const rows = await ownAppRows(user.id, filter);
   const filtered = Object.values(filter).some((value) => value !== "");

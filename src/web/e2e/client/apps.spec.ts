@@ -103,6 +103,42 @@ test("the minimum core version is stored as a number, shown as major.minor.sub, 
   await expect(input).toHaveValue("");
 });
 
+test("tags are stored clean, shown when editing, refused when wrong, and can be cleared", async ({ page, apps }) => {
+  const id = await apps.create("Tags");
+  expect((await appRow(id)).tags).toBe("");
+  await page.goto(`/publish/apps/${id}/details`);
+  const input = page.getByTestId("app-tags");
+  await expect(input).toHaveValue("");
+
+  await input.fill("RTS, #remaster\n2-Player rts");
+  await clickHydrated(page.getByTestId("app-submit"));
+  await expect(page.getByTestId("form-saved")).toBeVisible();
+  expect((await appRow(id)).tags).toBe("#rts #remaster #2-player");
+  await page.reload();
+  await expect(input).toHaveValue("#rts #remaster #2-player");
+
+  for (const [value, code] of [
+    ["r_ts", "tags.invalidCharacters"],
+    ["a".repeat(256), "tags.length"],
+  ]) {
+    await input.fill(value);
+    await clickHydrated(page.getByTestId("app-submit"));
+    await expect(page.getByTestId("form-error"), code).toHaveAttribute("data-error", code);
+    await expect(input, "a refused save keeps what was typed").toHaveValue(value);
+  }
+  expect((await appRow(id)).tags, "a refused value changes nothing").toBe("#rts #remaster #2-player");
+
+  // More than the limit as typed, but not as stored.
+  await input.fill("rts ".repeat(100));
+  await clickHydrated(page.getByTestId("app-submit"));
+  await expect(page.getByTestId("form-saved")).toBeVisible();
+  expect((await appRow(id)).tags).toBe("#rts");
+
+  await input.fill("");
+  await clickHydrated(page.getByTestId("app-submit"));
+  await expect.poll(async () => (await appRow(id)).tags).toBe("");
+});
+
 test("a new app can be made with a minimum core version", async ({ page }) => {
   await page.goto("/publish/new");
   await page.getByTestId("app-title").fill(uniqueTitle("New core"));

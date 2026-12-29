@@ -16,7 +16,7 @@ export type AppRevalidation = { app: Problem | null; releases: ReleaseRevalidati
 
 export async function revalidateApp(appId: AppId): Promise<AppRevalidation | null> {
   const [app] = await db()
-    .select({ title: apps.title, description: apps.description, installDir: apps.installDir, minCore: apps.minCore, visibility: apps.visibility, owner: users.username, ownerUploadLimitMb: users.uploadLimitMb })
+    .select({ title: apps.title, description: apps.description, tags: apps.tags, installDir: apps.installDir, minCore: apps.minCore, visibility: apps.visibility, owner: users.username, ownerUploadLimitMb: users.uploadLimitMb })
     .from(apps)
     .innerJoin(users, eq(users.id, apps.userId))
     .where(and(eq(apps.id, appId), isNull(apps.deletedAt)));
@@ -26,6 +26,7 @@ export async function revalidateApp(appId: AppId): Promise<AppRevalidation | nul
   const fields = await checkAppFields({
     title: app.title,
     description: app.description,
+    tags: app.tags,
     installDir: app.installDir ?? "",
     minCore: formatMinCore(app.minCore),
     categories: (await appCategoryList(appId)).map((category) => category.id),

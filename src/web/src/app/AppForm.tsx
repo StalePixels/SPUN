@@ -7,7 +7,7 @@ import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
 import type { LiveCategory } from "@/lib/categories";
-import { DESCRIPTION_MAX, INSTALL_DIR_MAX, TITLE_MAX, suggestInstallDir, type Visibility } from "@/lib/rules";
+import { DESCRIPTION_MAX, INSTALL_DIR_MAX, TAGS_MAX, TITLE_MAX, suggestInstallDir, type Visibility } from "@/lib/rules";
 import { createApp, updateApp, type FormState } from "./actions";
 import { Field, FieldRow, RequiredNote } from "./Field";
 
@@ -24,7 +24,7 @@ const VISIBILITY_CHOICES: { value: Visibility; label: string }[] = [
 ];
 
 type Props = {
-  app?: { id: string; title: string; description: string; installDir?: string | null; minCore?: string | null; visibility?: Visibility };
+  app?: { id: string; title: string; description: string; tags: string; installDir?: string | null; minCore?: string | null; visibility?: Visibility };
   categories: LiveCategory[];
   selected?: number[];
   save?: (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -74,11 +74,15 @@ export function AppForm({ app, categories, selected = [], save }: Props) {
           defaultValue={app?.description}
         />
       </Field>
+      <Field controlId="tags" label="Tags" help={`Letters, digits and hyphens, for example rts 2-player. Up to ${TAGS_MAX} characters.`}>
+        <Form.Control data-testid="app-tags" as="textarea" rows={2} name="tags" defaultValue={app?.tags} />
+      </Field>
       <Field controlId="categories" label="Categories" required help="Choose at least one.">
         {categories.map((category) => (
           <Form.Check
             key={category.id}
             data-testid={`app-category-${category.slug}`}
+            className={category.parentId === null ? undefined : "ms-4"}
             type="checkbox"
             id={`category-${category.id}`}
             name="categories"

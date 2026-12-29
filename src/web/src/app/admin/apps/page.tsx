@@ -3,7 +3,7 @@ import Table from "react-bootstrap/Table";
 import { adminAppOwners, adminListApps, requireAdmin } from "@/lib/admin";
 import { adminAppsHref, parseAppFilter } from "@/lib/appfilter";
 import { liveCategories } from "@/lib/categories";
-import { formatDay, isoDay } from "@/lib/rules";
+import { categoryLabel, formatDay, isoDay } from "@/lib/rules";
 import { AppFilters } from "../../AppFilters";
 import { Breadcrumbs } from "../../Breadcrumbs";
 
@@ -16,7 +16,8 @@ export default async function AdminAppsPage({
 }) {
   await requireAdmin();
   const owners = await adminAppOwners();
-  const categories = (await liveCategories()).map(({ slug, name }) => ({ slug, name }));
+  const live = await liveCategories();
+  const categories = live.map((category) => ({ slug: category.slug, label: categoryLabel(category, live) }));
   const { page, ...filter } = parseAppFilter(await searchParams, owners, categories.map(({ slug }) => slug));
   const { rows, more } = await adminListApps(filter, page);
   const showDeleted = filter.status !== "live";

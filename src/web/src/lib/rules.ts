@@ -5,6 +5,7 @@ export const USERNAME_UI_MIN = 8;
 export const VERSION_MAX = 16;
 export const TITLE_MAX = 32;
 export const DESCRIPTION_MAX = 256;
+export const TAGS_MAX = 256;
 export const CHANGELOG_MAX = 1024;
 export const SERIAL_MAX = 0xffff;
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -129,6 +130,21 @@ export function checkDescription(value: string): Problem | null {
   return null;
 }
 
+const TAG_CHAR = /[A-Za-z0-9-]/;
+
+export type TagsCheck = { ok: true; tags: string } | { ok: false; error: Problem };
+
+// The stored form has each tag with its #: "#rts #2-player".
+export function checkTags(input: string): TagsCheck {
+  const words = input.split(/[\s,#]+/).filter((word) => word !== "");
+  const bad = invalidCharacters(words.join(""), TAG_CHAR);
+  if (bad.length > 0) {
+    return { ok: false, error: { code: "tags.invalidCharacters", chars: bad } };
+  }
+  const tags = [...new Set(words.map((word) => `#${word.toLowerCase()}`))].join(" ");
+  return tags.length > TAGS_MAX ? { ok: false, error: { code: "tags.length", max: TAGS_MAX } } : { ok: true, tags };
+}
+
 export type ChangelogCheck = { ok: true; changelog: string | null } | { ok: false; error: Problem };
 
 export function checkChangelog(input: string): ChangelogCheck {
@@ -198,7 +214,11 @@ export function checkRequiredInstallDir(input: string): RequiredInstallDirCheck 
 }
 
 // A category may have the root as its directory: its apps are then suggested /<title>.
-export function checkCategoryInstallDir(input: string): RequiredInstallDirCheck {
+// A sub-category may have none, stored as "": it uses its parent's.
+export function checkCategoryInstallDir(input: string, isSubcategory: boolean): RequiredInstallDirCheck {
+  if (isSubcategory && input.trim() === "") {
+    return { ok: true, installDir: "" };
+  }
   return /^[/\\]+$/.test(input.trim()) ? { ok: true, installDir: "/" } : checkRequiredInstallDir(input);
 }
 
@@ -353,7 +373,7 @@ export function installDirSlug(title: string): string {
 // the title's slug goes under it, cut to fit INSTALL_DIR_MAX.
 export function suggestInstallDir(chosen: PathCategory[], title: string): string | null {
   let best: PathCategory | null = null;
-  for (const category of chosen) {
+  for (const category of chosen.filter(({ installDir }) => installDir !== "")) {
     if (
       best === null ||
       category.specificity > best.specificity ||
@@ -371,6 +391,48 @@ export function suggestInstallDir(chosen: PathCategory[], title: string): string
     return base === "" ? null : base;
   }
   return `${base}/${slug}`;
+}
+
+type CategoryLink = { id: number; parentId: number | null };
+
+// Each top-level category, then its sub-categories; both keep the order of the rows. A category
+// under a parent that is not in the rows, or not top-level, stands at the top level.
+export function categoryTree<T extends CategoryLink>(rows: T[]): T[] {
+  const parents = new Set(rows.filter((row) => row.parentId === null).map((row) => row.id));
+  return rows
+    .filter((row) => row.parentId === null || !parents.has(row.parentId))
+    .flatMap((top) => [top, ...(parents.has(top.id) ? rows.filter((row) => row.parentId === top.id) : [])]);
+}
+
+// A sub-category with no directory suggests what its parent does, so it takes the parent's specificity too.
+export function withParentInstallDirs<T extends CategoryLink & PathCategory>(rows: T[]): T[] {
+  return rows.map((row) => {
+    const parent = row.installDir === "" ? rows.find((other) => other.id === row.parentId) : undefined;
+    return parent ? { ...row, installDir: parent.installDir, specificity: parent.specificity } : row;
+  });
+}
+
+export function categoryLabel(category: CategoryLink & { name: string }, all: (CategoryLink & { name: string })[]): string {
+  const parent = all.find((other) => other.id === category.parentId);
+  return parent ? `${parent.name} / ${category.name}` : category.name;
+}
+
+export type CategoryState = CategoryLink & { deletedAt: Date | null };
+
+export function hasLiveSubcategories(id: number | null, rows: CategoryState[]): boolean {
+  return id !== null && rows.some((row) => row.parentId === id && row.deletedAt === null);
+}
+
+// id is null for a new category.
+export function checkCategoryParent(id: number | null, parentId: number | null, rows: CategoryState[]): Problem | null {
+  if (parentId === null) {
+    return null;
+  }
+  const parent = rows.find((row) => row.id === parentId);
+  if (!parent || parent.deletedAt !== null || parent.parentId !== null || parent.id === id) {
+    return { code: "category.parent" };
+  }
+  return hasLiveSubcategories(id, rows) ? { code: "category.hasSubcategories" } : null;
 }
 
 export type CategoryChoice = { ok: true; ids: number[] } | { ok: false; error: Problem };
@@ -415,6 +477,16 @@ export function parsePage(value: string | string[] | undefined): number {
 
 export function parseQuery(value: string | string[] | undefined): string {
   return typeof value === "string" ? value : "";
+}
+
+// The terms of a search: each #tag, and each run of text between tags, but not one with only punctuation,
+// such as the comma in "#2, #rts". SPUNServer splits the same way.
+export function searchTerms(text: string): string[] {
+  const terms = text
+    .split(/(#[a-z0-9-]+)/i)
+    .map((term) => term.trim())
+    .filter((term, _, all) => (all.length > 1 ? /[a-z0-9]/i.test(term) : term !== ""));
+  return terms.length > 0 ? terms : [text];
 }
 
 // The query string of a page's searchParams, with its "?" when there is one.

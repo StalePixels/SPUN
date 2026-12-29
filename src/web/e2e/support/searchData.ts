@@ -10,6 +10,7 @@ import {
   markCategoryDeleted,
   removeCategories,
   removeTestUser,
+  setAppTags,
 } from "./db";
 
 // For the public project: a user, categories and apps inserted straight into
@@ -18,10 +19,12 @@ import {
 // titleWord is in the title of all three apps; descriptionWord only in the
 // description of inOne. inOne is in category one, inTwo in category two, and
 // deleted is in category one but deleted. gone is a deleted category.
+// tag starts a tag of inOne, which also has #2-player, and of inTwo.
 export type SearchData = {
   owner: { id: string; username: string };
   titleWord: string;
   descriptionWord: string;
+  tag: string;
   one: { id: number; slug: string; name: string };
   two: { id: number; slug: string; name: string };
   gone: { id: number; slug: string };
@@ -68,10 +71,13 @@ export const test = base.extend<{ data: SearchData }>({
         const inOne = await app("A", one.id, `Has ${descriptionWord} in it`);
         await insertRelease(inOne.id, 2, "1.1");
         const inTwo = await app("B", two.id);
+        const tag = `#g${stamp()}`;
+        await setAppTags(inOne.id, `#2-player ${tag}`);
+        await setAppTags(inTwo.id, `${tag}-classic`);
         const deleted = await app("C", one.id);
         await markAppDeleted(deleted.id);
 
-        await provide({ owner, titleWord, descriptionWord, one, two, gone, inOne, inTwo, deleted });
+        await provide({ owner, titleWord, descriptionWord, tag, one, two, gone, inOne, inTwo, deleted });
       } finally {
         if (ownerId) await removeTestUser(ownerId);
         await removeCategories(made);

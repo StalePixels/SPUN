@@ -133,7 +133,7 @@ export function DependsForm({
           <InputGroup className="mb-2">
             <Form.Control
               type="search"
-              placeholder="Title, description or app id"
+              placeholder="Title, description, tag or app id"
               aria-label="Find an app"
               data-testid="depends-search"
               value={query}

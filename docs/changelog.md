@@ -8,12 +8,18 @@
 - SPUN remembers the apps you removed from My Apps.
 - The catalogue and the app pages show the app id, in place of the
   download count.
+- Publishers can give an app tags. Search finds them, also several at once:
+  `#2 #rts`. Tags are also in the API and MCP.
+- Categories can have sub-categories.
 
 ### SPUNServer
 
 - A Next with an NBN:ID key can log in: new commands `SPAUTH` and
   `SPSIGN`.
 - New commands for My Apps: `SPHAVE`, `SPSYNC`, `SPADD` and `SPSTOP`.
+- `SPFIND` and `SPCAT` search the tags too, so every released `.spun` can
+  search for tags.
+- `SPINFO` sends the tags, and `SPCATS` the parent of a sub-category.
 
 ### `.spun`
 

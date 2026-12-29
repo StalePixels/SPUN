@@ -15,6 +15,7 @@ import {
   tinyint,
   unique,
   varchar,
+  type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
 import type { AppId } from "../lib/apps";
 import { NAME_KINDS, NAME_MAX } from "../lib/reservednames";
@@ -95,6 +96,8 @@ export const apps = mysqlTable("apps", {
     .references(() => users.id),
   title: varchar("title", { length: 32 }).notNull(),
   description: varchar("description", { length: 256 }).notNull().default(""),
+  // Each with its #, lowercase, one space between: "#rts #2-player".
+  tags: varchar("tags", { length: 256 }).notNull().default(""),
   installDir: varchar("install_dir", { length: 64 }),
   // The oldest Next core the app runs on, as (major << 16) | (minor << 8) | sub. Null: any.
   minCore: int("min_core", { unsigned: true }),
@@ -231,6 +234,8 @@ export const appDepends = mysqlTable(
 
 export const categories = mysqlTable("categories", {
   id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  // A sub-category's top-level category; there is one level only. Null: a top-level category.
+  parentId: int("parent_id", { unsigned: true }).references((): AnyMySqlColumn => categories.id),
   slug: varchar("slug", { length: 16 }).notNull().unique(),
   name: varchar("name", { length: 32 }).notNull(),
   installDir: varchar("install_dir", { length: 64 }).notNull(),

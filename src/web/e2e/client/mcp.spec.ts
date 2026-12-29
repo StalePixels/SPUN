@@ -332,7 +332,7 @@ test("each write tool makes the change its API call makes, with the same answer 
       return byTool;
     };
 
-    const fields = { description: "Made by MCP\r\nand the API", installDir: "apps\\mcp\\", minCore: "3.1.10", categories: [first] };
+    const fields = { description: "Made by MCP\r\nand the API", installDir: "apps\\mcp\\", minCore: "3.1.10", categories: [first], tags: "RTS, 2-Player" };
     const titleA = uniqueTitle("MCP write");
     const created = await tool("create_app", { title: titleA, ...fields });
     expect(created).toEqual({ isError: false, body: { id: expect.stringMatching(/^[0-9a-z]{6}$/) } });
@@ -348,6 +348,7 @@ test("each write tool makes the change its API call makes, with the same answer 
       expect(await appRow(id)).toMatchObject({
         user_id: owner.id,
         description: "Made by MCP\nand the API",
+        tags: "#rts #2-player",
         install_dir: "/apps/mcp",
         deleted_at: null,
       });
@@ -372,10 +373,19 @@ test("each write tool makes the change its API call makes, with the same answer 
     const edit = { title: uniqueTitle("MCP edited"), description: "", categories: [second, first] };
     await same("update_app", (id) => ({ id, ...edit }), "PUT", appPath, edit, pair);
     for (const id of pair) {
-      expect(await appRow(id)).toMatchObject({ title: edit.title, description: "" });
+      expect(await appRow(id), "missing tags stay").toMatchObject({ title: edit.title, description: "", tags: "#rts #2-player" });
       expect(await appCategoryIds(id)).toEqual([first, second].sort((x, y) => x - y));
       expect((await appRow(id)).install_dir, "a missing installDir is set from the categories").not.toBe("/apps/mcp");
       expect(await appMinCore(id), "a missing minCore removes the minimum").toBeNull();
+    }
+    const badTags = { ...edit, tags: "a_b" };
+    expect(await same("update_app", (id) => ({ id, ...badTags }), "PUT", appPath, badTags, pair)).toEqual(
+      toolProblem({ code: "tags.invalidCharacters", chars: ["_"] }),
+    );
+    const noTags = { ...edit, tags: "" };
+    await same("update_app", (id) => ({ id, ...noTags }), "PUT", appPath, noTags, pair);
+    for (const id of pair) {
+      expect((await appRow(id)).tags).toBe("");
     }
     const withCore = { ...edit, minCore: "2.00.28" };
     await same("update_app", (id) => ({ id, ...withCore }), "PUT", appPath, withCore, pair);

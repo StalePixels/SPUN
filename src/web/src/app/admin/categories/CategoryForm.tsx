@@ -12,10 +12,11 @@ import { FormError } from "../../FormError";
 import { addAdminCategory, saveAdminCategory } from "../actions";
 
 type Props = {
-  category?: { id: number; slug: string; name: string; installDir: string; specificity: number };
+  parents: { id: number; name: string }[];
+  category?: { id: number; slug: string; name: string; parentId: number | null; installDir: string; specificity: number };
 };
 
-export function CategoryForm({ category }: Props) {
+export function CategoryForm({ parents, category }: Props) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     category ? saveAdminCategory.bind(null, category.id) : addAdminCategory,
     {},
@@ -35,16 +36,30 @@ export function CategoryForm({ category }: Props) {
       <Field controlId={`${prefix}-name`} label="Name" help={`Up to ${CATEGORY_NAME_MAX} characters.`}>
         <Form.Control data-testid="category-name" name="name" maxLength={CATEGORY_NAME_MAX} defaultValue={category?.name} />
       </Field>
+      <Field controlId={`${prefix}-parent`} label="Parent">
+        {/* The key: a form reset gives a select its first default, not the saved one. */}
+        <Form.Select
+          key={category?.parentId}
+          data-testid="category-parent"
+          name="parent"
+          defaultValue={category?.parentId ?? ""}
+        >
+          <option value="">None</option>
+          {parents.map((parent) => (
+            <option key={parent.id} value={parent.id}>
+              {parent.name}
+            </option>
+          ))}
+        </Form.Select>
+      </Field>
       <Field
         controlId={`${prefix}-install-dir`}
         label="Install directory"
-        required
-        help={`Suggested to an app in this category. Up to ${INSTALL_DIR_MAX} characters.`}
+        help={`Suggested to an app in this category. Up to ${INSTALL_DIR_MAX} characters. A top-level category must have one. An empty one in a sub-category means its parent's, with the parent's specificity.`}
       >
         <Form.Control
           data-testid="category-install-dir"
           name="installDir"
-          required
           defaultValue={category?.installDir}
         />
       </Field>
