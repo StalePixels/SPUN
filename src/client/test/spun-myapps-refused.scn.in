@@ -7,17 +7,25 @@ put @CAT@ /sys/spun.cat
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNREFUSEDDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 40
-noreset 7.5
-@TEXT 18 25 1 2 Session expired - please run .nbnid pair to log in again
-key 19 s
-key 20 Myapps Group
-key 23 {ENTER}
-key 26 {ENTER}
-key 30 a
-@TEXT 31 15 12 11 Stop   Never update this app again. Its files stay.
-key 32 s
-@TEXT 36 25 1 2 Session expired - please run .nbnid pair to log in again
-key 37 q
-snap 18 31 36 39
-screen 39 SPUNREFUSEDDONE
+steps
+wait basic 20
+noreset
+
+ready
+@TEXT 25 1 2 Session expired - please run .nbnid pair to log in again
+type s
+type Myapps Group
+type {ENTER}
+ready
+@TEXT 4 1 4 myg001
+type {ENTER}
+ready
+type a
+ready
+@TEXT 15 12 11 Stop   Never update this app again. Its files stay.
+type s
+ready
+@TEXT 25 1 2 Session expired - please run .nbnid pair to log in again
+type q
+wait screen SPUNREFUSEDDONE
+wait basic 40

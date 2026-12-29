@@ -1,7 +1,9 @@
 // Runs .nbnid in MAME through pinesy-harness against server.mjs.
 //   node test/mame.mjs [--jobs N] [--esp FIRMWARE] [CASE ...]
-// It makes a server key, builds .nbnid with NAME=test for it, and gives each case its own port: the port
-// text in a copy of the dot command is changed, so the cases can run at the same time.
+// It makes a server key, builds .nbnid with NAME=test for it, and gives each case its own server, which takes a
+// free port: the port text in a copy of the dot command is changed, so the cases can run at the same time.
+// A case has no times. Its steps (pinesy-harness, "Steps instead of times") wait for the screen of .nbnid, and the
+// server answers when the scenario has seen the QR code and made the file "answer".
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -18,30 +20,41 @@ const PORT = 48130
 
 const OLD = 'version=1\nid=0011223344556677\nkey=00112233445566778899aabbccddeeff\ndisplay=Old User\n'
 
-const pairs = (more) => ({ command: '.nbnid pair', seconds: 56, old: OLD, ...more })
+// What the steps of a pairing wait for, and BREAK held until .nbnid waits for it to go up
+const MAKING = ['wait screen Making key', 'wait screen BREAK Cancel']
+const CODE = ['wait screen QR.XAL.IO/', 'wait screen BREAK Cancel', 'dump 5:0 6912 qr']
+const MADE = [...MAKING, ...CODE, 'touch ANSWER']
+const hold = (key) => [`press ${key}`, 'wait port 0x00FE', `release ${key}`]
+const BREAK = hold('{BREAK}')
+// .nbnid reads this port only when it waits for y or n
+const ask = (key) => ['wait screen Remove key? y/n', 'wait port 0xDFFE', ...hold(key)]
+const MAKE_BREAK = [...MAKING, 'wait word STEPS >= 100', ...BREAK]
+
+const pairs = (more) => ({ command: '.nbnid pair', old: OLD, steps: MADE, ...more })
 const CASES = {
   approve: pairs({ command: '.nbnid', old: undefined, then: ['.nbnid'], mode: 'approve', display: 'Test User' }),
   again: pairs({ mode: 'approve', display: 'Zoë & a name with spaces, longer than the space that .nbnid keeps for it on the card' }),
   nodisplay: pairs({ mode: 'approve', display: '' }),
   deny: pairs({ mode: 'deny', error: 'err_denied' }),
   expire: pairs({ mode: 'expire', error: 'err_expired' }),
-  timeout: pairs({ mode: 'silent', serverSeconds: 5, seconds: 66, error: 'err_expired' }),
+  timeout: pairs({ mode: 'silent', serverSeconds: 5, error: 'err_expired' }),
   drop: pairs({ mode: 'drop', error: 'err_lost' }),
   dropsign: pairs({ mode: 'dropsign', error: 'err_lost' }),
-  badqr: pairs({ mode: 'badqr', error: 'err_bad_reply' }),
-  refused: pairs({ error: 'err_failed_connection' }),
-  breakmake: pairs({ mode: 'approve', breakAt: 'make', seconds: 28, error: 'err_cancelled' }),
-  layer2: pairs({ setup: 'LAYER 2,1', breakAt: 'make', seconds: 28, error: 'err_cancelled' }),
-  hires: pairs({ setup: 'LAYER 1,2', breakAt: 'make', seconds: 28, error: 'err_cancelled' }),
-  // 192.0.2.1 is a documentation address: nothing answers, so the ESP keeps trying
-  breakconnect: pairs({ host: '192.0.2.1', breakAt: 'connect', seconds: 58, error: 'err_cancelled' }),
-  breakqr: pairs({ mode: 'silent', breakAt: 'qr', error: 'err_cancelled' }),
-  show: { command: '.nbnid', then: ['.nbnid -v', '.nbnid -h'], old: OLD, seconds: 11, shows: ['User Old User', 'Key  0011223344556677', '.nbnid 0.', '-h            Help'] },
-  bad: { command: '.nbnid', old: OLD.replace('key=00', 'key=0'), seconds: 11, error: 'err_bad_keyfile' },
-  option: { command: '.nbnid what', old: OLD, seconds: 11, error: 'err_invalid_option' },
-  removeno: { command: '.nbnid remove', keys: [[10, 'n']], old: OLD, seconds: 13, shows: ['Remove key? y/n'] },
-  removeyes: { command: '.nbnid remove', keys: [[10, 'y']], old: OLD, seconds: 13, gone: true, shows: ['Removed'] },
-  removenone: { command: '.nbnid remove', seconds: 11, gone: true, error: 'err_no_key' },
+  badqr: pairs({ mode: 'badqr', steps: MAKING, error: 'err_bad_reply' }),
+  refused: pairs({ steps: MAKING, error: 'err_failed_connection' }),
+  breakmake: pairs({ mode: 'approve', breakAt: 'make', steps: MAKE_BREAK, error: 'err_cancelled' }),
+  layer2: pairs({ setup: 'LAYER 2,1', breakAt: 'make', steps: MAKE_BREAK, error: 'err_cancelled' }),
+  hires: pairs({ setup: 'LAYER 1,2', breakAt: 'make', steps: MAKE_BREAK, error: 'err_cancelled' }),
+  // 192.0.2.1 is a documentation address: nothing answers, so the ESP keeps trying. BREAK comes after .nbnid has
+  // sent the address
+  breakconnect: pairs({ host: '192.0.2.1', breakAt: 'connect', steps: [...MAKING, 'wait screen Connecting', 'wait uart 192.0.2.1', ...BREAK], error: 'err_cancelled' }),
+  breakqr: pairs({ mode: 'silent', breakAt: 'qr', steps: [...MAKING, ...CODE, ...BREAK], error: 'err_cancelled' }),
+  show: { command: '.nbnid', then: ['.nbnid -v', '.nbnid -h'], old: OLD, shows: ['User Old User', 'Key  0011223344556677', '.nbnid 0.', '-h            Help'] },
+  bad: { command: '.nbnid', old: OLD.replace('key=00', 'key=0'), error: 'err_bad_keyfile' },
+  option: { command: '.nbnid what', old: OLD, error: 'err_invalid_option' },
+  removeno: { command: '.nbnid remove', steps: ask('n'), old: OLD, shows: ['Remove key? y/n'] },
+  removeyes: { command: '.nbnid remove', steps: ask('y'), old: OLD, gone: true, shows: ['Removed'] },
+  removenone: { command: '.nbnid remove', gone: true, error: 'err_no_key' },
 }
 
 const { values: options, positionals } = parseArgs({ allowPositionals: true, options: { jobs: { type: 'string', default: '7' }, esp: { type: 'string', default: 'at11' } } })
@@ -53,6 +66,17 @@ function run(command, args, log, env = {}) {
 }
 const ended = (child) => new Promise((resolve) => child.once('exit', resolve))
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const events = (log) => readFileSync(log, 'utf8').split('\n').slice(0, -1).map((line) => JSON.parse(line))
+
+// The port that a server has taken, when it listens
+async function listening(server, log) {
+  for (;;) {
+    const at = events(log).find((e) => e.event === 'listening')
+    if (at) return at.port
+    if (server.exitCode !== null) throw new Error(readFileSync(log, 'utf8'))
+    await sleep(20)
+  }
+}
 
 function build() {
   mkdirSync(work, { recursive: true })
@@ -81,7 +105,7 @@ const autostart = (c) => [
 ]
 
 function qrOnScreen(folder, rows, problems) {
-  const screen = readFileSync(join(folder, 'qr.bin'))
+  const screen = readFileSync(join(folder, 'dump-qr.bin'))
   const pixel = (x, y) => (screen[((y & 0xc0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2) | (x >> 3)] >> (7 - (x & 7))) & 1
   const size = rows.length
   const module = 5
@@ -98,7 +122,7 @@ function qrOnScreen(folder, rows, problems) {
   if (screen.subarray(6144).some((attribute) => attribute !== 0x78)) problems.push('an attribute is not black on white')
 }
 
-function judge(c, folder, image, events, log) {
+function judge(c, folder, image, seen, log) {
   const problems = []
   const need = (ok, problem) => ok || problems.push(problem)
   const lines = log.split('\n').filter((line) => line.startsWith('nbnid: '))
@@ -109,11 +133,12 @@ function judge(c, folder, image, events, log) {
     const r = spawnSync(HDFMONKEY, ['get', image, path, join(folder, to)])
     return r.status === 0 && existsSync(join(folder, to)) ? readFileSync(join(folder, to), 'latin1') : undefined
   }
-  const event = (name) => events.find((e) => e.event === name)
+  const event = (name) => seen.find((e) => e.event === name)
   const pair = event('pair')
 
-  // NextZXOS fetches $0000 once when ON ERROR catches the error of a dot command
-  const resets = readFileSync(join(folder, 'summary.txt'), 'latin1').split('\n').filter((line) => /^reset.*FAIL$/.test(line))
+  // NextZXOS fetches $0000 once when ON ERROR catches the error of a dot command. The step "noreset" is after the boot
+  const output = log.split('\n')
+  const resets = output.slice(output.findIndex((line) => /^harness: step .* noreset/.test(line))).filter((line) => line.startsWith('harness: reset'))
   need(resets.length <= (c.error ? 1 : 0) && !resets.some((line) => line.includes('machine reset')), `reset: ${resets}`)
   need(state('before') && state('before') === state('after'), `state: ${state('before')} -> ${state('after')}`)
   if (c.error) need(texts.some((t) => t.endsWith('TRAPPED')) && state('message') === c.error, `error: ${state('message')}`)
@@ -151,43 +176,47 @@ function judge(c, folder, image, events, log) {
   return { problems, lines, speed: /Average speed: ([\d.]+%)/.exec(log)?.[1] }
 }
 
-async function test(name, index) {
+async function test(name) {
   const c = CASES[name]
   const folder = join(work, name)
   rmSync(folder, { recursive: true, force: true })
   mkdirSync(folder, { recursive: true })
-  const port = PORT + 1 + index
+  const answer = join(folder, 'answer')
+  const serverLog = join(folder, 'server.jsonl')
+  let server
+  // Port 1 has no server
+  let port = 1
+  if (c.mode) {
+    server = run('node', [join(here, 'server.mjs'), '--key', join(work, 'server.pem'), '--port', 0, '--mode', c.mode,
+      '--display', c.display ?? 'Test User', '--seconds', c.serverSeconds ?? 300, '--release', answer], serverLog)
+    port = await listening(server, serverLog)
+  }
   const dot = join(folder, 'dot')
   dotFor(port, c.host, dot)
-  const scenario = [`put ${dot} /dot/NBNID`, ...autostart(c).map((line) => `autostart ${line}`),
-    `seconds ${c.seconds}`, `timeout ${c.seconds + 60}`, 'keytiming 0.1 0.07', 'noreset 7.5', `mame -rs232_esp esp8266_at,bios=${options.esp}`]
+  const scenario = [`put ${dot} /dot/NBNID`, ...autostart(c).map((line) => `autostart ${line}`), `mame -rs232_esp esp8266_at,bios=${options.esp}`]
   if (c.old) {
     writeFileSync(join(folder, 'old.key'), c.old)
     scenario.push(`put ${join(folder, 'old.key')} /sys/nbnid.key`)
   }
-  for (const [time, text] of c.keys ?? []) scenario.push(`key ${time} ${text}`)
+  // The limit is for .nbnid's own clock: it waits 30 seconds for a reply. The last step gives probe.lua its last look
+  scenario.push('steps', 'wait basic 20', c.error ? 'noreset machine' : 'noreset', 'limit 90',
+    ...(c.steps ?? []).map((line) => line.replace('ANSWER', answer).replace('STEPS', stepsAt)), `wait screen ${c.error ? 'TRAPPED' : 'AFTER'}`, 'snap end')
   writeFileSync(join(folder, `nbnid-${name}.scn`), scenario.join('\n') + '\n')
 
-  const serverLog = join(folder, 'server.jsonl')
-  let server
-  if (c.mode) {
-    server = run('node', [join(here, 'server.mjs'), '--key', join(work, 'server.pem'), '--port', port, '--mode', c.mode,
-      '--display', c.display ?? 'Test User', '--seconds', c.serverSeconds ?? 300], serverLog)
-    await sleep(500)
-  }
   const harness = run('python3', [join(HARNESS, 'run.py'), join(folder, `nbnid-${name}.scn`), '--keep-image'], join(folder, 'harness.log'), {
     PINESY_HARNESS_RUNS: join(work, 'runs'), PINESY_HARNESS_IMAGES: IMAGES, PINESY_HARNESS_PROBE: join(here, 'probe.lua'),
-    NBNID_MAP: join(root, 'TMP-test/nbnid.map'), NBNID_BREAK: c.breakAt ?? '',
+    NBNID_MAP: join(root, 'TMP-test/nbnid.map'),
   })
   await ended(harness)
   server?.kill()
 
   const latest = join(work, 'runs', `nbnid-${name}`, 'latest')
-  for (const file of ['mame.log', 'summary.txt', 'qr.bin', 'before.bin', 'restored.bin', 'after.bin']) {
+  for (const file of ['mame.log', 'summary.txt', 'dump-qr.bin', 'before.bin', 'restored.bin', 'after.bin']) {
     if (existsSync(join(latest, file))) copyFileSync(join(latest, file), join(folder, file))
   }
-  const events = c.mode ? readFileSync(serverLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []
-  const result = judge(c, folder, join(latest, 'sd.img'), events, readFileSync(join(folder, 'mame.log'), 'latin1'))
+  const steps = readFileSync(join(folder, 'summary.txt'), 'latin1').split('\n').filter((line) => / FAIL$|^there/.test(line))
+  const result = judge(c, folder, join(latest, 'sd.img'), c.mode ? events(serverLog) : [], readFileSync(join(folder, 'mame.log'), 'latin1'))
+  result.problems.unshift(...steps)
   rmSync(join(IMAGES, `nbnid-${name}`), { recursive: true, force: true })
   rmSync(join(work, 'runs', `nbnid-${name}`), { recursive: true, force: true })
   console.log(`${result.problems.length ? 'FAIL' : 'ok  '} ${name}${result.speed ? ` (${result.speed})` : ''}`)
@@ -197,10 +226,11 @@ async function test(name, index) {
 }
 
 build()
-const queue = names.map((name) => [name, Object.keys(CASES).indexOf(name)])
+const stepsAt = `0x${/^_steps +(?:=) \$([0-9A-F]+)/m.exec(readFileSync(join(root, 'TMP-test/nbnid.map'), 'latin1'))[1]}`
+const queue = [...names]
 let failed = 0
 await Promise.all(Array.from({ length: Number(options.jobs) }, async () => {
-  for (let next; (next = queue.shift());) if (!(await test(...next))) failed++
+  for (let next; (next = queue.shift());) if (!(await test(next))) failed++
 }))
 console.log(failed ? `${failed} FAILED` : 'PASSED')
 process.exit(failed ? 1 : 0)

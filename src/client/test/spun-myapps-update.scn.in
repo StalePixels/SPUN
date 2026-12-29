@@ -13,14 +13,21 @@ autostart COPY "C:/sys/spun.cat" TO "C:/tmp/mid.cat"
 autostart .spun -p @PORT@ update
 autostart PRINT "SPUNUPDATEDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 72
-noreset 7.5
-screen 21.5 (y/n/a)
-key 22 y
-key 25 n
-key 30 {SPACE}
-key 34 n
-key 51 y
-key 55 y
-snap 12 21.5 24 29 33 41 50 54 62 71
-screen 71 SPUNUPDATEDONE
+steps
+wait basic 20
+noreset
+
+wait screen (y/n/a)
+type y
+wait screen Install to C:/apps/myapps/mym001
+wait screen (y/n) 
+type n
+@BROWSE C:/
+wait screen Install to C:/? (y/n)
+type n
+wait basic 40
+wait screen (y/n/a)
+type y
+type y
+wait screen SPUNUPDATEDONE
+wait basic 60

@@ -8,30 +8,29 @@ put @SPUN@ /dot/SPUN
 autostart .spun -p @PORT@
 autostart PRINT "SPUNPAGE2DONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 56
-noreset 7.5
+steps
+wait basic 20
+noreset
 
-@ROWS 15.5 SPLIST 1
-key 16 n
-@ROWS 20 SPLIST 2
-key 20.5 {ENTER}
-@APP 24 @PAGE2@
-key 24.5 i
+@ROWS SPLIST 1
+type n
+@ROWS SPLIST 2
+type {ENTER}
+@APP @PAGE2@
+type i
+@BROWSE C:/APPS
 
-# The browser
-key 29.5 6
-key 31.5 {ENTER}
-key 33.5 {SPACE}
-
-@TEXT 36 14 12 11 Install @PAGE2TITLE@ @PAGE2VERSION@ to:
-@TEXT 36 15 12 11 C:/APPS/
-key 37 i
-@TEXT 46 25 1 0 Installed to C:/APPS/
+ready
+@TEXT 14 12 11 Install @PAGE2TITLE@ @PAGE2VERSION@ to:
+@TEXT 15 12 11 C:/APPS/
+type i
+ready
+@TEXT 25 1 0 Installed to C:/APPS/
 
 # Back to the list, which is still page 2, now with the installed mark
-key 47 b
+type b
 @INSTALLED @PAGE2@
-@ROWS 50 SPLIST 2
-key 50.5 q
-snap 15.5 20 24 29 36 46 50 55
-screen 55 SPUNPAGE2DONE
+@ROWS SPLIST 2
+type q
+wait screen SPUNPAGE2DONE
+wait basic 40

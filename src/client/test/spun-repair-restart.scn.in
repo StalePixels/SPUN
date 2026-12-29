@@ -7,9 +7,11 @@ put @CAT@ /sys/spun.cat
 autostart .spun -p @PORT@ info @APP@
 autostart PRINT "SPUNREPAIRDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 45
-noreset 7.5
-snap 15 21 25 30 44
-screen 44 Repairing SPUN...
-screen 44 SPUN was updated, please restart
-screen 44 SPUNREPAIRDONE
+steps
+wait basic 20
+noreset
+limit 60
+wait screen SPUNREPAIRDONE
+check screen Repairing SPUN...
+check screen SPUN was updated, please restart
+wait basic 40

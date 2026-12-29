@@ -29,32 +29,12 @@
 # usage: mame-myapps.sh [get|queue|update|gui|saved ...], all of them with no name.
 # SPUN_BIN=FILE runs another build of .spun instead.
 # Exits with 1 if a run or a check fails.
-set -euo pipefail
-
-here=$(cd "$(dirname "$0")" && pwd)
-web=$(cd "$here/../../web" && pwd)
-set -a
-. "$here/.env"
-set +a
-
-spun=${SPUN_BIN:-$here/../dot/BUILD-test/spun}
-[ -f "$spun" ] || { echo "No $spun: run build.sh first" >&2; exit 1; }
-[ -n "${HDFMONKEY:-}" ] || { echo "HDFMONKEY is not set in .env" >&2; exit 1; }
-
+. "$(dirname "$0")/suite.sh"
+need "$spun"
 groups=" ${*:-get queue update gui saved} "
 wanted() { [[ $groups == *" $1 "* ]]; }
-data() { (cd "$web" && node "$here/myapps.mjs" "$@"); }
-
-work=$(mktemp -d)
-started=()
-finish() {
-    for pid in "${started[@]}"; do kill "$pid" 2>/dev/null || true; done
-    data remove || true
-    [ -z "${SPUN_TEST_SERVER_DOWN:-}" ] || eval "$SPUN_TEST_SERVER_DOWN"
-    rm -rf "$work"
-}
-trap finish EXIT
-[ -z "${SPUN_TEST_SERVER_UP:-}" ] || eval "$SPUN_TEST_SERVER_UP"
+cleanup() { data remove; }
+server_up
 version=$(cat "$here/../VERSION")
 data add "$version"
 
@@ -71,77 +51,25 @@ PY
 printf 'myg001 0001 1.0 C:/apps/group\n' > "$work/installed.cat"
 printf 'myr001 0001 1.0 C:/apps/removed\nmyo001 0000 0.9 C:/apps/myapps/myo001\nmys001 0001 %s C:/apps/self\n' "$version" > "$work/gui.cat"
 
+
 # start NAME SCENARIO MODE KEY CAT CHECK: one run in the background, with its own proxy
 start() {
-    local name=$1 scn=$2 mode=$3 key=$4 cat=${5:-} extra=${6:-} port put=
-    port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+    local name=$1 scn=$2 mode=$3 key=$4 cat=${5:-} extra=${6:-} put=
     : > "$work/$name.log"
-    python3 "$here/myapps-test.py" "$port" "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" "$mode" "$work/$name.log" &
-    started+=($!)
-    disown $!
+    serve "$name" python3 "$here/myapps-test.py" "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" "$mode" "$work/$name.log"
     [ -z "$key" ] || put="put $work/$key.key /sys/nbnid.key"
-    sed -e "s|@SPUN@|$spun|" -e "s|@PORT@|$port|" -e "s|@KEY@|$put|" -e "s|@CAT@|$work/$cat.cat|" \
-        -e "s|@OLD@|$work/old|" -e "s|@CHECK@|$extra|" "$here/$scn.scn.in" |
-        python3 "$here/gui-test.py" rows "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" > "$work/spun-myapps-$name.scn"
-    (cd "$PINESY_HARNESS" && ./run.py "$work/spun-myapps-$name.scn" --keep-image) > "$work/$name.out" 2>&1 &
-    pids+=($!)
-    names+=("$name")
-}
-
-# Waits for the runs of a group
-finished() {
-    local at
-    for at in "${!pids[@]}"; do
-        if wait "${pids[$at]}"; then echo "run       ${names[$at]} MATCH"
-        else
-            echo "run       ${names[$at]} DIFFERENT"
-            cat "$work/${names[$at]}.out"
-            status=1
-        fi
-        sed -n 's/^run dir *//p' "$work/${names[$at]}.out" | tee -a "$work/runs.list"
-    done
-    pids=()
-    names=()
-}
-
-status=0
-pids=()
-names=()
-check() {
-    if [ "$2" = "$3" ]; then
-        echo "$1 MATCH"
-    else
-        echo "$1 DIFFERENT"
-        echo "  want: $(printf '%s' "$2" | tr '\n' ',')"
-        echo "  got:  $(printf '%s' "$3" | tr '\n' ',')"
-        status=1
-    fi
-}
-
-run_dir() { sed -n 's/^run dir *//p' "$work/$1.out"; }
-
-# file NAME REMOTE WANT: REMOTE has the bytes of the local file WANT, or with "none" is not there
-file() {
-    local got=none
-    rm -f "$work/got"
-    if "$HDFMONKEY" get "$(run_dir "$1")/sd.img" "$2" "$work/got" > /dev/null 2>&1; then
-        got=other
-        if cmp -s "$3" "$work/got"; then got=$3; fi
-    fi
-    check "$1 file $2" "$3" "$got"
+    expand "$scn" -e "s|@PORT@|$port|" -e "s|@KEY@|$put|" -e "s|@CAT@|$work/$cat.cat|" -e "s|@OLD@|$work/old|" \
+        -e "s|@CHECK@|$extra|" -e "s|@LOG@|$work/$name.log|" -e "s|@STOPPED@|$work/$name.stopped|" -e "s|@SEEN@|$work/$name.seen|" > "$work/spun-myapps-$name.scn"
+    run_start "spun-myapps-$name"
 }
 installed() {
-    printf '%s for mame-myapps.sh\n' "$2" > "$work/$2.txt"
+    echo "$2 for mame-myapps.sh" > "$work/$2.txt"
     file "$1" "/apps/myapps/$2/$2.txt" "$work/$2.txt"
 }
-catalogue() {
-    "$HDFMONKEY" get "$(run_dir "$1")/sd.img" "$2" "$work/spun.cat" > /dev/null 2>&1 || : > "$work/spun.cat"
-    cat "$work/spun.cat"
-}
+file() { card "spun-myapps-$1" "$2" "$3"; }
+catalogue() { on_card "spun-myapps-$1" "$2" | sed '/^none$/d'; }
 # The commands of the login and My Apps, the zips, and the errors, without the signatures
 commands() { sed -En 's/^SPSIGN [0-9a-f]{64}$/SPSIGN/; /^(SP(AUTH|SIGN|HAVE|SYNC|ADD|STOP)|GET |< |dropped)/p' "$work/$1.log"; }
-said_run() { grep -c '^screen .*"Session expired.*MATCH' "$(run_dir "$1")/summary.txt" || true; }
-lines() { printf '%s\n' "$@"; }
 
 auth="SPAUTH 0011223344556677"
 get_part="GET e2emyapps/myp001-0001.zip"
@@ -160,7 +88,7 @@ if wanted get; then
     start nokey spun-myapps-get pass ""
     start old spun-myapps-get old good
     start unavailable spun-myapps-get pass good
-    finished
+    runs_end
     check "nokey commands" "$(lines "$get_part" "$get_group")" "$(commands nokey)"
     check "old commands" "$(lines "$auth" "< BadCommand_ERROR" "$get_part" "$get_group")" "$(commands old)"
     check "unavailable commands" "$(lines "$auth" SPSIGN "< LoginUnavailable_ERROR" "$get_part" "$get_group")" "$(commands unavailable)"
@@ -168,20 +96,17 @@ if wanted get; then
     check "my apps after no login" "" "$(data show)"
 fi
 
-(cd "$web" && exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/myapps.mjs" serve) &
-started+=($!)
-disown $!
-sleep 2
+nbnid() { cd "$web" && exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/myapps.mjs" serve; }
+serve nbnid nbnid
 if wanted get; then
-    start refused spun-myapps-get pass refused "" "screen 19 Session expired"
+    start refused spun-myapps-get pass refused "" "check screen Session expired"
     start browser spun-myapps-refused pass refused installed
     start local spun-myapps-local pass "" installed
     start login spun-myapps-get pass good
     start drop spun-myapps-get drop good
-    finished
+    runs_end
     check "refused commands" "$(lines "$auth" SPSIGN "< LoginRefused_ERROR" "$get_part" "$get_group")" "$(commands refused)"
     check "browser commands" "$(lines "$auth" SPSIGN "< LoginRefused_ERROR" "$auth" SPSIGN "< LoginRefused_ERROR")" "$(commands browser)"
-    check "refused message" 1 "$(said_run refused)"
     check "browser spun.cat" "$(cat "$work/installed.cat")" "$(catalogue browser /sys/spun.cat)"
     check "local commands" "" "$(commands local)"
     check "local spun.cat" "" "$(catalogue local /sys/spun.cat)"
@@ -194,10 +119,7 @@ fi
 if wanted queue; then
     start queue spun-queue pass ""
     start queue-break spun-queue-break pass ""
-    finished
-    for name in queue queue-break; do
-        python3 "$here/gui-test.py" ula "$work/spun-myapps-$name.scn" "$(run_dir $name)" || status=1
-    done
+    runs_end
     check "queue spun.cat" "$(lines "mym002 0001 1.0 C:/apps/myapps/mym002" "myo001 0001 1.0 C:/apps/myapps/myo001")" "$(catalogue queue /sys/spun.cat | sort)"
     for app in mym002 myo001; do installed queue $app; done
     check "queue-break spun.cat" "mym002 0001 1.0 C:/apps/myapps/mym002" "$(catalogue queue-break /sys/spun.cat)"
@@ -207,7 +129,7 @@ fi
 if wanted update; then
     data state myr001 removed mym001 saved mys001 saved
     start update spun-myapps-update pass good update
-    finished
+    runs_end
     check "update commands" "$(lines "$auth" SPSIGN "SPHAVE myr001 myg001 myp001" "SPSYNC 1" \
         "$auth" SPSIGN "SPHAVE myg001 myp001" "SPSYNC 1" "GET e2emyapps/mym001-0001.zip" "SPADD mym001")" "$(commands update)"
     file update /tmp/mid.cat "$work/dropped.cat"
@@ -220,13 +142,11 @@ fi
 if wanted gui; then
     data state myr001 removed mym001 saved mym002 saved
     start gui spun-myapps-gui pass good gui
-    # My Apps between the stop and the undo
-    for _ in $(seq 240); do
-        if grep -q '^SPSTOP' "$work/gui.log"; then sleep 2; data show > "$work/stopped"; break; fi
-        sleep 0.5
-    done
-    finished
-    python3 "$here/gui-test.py" ula "$work/spun-myapps-gui.scn" "$(run_dir gui)" || status=1
+    # My Apps between the stop and the undo: the scenario makes gui.stopped, and waits for gui.seen
+    while [ ! -f "$work/gui.stopped" ] && kill -0 "${pids[0]}" 2>/dev/null; do sleep 0.1; done
+    data show > "$work/stopped"
+    echo seen > "$work/gui.seen"
+    runs_end
     check "gui commands" "$(lines "$auth" SPSIGN "SPHAVE myr001 myo001" "SPSYNC 1" "GET e2emyapps/myo001-0001.zip" \
         "GET e2emyapps/mym001-0001.zip" "SPADD mym001" "SPSTOP myo001" \
         "$auth" SPSIGN "SPHAVE mym001" "SPSYNC 1" "GET e2emyapps/mym002-0001.zip" "SPADD mym002" \
@@ -255,8 +175,7 @@ if wanted saved; then
     start saved-break spun-saved-break pass good saved
     start saved-break-cli spun-saved-break-cli pass good saved
     start saved-yes-break spun-saved-yes-break pass good saved
-    finished
-    python3 "$here/gui-test.py" ula "$work/spun-myapps-saved-gui.scn" "$(run_dir saved-gui)" || status=1
+    runs_end
     for name in saved-update saved-gui; do
         check "$name commands" "$(lines "$login" "$login" "GET e2emyapps/myz001-0001.zip" "GET e2emyapps/myc001-0001.zip" \
             "GET e2emyapps/myd001-0001.zip" "GET e2emyapps/myf001-0001.zip" "< NoFile_ERROR" \
@@ -269,21 +188,17 @@ if wanted saved; then
         for app in myc001 myd001 myf001 myz001; do file $name /tmp/$app-0001.zip none; done
         file $name /apps/myapps/myd001 "$work/old"
     done
-    # Which app BREAK stops at depends on the speed of the run, but it is before the last two. Each app
-    # that was asked for is complete: its line is there when it can be installed
+    # BREAK goes down during the download of myg001, so it is the last one that goes in
     for name in saved-break saved-break-cli; do
-        commands $name > "$work/break.log"
-        check "$name stopped" "yes" "$(grep -q 'GET e2emyapps/my[a-z]001' "$work/break.log" && ! grep -Eq 'GET e2emyapps/(myn001|mym002)' "$work/break.log" && echo yes || echo no)"
-        check "$name spun.cat" "$( (echo mys001; grep -Eo 'GET e2emyapps/(myp001|myg001|mym001)' "$work/break.log" | cut -d/ -f2) | sort)" \
-            "$(catalogue $name /sys/spun.cat | cut -d' ' -f1 | sort)"
+        check "$name commands" "$(lines "$login" "GET e2emyapps/myz001-0001.zip" "GET e2emyapps/myc001-0001.zip" \
+            "GET e2emyapps/myd001-0001.zip" "GET e2emyapps/myf001-0001.zip" "< NoFile_ERROR" "$get_part" "$get_group" "SPADD myg001")" "$(commands $name)"
+        check "$name spun.cat" "$(lines "$(cat "$work/saved.cat")" "$got_group" | sort)" "$(catalogue $name /sys/spun.cat | sort)"
+        installed $name myg001
+        installed $name myp001
     done
     check "saved-yes-break commands" "$login" "$(commands saved-yes-break)"
     check "saved-yes-break spun.cat" "$(cat "$work/saved.cat")" "$(catalogue saved-yes-break /sys/spun.cat)"
     check "my apps after Auto" "$(printf '%s saved\n' "${apps[@]}" | sort)" "$(data show)"
 fi
 
-# The runs keep their images so that this script can read them; it deletes them when every check passed.
-if [ "$status" -eq 0 ] && [ -f "$work/runs.list" ]; then
-    while read -r r; do rm -f "$(readlink "$r/sd.img")" "$r/sd.img"; done < "$work/runs.list"
-fi
-exit $status
+suite_end

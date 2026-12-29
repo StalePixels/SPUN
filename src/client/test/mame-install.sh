@@ -15,38 +15,22 @@
 # a zip for gui024's newest release (29 blocks, 8 files), one for the first app
 # on page 2 of the list and one for gui023 with a file name NextZXOS cannot
 # create to the e2e storage, and removes them
-# after. The GUI reaches the server through gui-test.py's proxy, whose log of
-# commands must match. After each run it reads /sys/spun.cat and the installed files from the SD
-# image with hdfmonkey, and checks that BASIC's screen holds only what BASIC
+# after. Each run reaches the server through its own proxy (gui-test.py), whose log
+# of commands must match, and four go at the same time. After the runs it reads /sys/spun.cat and the installed files from the SD
+# images with hdfmonkey, and checks that BASIC's screen holds only what BASIC
 # printed (ula-check.py), and the ULA during and after each box (gui-test.py
 # ula). With SPUN_SNAPSHOTS=DIR it copies the snapshots for
 # the report to DIR as p78-*.png.
 # Exits with 1 if a run fails.
-set -euo pipefail
-
-here=$(cd "$(dirname "$0")" && pwd)
-web=$(cd "$here/../../web" && pwd)
-set -a
-. "$here/.env"
-set +a
-storage=$(sed -n 's/^E2E_STORAGE_DIR=//p' "$web/.env.e2e")
-
-spun=$here/../dot/BUILD-test/spun
-[ -f "$spun" ] || { echo "No $spun: run build.sh first" >&2; exit 1; }
-[ -n "${HDFMONKEY:-}" ] || { echo "HDFMONKEY is not set in .env" >&2; exit 1; }
-
-work=$(mktemp -d)
-proxy=
+. "$(dirname "$0")/suite.sh"
+need "$spun"
 zips=()
-finish() {
-    [ -z "$proxy" ] || kill "$proxy" 2>/dev/null || true
-    for zip in "${zips[@]}"; do rm -f "$zip"; rmdir "$(dirname "$zip")" 2>/dev/null || true; done
-    (cd "$web" && node e2e/gui-catalogue.mts remove) || true
-    [ -z "${SPUN_TEST_SERVER_DOWN:-}" ] || eval "$SPUN_TEST_SERVER_DOWN"
-    rm -rf "$work"
+cleanup() {
+    local zip
+    for zip in "${zips[@]:-}"; do [ -z "$zip" ] || rm -f "$zip"; done
+    (cd "$web" && node e2e/gui-catalogue.mts remove) > /dev/null
 }
-trap finish EXIT
-[ -z "${SPUN_TEST_SERVER_UP:-}" ] || eval "$SPUN_TEST_SERVER_UP"
+server_up
 (cd "$web" && node e2e/gui-catalogue.mts add)
 
 # What the server has now: name=value lines for the shell
@@ -92,172 +76,96 @@ with zipfile.ZipFile(sys.argv[3], 'w') as z:
 PY
 printf '%s %s 0.9 C:/APPS/\ngui024 %s 1.23 C:/APPS/\n' "$SPUN_TEST_APP" "$APP_OLD" "$GUI_OLD" > "$work/old.cat"
 
-port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-python3 "$here/gui-test.py" proxy "$port" "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" "NO SLOW READ" "$work/commands.log" > "$work/proxy.out" 2>&1 &
-proxy=$!
-for _ in $(seq 50); do grep -q listening "$work/proxy.out" && break; sleep 0.1; done
 
+lines "gui024 $GUI_OLD 1.23 M:/" > "$work/ram.cat"
+lines "gui024 $GUI_OLD 1.23 0M:/" > "$work/ram0.cat"
+lines "gui024 $GUI_OLD 1.23 C:/APPS/" > "$work/start.cat"
 
-check() {
-    if [ "$2" = "$3" ]; then
-        echo "$1 MATCH"
-    else
-        echo "$1 DIFFERENT"
-        echo "  want: $(printf '%s' "$2" | tr '\n' ',')"
-        echo "  got:  $(printf '%s' "$3" | tr '\n' ',')"
-        status=1
-    fi
-}
-
-# Every file of ZIP is in C:/APPS on the run's image, with the same bytes
+# Every file of ZIP is in C:/APPS on the image of RUN, with the same bytes
 installed() {
-    local zipfile=$1 name
-    for name in $(python3 -c 'import sys, zipfile; print(" ".join(n for n in zipfile.ZipFile(sys.argv[1]).namelist() if not n.endswith("/")))' "$zipfile"); do
-        if "$HDFMONKEY" get "$run/sd.img" "/APPS/$name" "$work/got" > /dev/null 2>&1 &&
-            python3 -c 'import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]) != open(sys.argv[3], "rb").read())' \
-                "$zipfile" "$name" "$work/got"; then
-            echo "file      C:/APPS/$name the same as in $(basename "$zipfile") MATCH"
-        else
-            echo "file      C:/APPS/$name the same as in $(basename "$zipfile") DIFFERENT"
-            status=1
-        fi
+    local name
+    for name in $(python3 -c 'import sys, zipfile; print(" ".join(n for n in zipfile.ZipFile(sys.argv[1]).namelist() if not n.endswith("/")))' "$2"); do
+        card "$1" "/APPS/$name" "$2#$name"
     done
 }
+# BASIC printed on the first ROWS rows of its screen, and nothing else is there
+basic_screen() { python3 "$here/ula-check.py" "$(run_dir "$1")/dump-ula-end.bin" "$2" || status=1; }
+catalogue() { on_card "$1" /sys/spun.cat | sed '/^none$/d'; }
+commands() { sed -En 's/^[0-9.]* (SP.*|GET .*)/\1/p' "$work/$1.log"; }
 
-# A dot command's error caught by ON ERROR fetches $0000 once, which the
-# harness logs as a reset (spun-error.scn.in); a real reset after boot fails
-reset_check() {
-    if grep -E '^harness: reset t=([89]|[1-9][0-9])\.[0-9]* machine reset' "$run/mame.log"; then
-        echo "reset     machine reset after boot DIFFERENT"
-        status=1
-    else
-        echo "reset     no machine reset after boot MATCH"
-    fi
-}
-
-# The screen checks: the text at the rows BASIC printed it, and nothing else
-basic_screen() {
-    local rows=$1; shift
-    local row=0 text
-    for text in "$@"; do
-        if grep -q "^screen .*\"$text\" at row $row column 0 MATCH" "$run/summary.txt"; then
-            echo "basic     \"$text\" at row $row of bank 5 MATCH"
-        else
-            echo "basic     \"$text\" at row $row of bank 5 DIFFERENT"
-            status=1
-        fi
-        row=$((row + 1))
-    done
-    python3 "$here/ula-check.py" "$run/dump-ula-end.bin" "$rows" || status=1
-}
-
-scenario() {
-    local name=$1
-    : > "$work/commands.log"
-    scn=$(sed -e "s|@APP@|$SPUN_TEST_APP|g" -e "s|@TITLE@|$GUI_TITLE|g" -e "s|@VERSION@|$GUI_VERSION|g" \
+# start NAME SCENARIO CAT: a run with its own proxy. CAT is its spun.cat, old for no other
+start() {
+    serve "$1" python3 "$here/gui-test.py" proxy "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" "$work/$1.log"
+    expand "$2" -e "s|@APP@|$SPUN_TEST_APP|g" -e "s|@TITLE@|$GUI_TITLE|g" -e "s|@VERSION@|$GUI_VERSION|g" \
         -e "s|@STATUS@|$STATUS|g" -e "s|@PAGE2@|$PAGE2_ID|g" -e "s|@PAGE2TITLE@|$PAGE2_TITLE|g" \
-        -e "s|@PAGE2VERSION@|$PAGE2_VERSION|g" "$here/$name.scn.in" | python3 "$here/gui-test.py" rows "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT")
-    scn=${scn//@SPUN@/$spun}
-    scn=${scn//@PORT@/$port}
-    scn=${scn//@CAT@/$work/old.cat}
-    scn=${scn//@RAMCAT@/$work/ram.cat}
-    printf '%s\n' "$scn" > "$work/$name.scn"
-
-    (cd "$PINESY_HARNESS" && ./run.py "$work/$name.scn" --keep-image) | tee "$work/run.out" || status=$?
-    run=$(sed -n 's/^run dir *//p' "$work/run.out")
-    echo "$run" >> "$work/runs.list"
-    if grep -qE '^dump [^ ]+ [^ ]+ 4 (pointer|shown|hidden)-' "$work/$name.scn"; then
-        python3 "$here/gui-test.py" pointers "$work/$name.scn" "$run" || status=1
-    fi
-    python3 "$here/gui-test.py" ula "$work/$name.scn" "$run" || status=1
-    got=$(sed -En 's/^[0-9.]* (SP.*|GET .*)/\1/p' "$work/commands.log")
-    "$HDFMONKEY" get "$run/sd.img" /sys/spun.cat "$work/spun.cat" > /dev/null 2>&1 || : > "$work/spun.cat"
-    echo "spun.cat after the run:"
-    cat "$work/spun.cat"
+        -e "s|@PAGE2VERSION@|$PAGE2_VERSION|g" -e "s|@PORT@|$port|" -e "s|@CAT@|$work/$3.cat|" -e "s|@RAMCAT@|$work/$3.cat|" > "$work/$1.scn"
+    run_start "$1"
 }
 
-status=0
+start spun-install spun-install old
+start spun-install-page2 spun-install-page2 old
+start spun-update spun-update old
+start spun-error spun-error old
+runs_end
+start spun-ramdisk spun-ramdisk old
+start spun-ramdisk-cat spun-ramdisk-cat ram
+start spun-ramdisk-cat0 spun-ramdisk-cat ram0
+start spun-ramdisk-start spun-ramdisk-start start
+runs_end
+
 info_app="SPINFO $SPUN_TEST_APP 1"
 info_gui="SPINFO gui024 1"
 get_app="GET $APP_USER/$SPUN_TEST_APP-$APP_SERIAL.zip"
 get_gui="GET $GUI_USER/gui024-$GUI_SERIAL.zip"
 # Each start of .spun first asks for its own latest release (self_update)
 info_self="SPINFO spun 1"
+info_page2="SPINFO $PAGE2_ID 1"
 app_zip=$storage/public/$APP_USER/$SPUN_TEST_APP-$APP_SERIAL.zip
+now_gui="gui024 $GUI_SERIAL $GUI_VERSION C:/APPS/"
 
 # Install: the app page, install_check, the page after the browser, gui_install, the page after it
-scenario spun-install
-install_run=$run
-check "commands  install" "$(printf '%s\n' "$info_self" "SPLIST 1" "$info_gui" "$info_gui" "$info_gui" "$info_gui" "$get_gui" "$info_gui")" "$got"
-check "spun.cat  install" "gui024 $GUI_SERIAL $GUI_VERSION C:/APPS/" "$(cat "$work/spun.cat")"
-installed "$gui_zip"
-basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 SPUNINSTALLDONE
+check "commands  install" "$(lines "$info_self" "SPLIST 1" "$info_gui" "$info_gui" "$info_gui" "$info_gui" "$get_gui" "$info_gui")" "$(commands spun-install)"
+check "spun.cat  install" "$now_gui" "$(catalogue spun-install)"
+installed spun-install "$gui_zip"
+basic_screen spun-install 3
+run=$(run_dir spun-install)
 echo "screen    BANKM (bit 3: the shadow screen) at start $(xxd -p "$run/dump-bankm-start.bin"), at the end $(xxd -p "$run/dump-bankm-end.bin")"
 echo "screen    NextRegs at start: $(cat "$run/dump-start-regs.txt"); at the end: $(cat "$run/dump-end-regs.txt")"
 
 # Install from page 2: every SPINFO asks for page 1, and the list comes back to page 2
-scenario spun-install-page2
-info_page2="SPINFO $PAGE2_ID 1"
-check "commands  page 2" "$(printf '%s\n' "$info_self" "SPLIST 1" "SPLIST 2" "$info_page2" "$info_page2" "$info_page2" "$info_page2" \
-    "GET $PAGE2_USER/$PAGE2_ID-$PAGE2_SERIAL.zip" "$info_page2" "SPLIST 2")" "$got"
-check "spun.cat  page 2" "$PAGE2_ID $PAGE2_SERIAL $PAGE2_VERSION C:/APPS/" "$(cat "$work/spun.cat")"
-installed "$page2_zip"
+check "commands  page 2" "$(lines "$info_self" "SPLIST 1" "SPLIST 2" "$info_page2" "$info_page2" "$info_page2" "$info_page2" \
+    "GET $PAGE2_USER/$PAGE2_ID-$PAGE2_SERIAL.zip" "$info_page2" "SPLIST 2")" "$(commands spun-install-page2)"
+check "spun.cat  page 2" "$PAGE2_ID $PAGE2_SERIAL $PAGE2_VERSION C:/APPS/" "$(catalogue spun-install-page2)"
+installed spun-install-page2 "$page2_zip"
 
 # Update: the check at start, Ignore sends nothing more than SPLIST; the second
 # start checks again, and Update installs both
-scenario spun-update
-update_run=$run
-check "commands  update" "$(printf '%s\n' "$info_self" "$info_app" "$info_gui" "SPLIST 1" "$info_self" "$info_app" "$info_gui" \
-    "$info_app" "$get_app" "$info_gui" "$get_gui" "SPLIST 1")" "$got"
-check "spun.cat  update" "$(printf '%s\n' "$SPUN_TEST_APP $APP_SERIAL $APP_VERSION C:/APPS/" "gui024 $GUI_SERIAL $GUI_VERSION C:/APPS/")" "$(cat "$work/spun.cat")"
-installed "$app_zip"
-installed "$gui_zip"
-basic_screen 2 SPUNBEFORE1 SPUNUPDATEDONE
+check "commands  update" "$(lines "$info_self" "$info_app" "$info_gui" "SPLIST 1" "$info_self" "$info_app" "$info_gui" \
+    "$info_app" "$get_app" "$info_gui" "$get_gui" "SPLIST 1")" "$(commands spun-update)"
+check "spun.cat  update" "$(lines "$SPUN_TEST_APP $APP_SERIAL $APP_VERSION C:/APPS/" "$now_gui")" "$(catalogue spun-update)"
+installed spun-update "$app_zip"
+installed spun-update "$gui_zip"
+basic_screen spun-update 2
 
 # Error: the install ends .spun; BASIC's screen is back before the message
-scenario spun-error
-error_run=$run
-check "spun.cat  error" "" "$(cat "$work/spun.cat")"
-basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 "Cannot create a file"
-reset_check
+check "spun.cat  error" "" "$(catalogue spun-error)"
+basic_screen spun-error 3
 
 # A +3DOS drive: refused from the browser and from the catalogue; .spun ends
 # with an error, and spun.cat stays as it was
-scenario spun-ramdisk
-check "spun.cat  ramdisk" "" "$(cat "$work/spun.cat")"
-basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 "SPUNERR 255 40"
-reset_check
-for dir in M:/ 0M:/; do
-    printf 'gui024 %s 1.23 %s\n' "$GUI_OLD" "$dir" > "$work/ram.cat"
-    scenario spun-ramdisk-cat
-    check "spun.cat  ramdisk $dir" "$(cat "$work/ram.cat")" "$(cat "$work/spun.cat")"
-    basic_screen 3 SPUNBEFORE1 SPUNBEFORE2 "SPUNERR 255 40"
-    reset_check
-done
-printf 'gui024 %s 1.23 C:/APPS/\n' "$GUI_OLD" > "$work/ram.cat"
-scenario spun-ramdisk-start
-check "spun.cat  ramdisk start" "gui024 $GUI_SERIAL $GUI_VERSION C:/APPS/" "$(cat "$work/spun.cat")"
-installed "$gui_zip"
-basic_screen 2 SPUNBEFORE1 SPUNSTARTDONE
+check "spun.cat  ramdisk" "" "$(catalogue spun-ramdisk)"
+check "spun.cat  ramdisk M:/" "$(cat "$work/ram.cat")" "$(catalogue spun-ramdisk-cat)"
+check "spun.cat  ramdisk 0M:/" "$(cat "$work/ram0.cat")" "$(catalogue spun-ramdisk-cat0)"
+for name in spun-ramdisk spun-ramdisk-cat spun-ramdisk-cat0; do basic_screen $name 3; done
+check "spun.cat  ramdisk start" "$now_gui" "$(catalogue spun-ramdisk-start)"
+installed spun-ramdisk-start "$gui_zip"
+basic_screen spun-ramdisk-start 2
 
 if [ -n "${SPUN_SNAPSHOTS:-}" ]; then
     mkdir -p "$SPUN_SNAPSHOTS"
-    for shot in 0020.5:app 0024.5:browser 0029.5:browser-apps 0032.5:confirm 0038.5:downloading 0046.5:unzipping \
-        0051.5:installed 0061.5:basic-after; do
-        cp "$install_run/snap/snap-${shot%%:*}.png" "$SPUN_SNAPSHOTS/p78-install-${shot#*:}.png"
+    for name in install update error; do
+        for shot in "$(run_dir spun-$name)"/snap/snap-*.png; do cp "$shot" "$SPUN_SNAPSHOTS/p78-$name-${shot##*/snap-}"; done
+        cp "$(run_dir spun-$name)/montage.png" "$SPUN_SNAPSHOTS/p78-$name-montage.png"
     done
-    for shot in 0014.5:modal 0019.5:ignored 0039.0:downloading 0046.0:unzipping 0051.0:updated 0064.0:basic-after; do
-        cp "$update_run/snap/snap-${shot%%:*}.png" "$SPUN_SNAPSHOTS/p78-update-${shot#*:}.png"
-    done
-    for shot in 0032.5:confirm 0035.5:basic-after; do
-        cp "$error_run/snap/snap-${shot%%:*}.png" "$SPUN_SNAPSHOTS/p78-error-${shot#*:}.png"
-    done
-    cp "$install_run/montage.png" "$SPUN_SNAPSHOTS/p78-install-montage.png"
-    cp "$update_run/montage.png" "$SPUN_SNAPSHOTS/p78-update-montage.png"
-    cp "$error_run/montage.png" "$SPUN_SNAPSHOTS/p78-error-montage.png"
 fi
-# The runs keep their images so that this script can read them; it deletes them when every check passed.
-if [ "$status" -eq 0 ] && [ -f "$work/runs.list" ]; then
-    while read -r r; do rm -f "$(readlink "$r/sd.img")" "$r/sd.img"; done < "$work/runs.list"
-fi
-exit $status
+suite_end

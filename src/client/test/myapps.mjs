@@ -5,7 +5,7 @@
 //   state ID STATE...  the user's My Apps is these apps only, each "saved" or "removed". They have one time, so
 //                      the server gives them in the order of their titles
 //   show               one line for each app in My Apps: its id and its state
-//   serve              the stand-in, until it is stopped
+//   serve              the stand-in, on its fixed port, until it is stopped. Says "listening" when it does
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -72,6 +72,7 @@ async function add(db, version) {
 if (what === "serve") {
   const { startNbnid } = await import(pathToFileURL(path.join(web, "e2e/support/nbnid.ts")));
   (await startNbnid()).sub = SUB;
+  console.log("listening on 127.0.0.1:0");
 } else {
   const db = await mysql.createConnection(url);
   try {

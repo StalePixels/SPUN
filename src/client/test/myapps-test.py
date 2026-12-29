@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The proxy of mame-myapps.sh, between .spun and the test SPUNServer.
 
-usage: myapps-test.py LISTEN HOST PORT MODE LOG
+usage: myapps-test.py HOST PORT MODE LOG
 
-It listens on 127.0.0.1:LISTEN, passes each connection on to HOST:PORT, and
-writes each command line of the client and each error of the server, after
+It takes a free port of 127.0.0.1, prints "listening on 127.0.0.1:PORT",
+passes each connection on to HOST:PORT, and writes each command line of the client and each error of the server, after
 "< ", to LOG. MODE is:
   pass  nothing else
   old   a SPUNServer from before 1.0: it answers each 1.0 command itself with
@@ -21,7 +21,7 @@ import threading
 NEW = ('SPAUTH', 'SPSIGN', 'SPHAVE', 'SPSYNC', 'SPADD', 'SPSTOP')
 
 
-def main(listen, host, port, mode, log_path):
+def main(host, port, mode, log_path):
     log = open(log_path, 'a', buffering=1)
     state = {'dropped': False}
 
@@ -92,9 +92,9 @@ def main(listen, host, port, mode, log_path):
         threading.Thread(target=from_server, daemon=True).start()
 
     server = socket.socket()
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(('127.0.0.1', listen))
+    server.bind(('127.0.0.1', 0))
     server.listen()
+    print(f'listening on 127.0.0.1:{server.getsockname()[1]}', flush=True)
     while True:
         client, _ = server.accept()
         serve(client)
@@ -104,6 +104,6 @@ def main(listen, host, port, mode, log_path):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 6 or sys.argv[4] not in ('pass', 'old', 'drop', 'once'):
+    if len(sys.argv) != 5 or sys.argv[3] not in ('pass', 'old', 'drop', 'once'):
         raise SystemExit(__doc__)
-    main(int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5])
+    main(sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4])

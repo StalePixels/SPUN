@@ -1,13 +1,12 @@
 -- Watches .nbnid from outside: prints each change of the ULA screen as text, the program's variables by
 -- their names in the map, and the machine's state. mame.mjs reads the "nbnid:" lines.
--- NBNID_MAP is the map file. NBNID_BREAK is where to press BREAK: make, connect or qr.
+-- NBNID_MAP is the map file.
 local pinesy = ...
 local machine = manager.machine
 local memory = machine.devices[":maincpu"].spaces["program"]
 local regs = machine.devices[":regs_map"].spaces["program"]
 local bank5 = machine.memory.shares[":bram_bank5"]
 local ram = emu.item(machine.devices[":ram"].items["0/m_pointer"])
-local break_at = os.getenv("NBNID_BREAK") or ""
 
 local at = {}
 for line in io.lines(os.getenv("NBNID_MAP")) do
@@ -72,20 +71,9 @@ local function screen()
 end
 
 local shown = ""
-local frame = 0
 local steps_seen, step_start = 0, nil
-local open_seen, broken, qr_time = false, false, nil
 local before_seen = false
-local connecting
 local layers_seen = ""
-
-local function break_now(where)
-  if break_at == where and not broken then
-    broken = true
-    say("break", where)
-    pinesy.type("{BREAK}")
-  end
-end
 
 -- NextZXOS reads the text of a dot command's error once, and BASIC cannot get at it
 local message
@@ -102,10 +90,13 @@ local function taps_set()
 end
 
 local function watch()
-  frame = frame + 1
   local now = machine.time:as_double()
-  if now < 7.5 then return end
-  if not next(glyphs) then glyphs_read() end
+  if not next(glyphs) then
+    -- PPC: BASIC is in the autoexec, of which the first line is 20, so NextZXOS has loaded its ROM
+    local line = bank5:read_u8(0x1C45) | (bank5:read_u8(0x1C46) << 8)
+    if line < 20 or line > 9999 then return end
+    glyphs_read()
+  end
 
   local layers = {}
   for _, r in ipairs({ 0x15, 0x43, 0x68, 0x69, 0x6B }) do layers[#layers + 1] = string.format("%02x", regs:read_u8(r)) end
@@ -115,31 +106,29 @@ local function watch()
     say("layers", layers)
   end
 
-  if frame % 5 == 0 then
-    local text = screen_text()
-    if text ~= shown then
-      shown = text
-      say("screen", text)
-      if text:find("BEFORE$") then
-        if not taps then taps_set() end
-        if not before_seen then
-          before_seen = true
-          save("before.bin", screen())
-          say("before", state())
-        else
-          save("restored.bin", screen())
-        end
-      elseif text:find("AFTER$") or text:find("TRAPPED$") then
-        save("after.bin", screen())
-        say("after", state())
-        if message then say("message", message) end
+  local text = screen_text()
+  if text ~= shown then
+    shown = text
+    say("screen", text)
+    if text:find("BEFORE$") then
+      if not taps then taps_set() end
+      if not before_seen then
+        before_seen = true
+        save("before.bin", screen())
+        say("before", state())
+      else
+        save("restored.bin", screen())
       end
+    elseif text:find("AFTER$") or text:find("TRAPPED$") then
+      save("after.bin", screen())
+      say("after", state())
+      if message then say("message", message) end
     end
   end
 
   local dot = shown:find("BREAK Cancel", 1, true)
   if not dot then
-    step_start, steps_seen, qr_time = nil, 0, nil
+    step_start, steps_seen = nil, 0
     return
   end
   if shown:find("Making key", 1, true) then
@@ -148,21 +137,7 @@ local function watch()
       if steps == 1 then step_start = now end
       if step_start and steps % 70 == 0 then say("steps", string.format("%d after %.2f", steps, now - step_start)) end
       if steps == 281 then say("public", hex(at.next_public, 32)) end
-      if steps == 100 then break_now("make") end
       steps_seen = steps
-    end
-  end
-  if shown:find("Connecting", 1, true) then
-    connecting = connecting or now
-    if now - connecting > 1 then break_now("connect") end
-  end
-  if shown:find("QR.XAL.IO/", 1, true) then
-    qr_time = qr_time or now
-    if now - qr_time > 1 and not open_seen then
-      open_seen = true
-      save("qr.bin", screen())
-      say("qr", state())
-      break_now("qr")
     end
   end
 end

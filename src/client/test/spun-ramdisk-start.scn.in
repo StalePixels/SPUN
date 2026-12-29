@@ -9,11 +9,20 @@ autostart CD "m:"
 autostart .spun -p @PORT@
 autostart PRINT "SPUNSTARTDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 50
-noreset 7.5
-mouse 2 move 128 128
-key 16 u
-key 40 q
-dump 49 0x4000 6912 ula-end
-screen 49.5 SPUNBEFORE1
-screen 49.5 SPUNSTARTDONE
+steps
+wait basic 20
+noreset
+mouse move 128 128
+
+ready
+@TEXT 15 12 11 1 installed app has an update.
+type u
+limit 60
+ready
+@TEXT 25 1 0 @STATUS@
+type q
+wait screen SPUNSTARTDONE
+wait basic 60
+dump 0x4000 6912 ula-end
+check screenat 0 0 SPUNBEFORE1
+check screenat 1 0 SPUNSTARTDONE

@@ -12,25 +12,31 @@ autostart COPY "C:/sys/spun.cat" TO "C:/tmp/mid.cat"
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNSAVEDDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 92
-noreset 7.5
-@TEXT 18 15 12 11 Install saved apps from server?
-@MODAL 18 1 My_Apps Yes:y:4 No:n:2 Auto:a:6
-key 19 n
-@BUTTONS 24 schq
-@LOGIN 24 in
-@NOULA 24
-key 25 q
-@TEXT 40 15 12 11 Install saved apps from server?
-key 41 a
-key 58 {SPACE}
-@TEXT 64 14 12 11 Install Myapps Nodir 1.0 to:
+steps
+wait basic 20
+noreset
+
+@MODAL 1 My_Apps Yes:y:4 No:n:2 Auto:a:6
+@TEXT 15 12 11 Install saved apps from server?
+type n
+@BUTTONS schq
+@LOGIN in
+@NOULA
+type q
+wait basic 40
+ready
+@TEXT 15 12 11 Install saved apps from server?
+type a
+limit 60
+@BROWSE C:/
+ready
+@TEXT 14 12 11 Install Myapps Nodir 1.0 to:
 # The page takes no keys but BREAK, so it has no key hints and no buttons
-@TEXT 64 27 1 0 Hold BREAK to stop
-@BLANK 64 30
-key 65 i
-@BUTTONS 82 schq
-@LOGIN 82 in
-key 84 q
-snap 18 24 40 43 45 47 50 57 64 68 72 82 91
-screen 91 SPUNSAVEDDONE
+@TEXT 27 1 0 Hold BREAK to stop
+@BLANK 30
+type i
+@BUTTONS schq
+@LOGIN in
+type q
+wait screen SPUNSAVEDDONE
+wait basic 60

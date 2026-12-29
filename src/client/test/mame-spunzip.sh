@@ -4,19 +4,9 @@
 # each must be the same as its payload, or must not be there. The lines for the
 # stock .unzip are a control and do not change the exit status.
 # Exits with 1 if a check of .spunzip fails.
-set -euo pipefail
-
-here=$(cd "$(dirname "$0")" && pwd)
-set -a
-. "$here/.env"
-set +a
-
+. "$(dirname "$0")/suite.sh"
 spunzip=$here/../spunzip/BUILD/spunzip
-[ -f "$spunzip" ] || { echo "No $spunzip: run make in src/client/spunzip first" >&2; exit 1; }
-[ -n "${HDFMONKEY:-}" ] || { echo "HDFMONKEY is not set in .env" >&2; exit 1; }
-
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+need "$spunzip" "run make in src/client/spunzip first"
 
 # MAC.ZIP has SPZROOT.DOT at its root: .spunzip leaves it in the target
 # directory and writes nothing to C:/dot.
@@ -65,13 +55,11 @@ for sig, at in [(b'PK\x03\x04', 8), (b'PK\x01\x02', 10)]:
 open(f'{work}/IMPL.ZIP', 'wb').write(zip)
 PY
 
-sed -e "s|@SPUNZIP@|$spunzip|" -e "s|@WORK@|$work|g" "$here/spunzip.scn.in" > "$work/spunzip.scn"
-(cd "$PINESY_HARNESS" && ./run.py "$work/spunzip.scn" --keep-image) | tee "$work/run.out" || true
-status=0
-run=$(sed -n 's/^run dir *//p' "$work/run.out")
+expand spunzip -e "s|@SPUNZIP@|$spunzip|" -e "s|@WORK@|$work|g" > "$work/spunzip.scn"
+play spunzip
 
 # TOOL PATH LOCAL: PATH on the image is the same as LOCAL, or is not there when LOCAL is -
-check() {
+unzipped() {
     local tool=$1 path=$2 local=$3 result
     if ! "$HDFMONKEY" get "$run/sd.img" "$path" "$work/got" > /dev/null 2>&1; then
         if [ "$local" = - ]; then result="ABSENT OK"; else result=MISSING; fi
@@ -90,7 +78,7 @@ check() {
 pair() {
     local name
     for name in A_S.BIN B_D.BIN; do
-        if [ "${3:-}" = - ]; then check "$1" "$2/$name" -; else check "$1" "$2/$name" "$work/$name"; fi
+        if [ "${3:-}" = - ]; then unzipped "$1" "$2/$name" -; else unzipped "$1" "$2/$name" "$work/$name"; fi
     done
 }
 
@@ -101,10 +89,10 @@ nodir() {
     echo ".spunzip $1/$2/ $result"
 }
 
-check .spunzip /zt/a/P1.TXT "$work/new/P1.TXT"
-check .spunzip /zt/a/P2.TXT "$work/old/P2.TXT"
-for n in 3 4 5; do check .spunzip /zt/a/P$n.TXT "$work/new/P$n.TXT"; done
-for n in 1 2 3 4 5; do check .spunzip /zt/aq/P$n.TXT "$work/old/P$n.TXT"; done
+unzipped .spunzip /zt/a/P1.TXT "$work/new/P1.TXT"
+unzipped .spunzip /zt/a/P2.TXT "$work/old/P2.TXT"
+for n in 3 4 5; do unzipped .spunzip /zt/a/P$n.TXT "$work/new/P$n.TXT"; done
+for n in 1 2 3 4 5; do unzipped .spunzip /zt/aq/P$n.TXT "$work/old/P$n.TXT"; done
 pair .spunzip /zt/s
 pair .spunzip /zt/d
 pair .spunzip /zt/qs
@@ -115,18 +103,18 @@ pair .spunzip /zt/j
 nodir /zt/j sub
 nodir /zt/j x
 pair .spunzip /zt/v -
-check .spunzip /zt/mn/README.TXT "$work/mac/README.TXT"
-check .spunzip /zt/mn/sub/KEEP.TXT "$work/mac/sub/KEEP.TXT"
-check .spunzip /zt/mn/SPZROOT.DOT "$work/mac/SPZROOT.DOT"
-check .spunzip /dot/SPZROOT -
-for name in __MACOSX/._README.TXT ._SPARE.TXT .DS_Store sub/.DS_Store; do check .spunzip "/zt/mn/$name" -; done
+unzipped .spunzip /zt/mn/README.TXT "$work/mac/README.TXT"
+unzipped .spunzip /zt/mn/sub/KEEP.TXT "$work/mac/sub/KEEP.TXT"
+unzipped .spunzip /zt/mn/SPZROOT.DOT "$work/mac/SPZROOT.DOT"
+unzipped .spunzip /dot/SPZROOT -
+for name in __MACOSX/._README.TXT ._SPARE.TXT .DS_Store sub/.DS_Store; do unzipped .spunzip "/zt/mn/$name" -; done
 nodir /zt/mn __MACOSX
 for name in README.TXT __MACOSX/._README.TXT ._SPARE.TXT .DS_Store sub/.DS_Store sub/KEEP.TXT; do
-    check .spunzip "/zt/mm/$name" "$work/mac/$name"
+    unzipped .spunzip "/zt/mm/$name" "$work/mac/$name"
 done
 pair .spunzip /zt/x
 pair .spunzip /zt/c
-check .spunzip /zt/i/IMPL.TXT -
+unzipped .spunzip /zt/i/IMPL.TXT -
 for line in 40 180; do
     if "$HDFMONKEY" get "$run/sd.img" /zt/err$line "$work/got" > /dev/null 2>&1; then
         echo ".spunzip error at line $line MATCH"
@@ -142,9 +130,8 @@ for name in $("$HDFMONKEY" ls "$run/sd.img" /zt 2>/dev/null | grep -o 'err[0-9]*
     elif [ "$line" != 40 ] && [ "$line" != 180 ]; then echo ".spunzip error at line $line UNEXPECTED"; status=1; fi
 done
 for name in README.TXT __MACOSX/._README.TXT ._SPARE.TXT .DS_Store sub/.DS_Store sub/KEEP.TXT; do
-    check .unzip "/zt/mu/$name" "$work/mac/$name"
+    unzipped .unzip "/zt/mu/$name" "$work/mac/$name"
 done
 pair .unzip /zt/nd
 pair .unzip /zt/ns
-echo "run dir $run"
-exit $status
+suite_end

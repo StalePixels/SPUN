@@ -1,63 +1,70 @@
 #!/usr/bin/env python3
-"""Helpers for mame-gui.sh, the MAME test of the .spun GUI.
+"""Helpers for the MAME tests of .spun (mame-*.sh).
 
 usage: gui-test.py rows HOST PORT < SCENARIO.in > SCENARIO
        gui-test.py appof HOST PORT COMMAND INDEX
-       gui-test.py pointers SCENARIO RUNDIR
-       gui-test.py ula SCENARIO RUNDIR
+       gui-test.py after SCENARIO RUNDIR
        gui-test.py layer2 SCENARIO RUNDIR HOST PORT DATADIR
-       gui-test.py proxy LISTEN HOST PORT SLOW LOG
-       gui-test.py drop LISTEN HOST PORT STAGE LOG
+       gui-test.py proxy HOST PORT LOG [HOLD FILE]
+       gui-test.py drop HOST PORT STAGE LOG
 
-rows   copies the scenario and expands each line "@ROWS T COMMAND": it sends
-       COMMAND (for example "SPLIST 2" or "SPFIND 1 zebra") to the SPUNServer
-       at HOST:PORT, and writes pinesy-harness "expect" lines for time T that
-       check tilemap rows 3 to 25 against the reply: the heading, one row for
-       each app as BANK_gui/entry_draw.c and page_show.c draw it, with the
-       checkmark on the apps of the last "@INSTALLED ID..." line, the selected entry
-       (the first) in the bar colours, blank rows after the last app, and the
-       status line. The tilemap is found by the title bar,
-       "SPUN" at row 1 column 1 with attribute 4. A line "@POINTER T X Y"
-       becomes a "dump" at T of the pointer position, X and then Y in 16 bits
-       each at $BFD8 (gui/isr.asm), named after X and Y. "@SHOWN T" and
-       "@HIDDEN T" become a snapshot at T, and a dump named after the line.
-       A line "@TEXT T ROW COL ATTR TEXT" checks only the cells of TEXT at
-       ROW and COL, with attribute ATTR (a number), for example a line of a
-       modal box (BANK_ui/modal_run.c). A line "@BLANK T ROW" checks that ROW
-       is empty. A line "@MODAL T LINES TITLE
-       LABEL:KEY:INK..." becomes a "dump" at T of $4000-$5FFF: the ULA screen
-       and the font. INK is the Spectrum colour number of the shortcut letter. In TITLE, "_" is a space. A line "@NOULA T" becomes a "dump" at T of the ULA screen.
-       A line "@LOGIN T STATE" checks the right-hand end of the title bar: "live"
-       or "dim" for the Log In button, "in" for the text Logged In, "none" for
-       nothing.
+rows   copies the scenario and expands its "@" lines into steps of
+       pinesy-harness. The checks compare the tilemap with what .spun should
+       draw from the reply that the SPUNServer at HOST:PORT gives now.
 
-       "SPCAT SLUG PAGE [TEXT]" works as a COMMAND too, with the category's name
-       in the status line. A line "@CATS T [SEL [PAGE]]" checks the category
-       picker at T (the list area: All, then SPCATS PAGE, with entry SEL in the
-       bar colours, and the status line). A line "@GOTO T X Y"
-       moves the mouse, in steps of 0.3 s from T, so that the pointer goes from
-       where the last @GOTO left it (160,128 at first) to X,Y in pixels, and
-       dumps its position after the last step, which "pointers" checks.
-       "@GOTOCAT T SLUG" goes to the picker row of SLUG ("all" for All),
-       "@CLICK T" presses the left button at T and lets it go 0.1 s later, and
-       "@APPROW T INDEX COMMAND" checks the app page of entry INDEX of COMMAND's
-       reply. "appof HOST PORT COMMAND INDEX" prints that app id. A line "@BUTTONS T LETTERS" checks the list's button row: the buttons with
-       these shortcut letters are live, the others dim. With "picker" after the
-       letters, the Category button is Back (key b), as in the category picker. A line "@PICK T SLUG" becomes the keys
-       that move down to SLUG on page 1 of the picker and press ENTER.
+       A line for a page starts with the step "ready", so it looks when .spun
+       has finished the page and waits for a key, and then checks at once. The
+       first page line of a page also checks "SPUN" in the title bar.
+       COMMAND is what .spun sends, for example "SPLIST 2", "SPFIND 1 zebra"
+       or "SPCAT SLUG PAGE [TEXT]".
+         @ROWS COMMAND          the list, rows 3 to 25: the heading, a row for
+                                each app as BANK_gui/entry_draw.c and
+                                page_show.c draw it, the first one selected,
+                                blank rows after the last, and the status line
+         @ROWSEL APPID COMMAND  ... with APPID selected
+         @INSTALLED ID...       these apps have the checkmark from here on
+         @CATS [SEL [PAGE]]     the category picker
+         @BUTTONS LETTERS [picker]  the list's button row: the buttons with these
+                                shortcut letters are live, the others dim. In
+                                the picker the Category button is Back (key b)
+         @LOGIN STATE           the right-hand end of the title bar: "live" or
+                                "dim" for the Log In button, "in" for the text
+                                Logged In, "none" for nothing
+         @APP APPID [SEL [TOP]] the app page: release SEL selected, release TOP
+                                at the top of the column
+         @APPROW INDEX COMMAND  the app page of entry INDEX of COMMAND's reply
+         @CLOG APPID SERIAL     a changelog page
+         @MODAL LINES TITLE LABEL:KEY:INK...
+                                the whole ULA screen: the box of BANK_ui with
+                                LINES lines of text, and nothing else. INK is the
+                                Spectrum colour number of the shortcut letter.
+                                "_" is a space in TITLE. "after" checks it
+       These look at the state that the step before them left, with no "ready":
+         @TEXT ROW COL ATTR TEXT  the cells of TEXT, with attribute ATTR
+         @BLANK ROW             ROW is empty
+         @POINTER X Y           the pointer is there
+         @NOULA                 the ULA screen is all 0. "after" checks it
+         @LAYER2 NAME WHAT...   a dump of Layer 2 for "layer2"
+       These wait or act:
+         @WAIT ROW COL ATTR TEXT  until the cells of TEXT are there
+         @OPEN APPID COMMAND    moves down to APPID in the list of COMMAND, whose
+                                first entry is selected, and presses ENTER
+         @PICK SLUG             the same in the category picker
+         @BROWSE DIR            picks DIR in NextZXOS's file browser: C:/, C:/APPS or M:
+         @GOTO X Y              moves the mouse, in steps, so that the pointer
+                                goes from where the last @GOTO or @POINTER left
+                                it (160,128 at first) to X,Y in pixels, and waits
+                                until it is there ($BFD8, gui/isr.asm)
+         @GOTOCAT SLUG          ... to the picker row of SLUG ("all" for All)
+         @SHOWN, @HIDDEN        a snapshot, in which "after" looks for pixels of
+                                a colour that only the pointer has
 
-pointers  checks the pointer lines of the expanded SCENARIO against its run
-       folder RUNDIR: the position in each @POINTER dump, and whether the
-       snapshot of each @SHOWN or @HIDDEN line has pixels of a colour that
-       only the pointer has. It prints a line for each, and exits with 1 if
-       one is missing or wrong.
+appof  prints the app id of entry INDEX of COMMAND's reply.
 
-ula    checks the ULA lines of the expanded SCENARIO against its run folder
-       RUNDIR. An @MODAL dump must hold exactly the box that BANK_ui draws
-       for LINES lines of text, TITLE and the buttons, drawn with the font
-       from the same dump, and nothing else. An @NOULA dump must be all 0, so
-       the ULA shows nothing. It prints a line for each and exits with 1 if
-       one is wrong or missing. With no ULA lines it prints nothing.
+after  checks the @SHOWN, @HIDDEN, @MODAL and @NOULA lines of the expanded
+       SCENARIO against its run folder RUNDIR. An @MODAL dump must hold exactly
+       the box that BANK_ui draws, drawn with the font from the same dump. It
+       prints a line for each and exits with 1 if one is wrong or missing.
 
 layer2 checks each "@LAYER2" dump of the expanded SCENARIO in RUNDIR. A page
        dump must hold each thumbnail file of DATADIR/<user>/thumb/<app>/<slot>
@@ -70,16 +77,15 @@ layer2 checks each "@LAYER2" dump of the expanded SCENARIO in RUNDIR. A page
        tilemap on. It prints a line for each and exits with 1 if one is wrong
        or missing.
 
-proxy  listens on 127.0.0.1:LISTEN and passes each connection on to
-       HOST:PORT. It writes each command line that the client sends to LOG,
-       and each error reply of the server, such as NoApp_ERROR, after "< ".
-       The reply to the first command that starts with SLOW goes to the
-       client one byte every 5 ms, until the client sends again, so that the
-       read takes some seconds and a scenario can look at the machine while
-       it runs.
+proxy  takes a free port of 127.0.0.1, prints "listening on 127.0.0.1:PORT",
+       and passes each connection on to the server at HOST:PORT. It writes each
+       command line that the client sends to LOG, and each error reply of the
+       server, such as NoApp_ERROR, after "< ". With HOLD, the first command
+       that starts with HOLD gets half of its reply, and the rest when FILE is
+       there: a scenario makes it with "touch" after it has looked at the
+       machine during the read.
 
-drop   listens on 127.0.0.1:LISTEN and passes each connection on to
-       HOST:PORT, as proxy does, but closes the first connection at STAGE:
+drop   the same, but closes the first connection at STAGE:
        connect  as soon as it is made, before the client sends anything;
        request  when the client's first command line arrives, which is not
                 passed on, so no reply comes;
@@ -88,8 +94,7 @@ drop   listens on 127.0.0.1:LISTEN and passes each connection on to
        between  between blocks: when the client acknowledges the first whole
                 block, which is not passed on.
        Later connections, such as the ESP8266's own reconnect in passthrough
-       mode, pass untouched. It writes each command line and "dropped STAGE"
-       to LOG.
+       mode, pass untouched. It writes "dropped STAGE" to LOG.
 """
 import os
 import re
@@ -99,10 +104,6 @@ import threading
 import time
 
 COLUMNS = 80
-MARKER = 'S\\x04P\\x04U\\x04N\\x04'
-# The marker is row 1, column 1
-MARKER_CELL = COLUMNS + 1
-
 ATTR_TEXT = 0x00
 ATTR_KEY = 0x02
 ATTR_BAR = 0x04
@@ -315,8 +316,8 @@ class Screen:
             at = label.lower().index(key)
             self.attr(col + 1 + at, BUTTON_ROW, 1, ATTR_BAR_KEY)
 
-    def lines(self, t):
-        return [expect_line(t, row, cells) for row, cells in sorted(self.rows.items())]
+    def lines(self):
+        return settled() + [cells_line(row, cells) for row, cells in sorted(self.rows.items())]
 
 
 def thumb_rect(slot):
@@ -329,7 +330,7 @@ def thumb_rect(slot):
     return x, y, *THUMB_SMALL
 
 
-def app_page(t, host, port, appid, sel, top=None):
+def app_page(host, port, appid, sel, top=None):
     app = info(host, port, appid)
     screen = Screen()
     for slot in range(1, SLOTS + 1):
@@ -380,10 +381,10 @@ def app_page(t, host, port, appid, sel, top=None):
     screen.buttons(APP_BUTTONS)
     head = (f'# app page of {appid}: screenshots {sorted(app["shots"].items())}, {len(app["releases"])} releases, '
             f'release {sel} selected, release {top} at the top')
-    return [head] + screen.lines(t)
+    return [head] + screen.lines()
 
 
-def clog_page(t, host, port, appid, serial):
+def clog_page(host, port, appid, serial):
     app = info(host, port, appid)
     reply = changelog(host, port, appid, serial)
     screen = Screen()
@@ -394,14 +395,14 @@ def clog_page(t, host, port, appid, serial):
     else:
         screen.text(1, CLOG_ROW, 'This release has no changelog.')
     screen.buttons(APP_BUTTONS[:1])
-    return [f'# changelog of {appid} serial {serial}'] + screen.lines(t)
+    return [f'# changelog of {appid} serial {serial}'] + screen.lines()
 
 
 LIST_BUTTONS = [(1, 'p', 'Prev'), (8, 'n', 'Next'), (15, 's', 'Search'), (24, 'c', 'Category'), (35, 'h', 'Help'), (42, 'q', 'Quit'), (49, 'u', 'Queue')]
 ATTR_BAR_DIM = 0x0C
 
 
-def list_buttons(t, live, picker=False):
+def list_buttons(live, picker=False):
     """The button row of the list (BANK_gui/buttons.c, buttons_show.c): the
     shortcut letters in LIVE are live, the other buttons are dim, with no
     highlighted letter."""
@@ -411,7 +412,7 @@ def list_buttons(t, live, picker=False):
         screen.text(col, BUTTON_ROW, ' ' + label + ' ', ATTR_BAR if key in live else ATTR_BAR_DIM)
         if key in live:
             screen.attr(col + 1 + label.lower().index(key), BUTTON_ROW, 1, ATTR_BAR_KEY)
-    return expect_line(t, BUTTON_ROW, screen.rows[BUTTON_ROW][:56])
+    return settled() + [cells_line(BUTTON_ROW, screen.rows[BUTTON_ROW][:56])]
 
 
 def login_cells(state):
@@ -436,10 +437,18 @@ def row_cells(texts, attr=ATTR_TEXT):
     return cells
 
 
-def expect_line(t, row, cells):
-    offset = (row * COLUMNS - MARKER_CELL) * 2
+def cells_line(row, cells, col=0, word='check'):
     hexes = ' '.join(f'{c:02x} {a:02x}' for c, a in cells)
-    return f'expect {t} {MARKER} {offset} {hexes}'
+    return f'{word} tiles {row} {col} {hexes}'
+
+
+def text_line(row, col, attr, value, word='check'):
+    return [f'# {value}', cells_line(row, [(ord(c), attr) for c in value], col, word)]
+
+
+def settled():
+    """.spun has finished what it does and waits for a key, and its title bar is there."""
+    return ['ready', cells_line(TITLE_ROW, [(ord(c), ATTR_BAR) for c in 'SPUN'], 1)]
 
 
 def categories(host, port, page=1):
@@ -488,12 +497,12 @@ def status(command, reply, name=None):
     return f'Catalogue: {reply["total"]} apps, page {reply["page"]} of {reply["pages"]}'
 
 
-def rows(t, command, host, port, sel=0, installed=()):
+def rows(command, host, port, sel=0, installed=()):
     reply = request(host, port, command)
     name = category_name(host, port, command.split(' ')[1]) if command.startswith('SPCAT ') else None
     lines = [f'# {command}: {reply["total"]} in all, page {reply["page"]} of {reply["pages"]}, '
-             f'{len(reply["apps"])} here: ' + ' '.join(app['id'] for app in reply['apps'])]
-    lines.append(expect_line(t, HEAD_ROW, row_cells([(1, HEADING)], ATTR_KEY)))
+             f'{len(reply["apps"])} here: ' + ' '.join(app['id'] for app in reply['apps'])] + settled()
+    lines.append(cells_line(HEAD_ROW, row_cells([(1, HEADING)], ATTR_KEY)))
     for n in range(LIST_ROWS):
         if n < len(reply['apps']):
             app = reply['apps'][n]
@@ -509,23 +518,23 @@ def rows(t, command, host, port, sel=0, installed=()):
             cells = row_cells([])
         if n == sel and n < len(reply['apps']):
             cells = [(c, ATTR_BAR) for c, _ in cells]
-        lines.append(expect_line(t, LIST_ROW + n, cells))
-    lines.append(expect_line(t, STATUS_ROW, row_cells([(1, status(command, reply, name))])))
+        lines.append(cells_line(LIST_ROW + n, cells))
+    lines.append(cells_line(STATUS_ROW, row_cells([(1, status(command, reply, name))])))
     return lines
 
 
-def category_rows(t, host, port, sel=0, page=1):
+def category_rows(host, port, sel=0, page=1):
     """The category picker (BANK_gui/page_show.c): All, then one name per row."""
     total, got, pages, listed = categories(host, port, page)
-    lines = [f'# SPCATS {page}: {total} in all, page {got} of {pages}, here: ' + ' '.join(slug for slug, _ in listed)]
-    lines.append(expect_line(t, HEAD_ROW, row_cells([(1, 'Category')], ATTR_KEY)))
+    lines = [f'# SPCATS {page}: {total} in all, page {got} of {pages}, here: ' + ' '.join(slug for slug, _ in listed)] + settled()
+    lines.append(cells_line(HEAD_ROW, row_cells([(1, 'Category')], ATTR_KEY)))
     names = ['All'] + [name for _, name in listed]
     for n in range(LIST_ROWS + 1):
         cells = row_cells([(1, names[n])] if n < len(names) else [])
         if n == sel and n < len(names):
             cells = [(c, ATTR_BAR) for c, _ in cells]
-        lines.append(expect_line(t, LIST_ROW + n, cells))
-    lines.append(expect_line(t, STATUS_ROW, row_cells([(1, f'Categories: {total}, page {got} of {pages}')])))
+        lines.append(cells_line(LIST_ROW + n, cells))
+    lines.append(cells_line(STATUS_ROW, row_cells([(1, f'Categories: {total}, page {got} of {pages}')])))
     return lines
 
 
@@ -533,19 +542,21 @@ POINTER = 0xBFD8
 
 # Where the pointer is, and what the mouse reads. The program moves the pointer
 # by the change of each reading as a signed byte, and Y is upside down: a rise of
-# the reading moves the pointer up. mame-gui.sh's scenario starts at 160,128 with
-# the mouse reading 128,128.
+# the reading moves the pointer up. A scenario starts at 160,128 with the mouse
+# reading 128,128, so it has the step "mouse move 128 128" before .spun starts.
 mouse = {'rx': 128, 'ry': 128, 'px': 160, 'py': 128}
 MOUSE_STEP = 120
-MOUSE_GAP = 0.3
 CATEGORY_X, CATEGORY_ROW = 40, LIST_ROW + 1
 
 
-def goto(t, x, y):
-    """mouse lines that take the pointer to x,y, from time t in steps, and a
-    dump of its position after the last one."""
+def pointer_line(word, x, y):
+    return f'{word} mem {POINTER:#06x} {x & 0xFF:02x} {x >> 8:02x} {y & 0xFF:02x} {y >> 8:02x}'
+
+
+def goto(x, y):
+    """The steps that take the pointer to x,y. Each move waits until .spun has
+    read the one before it, as two at once would be one change of more than 127."""
     lines = []
-    t = float(t)
     while (mouse['px'], mouse['py']) != (x, y):
         dx = max(-MOUSE_STEP, min(MOUSE_STEP, x - mouse['px']))
         dy = max(-MOUSE_STEP, min(MOUSE_STEP, y - mouse['py']))
@@ -553,105 +564,103 @@ def goto(t, x, y):
         mouse['ry'] = (mouse['ry'] - dy) % 256
         mouse['px'] += dx
         mouse['py'] += dy
-        lines.append(f'mouse {t:.1f} move {mouse["rx"]} {mouse["ry"]}')
-        t += MOUSE_GAP
-    lines.append(f'dump {t:.1f} {POINTER:#06x} 4 pointer-{t:.1f}-{x}-{y}')
-    return lines
+        lines += [f'mouse move {mouse["rx"]} {mouse["ry"]}', 'wait mouse']
+    return lines + [pointer_line('wait', x, y)]
 
 
-def click(t):
-    t = float(t)
-    return [f'mouse {t:.1f} press left', f'mouse {t + 0.1:.1f} release left']
+def browse(where):
+    """The steps in NextZXOS's file browser, which starts in C:/. It takes keys
+    when the bar is there: attribute 30 on a file, 28 on a directory. The first
+    entry is .gitignore, the second APPS; in APPS the first is "."."""
+    out = ['# the browser: ' + where, 'wait screenat 21 0 Browser', 'wait mem 5:0x1840 30 30 30']
+    if where == 'C:/APPS':
+        out += ['ostype 6', 'wait mem 5:0x1860 28 28 28', 'ostype {ENTER}', 'wait mem 5:0x1840 28 28 28']
+    elif where == 'M:':
+        # The path at the top is 0M:/, the row of APPS is empty, and the bar is back
+        out += ['ostype d', 'wait mem 5:0x0200 27', 'wait mem 5:0x0360 00 00', 'wait mem 5:0x1840 30 30 30']
+    elif where != 'C:/':
+        raise SystemExit(f'@BROWSE {where}?')
+    return out + ['ostype {SPACE}']
+
+
+def index_of(appid, command, host, port):
+    return [app['id'] for app in request(host, port, command)['apps']].index(appid)
+
+
+def down_to(at):
+    return (['type ' + '{DOWN}' * at] if at else []) + ['type {ENTER}']
 
 
 def expand(host, port):
     installed = ()
-    for line in sys.stdin:
-        if line.startswith('@INSTALLED '):
-            installed = line.split()[1:]
-            print(f'# installed: {" ".join(installed)}')
-        elif line.startswith('@ROWS '):
-            _, t, command = line.rstrip('\n').split(' ', 2)
-            print('\n'.join(rows(t, command, host, int(port), installed=installed)))
-        elif line.startswith('@CATS '):
-            _, t, *rest = line.split()
-            print('\n'.join(category_rows(t, host, int(port), *map(int, rest))))
-        elif line.startswith('@BUTTONS '):
-            _, t, *rest = line.rstrip('\n').split(' ')
-            picker = 'picker' in rest
-            live = ''.join(r for r in rest if r != 'picker')
-            print(f'# buttons live: {live}' + (' (picker)' if picker else ''))
-            print(list_buttons(t, live, picker))
-        elif line.startswith('@LOGIN '):
-            _, t, state = line.split()
-            offset = (TITLE_ROW * COLUMNS + 70 - MARKER_CELL) * 2
-            print(f'# title bar: {state}')
-            print(f'expect {t} {MARKER} {offset} ' + ' '.join(f'{c:02x} {a:02x}' for c, a in login_cells(state)))
-        elif line.startswith('@GOTO '):
-            _, t, x, y = line.split()
-            print(f'# pointer to {x},{y}')
-            print('\n'.join(goto(t, int(x), int(y))))
-        elif line.startswith('@GOTOCAT '):
-            _, t, slug = line.split()
-            _, _, _, listed = categories(host, int(port))
-            at = 0 if slug == 'all' else [found for found, _ in listed].index(slug) + 1
-            print(f'# pointer to the picker row of {slug}')
-            print('\n'.join(goto(t, CATEGORY_X, (CATEGORY_ROW + at - 1) * 8 + 4)))
-        elif line.startswith('@CLICK '):
-            _, t = line.split()
-            print('\n'.join(click(t)))
-        elif line.startswith('@APPROW '):
-            _, t, index, command = line.rstrip('\n').split(' ', 3)
-            appid = request(host, int(port), command)['apps'][int(index)]['id']
-            print('\n'.join(app_page(t, host, int(port), appid, 0)))
-        elif line.startswith('@PICK '):
-            _, t, slug = line.split()
-            _, _, _, listed = categories(host, int(port))
-            at = [found for found, _ in listed].index(slug) + 1
-            print(f'# pick {slug}: {at} down')
-            print(f'key {t} ' + '{DOWN}' * at)
-            print(f'key {float(t) + 0.5 + at * 0.2:.1f} ' + '{ENTER}')
-        elif line.startswith('@ROWSEL '):
-            _, t, sel, command = line.rstrip('\n').split(' ', 3)
-            print('\n'.join(rows(t, command, host, int(port), int(sel), installed)))
-        elif line.startswith('@APP '):
-            _, t, appid, *sel = line.split()
-            sel = [int(n) for n in sel]
-            print('\n'.join(app_page(t, host, int(port), appid, sel[0] if sel else 0, sel[1] if len(sel) > 1 else None)))
-        elif line.startswith('@CLOG '):
-            _, t, appid, serial = line.split()
-            print('\n'.join(clog_page(t, host, int(port), appid, serial)))
-        elif line.startswith('@LAYER2 '):
-            _, t, name, *what = line.split()
-            print(f'layer2 {t} {name}')
-            print(f'#layer2 {name} {" ".join(what)}')
-        elif line.startswith('@POINTER '):
-            _, t, x, y = line.split()
-            print(f'dump {t} {POINTER:#06x} 4 pointer-{t}-{x}-{y}')
-        elif line.startswith('@TEXT '):
-            _, t, row, col, attr, value = line.rstrip('\n').split(' ', 5)
-            offset = (int(row) * COLUMNS + int(col) - MARKER_CELL) * 2
-            hexes = ' '.join(f'{ord(c):02x} {int(attr, 0):02x}' for c in value)
-            print(f'# {value}')
-            print(f'expect {t} {MARKER} {offset} {hexes}')
-        elif line.startswith('@BLANK '):
-            _, t, row = line.split()
-            print(f'# row {row} is empty')
-            print(expect_line(t, int(row), Screen().rows[int(row)]))
-        elif line.startswith('@MODAL '):
-            _, t, *what = line.split()
-            print(f'dump {t} 0x4000 8192 modal-{t}')
-            print(f'#ula modal-{t} {" ".join(what)}')
-        elif line.startswith('@NOULA '):
-            _, t = line.split()
-            print(f'dump {t} 0x4000 6912 noula-{t}')
-            print(f'#ula noula-{t}')
-        elif line.startswith(('@SHOWN ', '@HIDDEN ')):
-            word, t = line.split()
-            print(f'snap {t}')
-            print(f'dump {t} {POINTER:#06x} 4 {word[1:].lower()}-{t}')
+    dumps = 0
+    for raw in sys.stdin:
+        line = raw.rstrip('\n')
+        word, _, rest = line.partition(' ')
+        args = rest.split()
+        if not word.startswith('@'):
+            # A scenario can move the mouse itself, from a pointer that it knows
+            if line.startswith('mouse move '):
+                mouse['rx'], mouse['ry'] = int(args[1]), int(args[2])
+            out = [line]
+        elif word == '@INSTALLED':
+            installed = args
+            out = [f'# installed: {rest}']
+        elif word == '@ROWS':
+            out = rows(rest, host, port, installed=installed)
+        elif word == '@ROWSEL':
+            appid, command = rest.split(' ', 1)
+            out = rows(command, host, port, index_of(appid, command, host, port), installed)
+        elif word == '@CATS':
+            out = category_rows(host, port, *map(int, args))
+        elif word == '@BUTTONS':
+            out = [f'# buttons live: {rest}'] + list_buttons(args[0], 'picker' in args)
+        elif word == '@LOGIN':
+            out = [f'# title bar: {rest}'] + settled() + [cells_line(TITLE_ROW, login_cells(rest), 70)]
+        elif word == '@GOTO':
+            out = [f'# pointer to {rest}'] + goto(int(args[0]), int(args[1]))
+        elif word == '@GOTOCAT':
+            _, _, _, listed = categories(host, port)
+            at = 0 if rest == 'all' else [found for found, _ in listed].index(rest) + 1
+            out = [f'# pointer to the picker row of {rest}'] + goto(CATEGORY_X, (CATEGORY_ROW + at - 1) * 8 + 4)
+        elif word == '@APPROW':
+            index, command = rest.split(' ', 1)
+            appid = request(host, port, command)['apps'][int(index)]['id']
+            out = app_page(host, port, appid, 0)
+        elif word == '@PICK':
+            _, _, _, listed = categories(host, port)
+            out = [f'# pick {rest}'] + down_to([found for found, _ in listed].index(rest) + 1)
+        elif word == '@OPEN':
+            appid, command = rest.split(' ', 1)
+            out = [f'# open {appid}'] + down_to(index_of(appid, command, host, port))
+        elif word == '@APP':
+            sel = [int(n) for n in args[1:]]
+            out = app_page(host, port, args[0], sel[0] if sel else 0, sel[1] if len(sel) > 1 else None)
+        elif word == '@CLOG':
+            out = clog_page(host, port, *args)
+        elif word == '@LAYER2':
+            out = [f'layer2 {args[0]}', f'#layer2 {rest}']
+        elif word == '@BROWSE':
+            out = browse(rest)
+        elif word == '@POINTER':
+            mouse['px'], mouse['py'] = int(args[0]), int(args[1])
+            out = [f'# pointer at {rest}', pointer_line('check', mouse['px'], mouse['py'])]
+        elif word in ('@TEXT', '@WAIT'):
+            row, col, attr, value = rest.split(' ', 3)
+            out = text_line(int(row), int(col), int(attr, 0), value, 'wait' if word == '@WAIT' else 'check')
+        elif word == '@BLANK':
+            out = [f'# row {rest} is empty', cells_line(int(rest), Screen().rows[int(rest)])]
+        elif word in ('@MODAL', '@NOULA'):
+            dumps += 1
+            name = f'{word[1:].lower()}-{dumps}'
+            out = (settled() if word == '@MODAL' else []) + [f'dump 5:0 8192 {name}', f'#ula {name} {rest}']
+        elif word in ('@SHOWN', '@HIDDEN'):
+            dumps += 1
+            name = f'{word[1:].lower()}-{dumps}'
+            out = [f'snap {name}', f'#pointer {name}']
         else:
-            sys.stdout.write(line)
+            raise SystemExit(f'{line}?')
+        print('\n'.join(out))
 
 
 # The colours of the tilemap (BANK_screen/screen_on.c) in MAME's snapshots: the
@@ -662,40 +671,18 @@ GUI_COLOURS = {(0, 0, 182), (255, 255, 255), (255, 255, 0), (255, 0, 0), (73, 73
                (0, 0, 0), (0, 255, 0), (0, 255, 255)}
 
 
-def pointer_pixels(rundir, t):
-    from PIL import Image
-    path = os.path.join(rundir, 'snap', f'snap-{float(t):06.1f}.png')
-    if not os.path.exists(path):
-        return None
-    return sum(1 for pixel in Image.open(path).convert('RGB').getdata() if pixel not in GUI_COLOURS)
-
-
 def pointers(scenario, rundir):
-    failed = False
-    names = re.findall(r'^dump \S+ \S+ 4 ((?:pointer|shown|hidden)-\S+)$', open(scenario).read(), re.MULTILINE)
-    if not names:
-        print('pointer   no checks in the scenario')
-        return 1
-    for name in names:
-        if not name.startswith('pointer-'):
-            word, t = name.split('-')
-            count = pointer_pixels(rundir, t)
-            verdict = 'MISSING' if count is None else 'MATCH' if (count > 0) == (word == 'shown') else 'DIFFERENT'
-            failed |= verdict != 'MATCH'
-            print(f'pointer   t={t} want {word} got {count} pointer pixels {verdict}')
-            continue
-        _, t, x, y = name.split('-')
-        path = os.path.join(rundir, f'dump-{name}.bin')
+    from PIL import Image
+    lines = []
+    for name in re.findall(r'^#pointer (\S+)$', scenario, re.MULTILINE):
+        path = os.path.join(rundir, 'snap', f'snap-{name}.png')
         if not os.path.exists(path):
-            print(f'pointer   t={t} want {x},{y} MISSING')
-            failed = True
+            lines.append(f'pointer   {name} MISSING')
             continue
-        data = open(path, 'rb').read()
-        got = (int.from_bytes(data[0:2], 'little'), int.from_bytes(data[2:4], 'little'))
-        verdict = 'MATCH' if got == (int(x), int(y)) else 'DIFFERENT'
-        failed |= verdict != 'MATCH'
-        print(f'pointer   t={t} want {x},{y} got {got[0]},{got[1]} {verdict}')
-    return 1 if failed else 0
+        count = sum(1 for pixel in Image.open(path).convert('RGB').getdata() if pixel not in GUI_COLOURS)
+        verdict = 'MATCH' if (count > 0) == name.startswith('shown') else 'DIFFERENT'
+        lines.append(f'pointer   {name}: {count} pointer pixels {verdict}')
+    return lines
 
 
 # Letters of the Sinclair ROM font, and the default Layer 2 palette's red,
@@ -900,7 +887,7 @@ def ula_rows(got, want):
 
 
 def ula(scenario, rundir):
-    checks = re.findall(r'^#ula (\S+)(.*)$', open(scenario).read(), re.MULTILINE)
+    checks = re.findall(r'^#ula (\S+)(.*)$', scenario, re.MULTILINE)
     lines = []
     for name, what in checks:
         path = os.path.join(rundir, f'dump-{name}.bin')
@@ -922,12 +909,28 @@ def ula(scenario, rundir):
                 want = None
         rows = ula_rows(data, want) if want else ['all']
         lines.append(f'ula       {name} {label} {"MATCH" if not rows else "DIFFERENT in rows " + str(rows)}')
+    return lines
+
+
+def after(scenario, rundir):
+    text = open(scenario).read()
+    lines = pointers(text, rundir) + ula(text, rundir)
     if lines:
         print('\n'.join(lines))
     return 0 if all(line.endswith(' MATCH') for line in lines) else 1
 
 
-def drop(listen, host, port, stage, log_path):
+def listen(serve):
+    """A free port, which the caller of this script reads from the output."""
+    server = socket.socket()
+    server.bind(('127.0.0.1', 0))
+    server.listen()
+    print(f'listening on 127.0.0.1:{server.getsockname()[1]}', flush=True)
+    while True:
+        serve(server.accept()[0])
+
+
+def drop(host, port, stage, log_path):
     log = open(log_path, 'a', buffering=1)
     state = {'dropped': False}
     lock = threading.Lock()
@@ -1001,42 +1004,35 @@ def drop(listen, host, port, stage, log_path):
         threading.Thread(target=from_client, daemon=True).start()
         threading.Thread(target=from_server, daemon=True).start()
 
-    server = socket.socket()
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(('127.0.0.1', listen))
-    server.listen()
-    print(f'listening on 127.0.0.1:{listen}', flush=True)
-    while True:
-        client, _ = server.accept()
-        serve(client, first())
+    listen(lambda client: serve(client, first()))
 
 
-def proxy(listen, host, port, slow, log_path):
+def proxy(host, port, log_path, held=None, release=None):
     log = open(log_path, 'a', buffering=1)
-    state = {'slowed': False}
+    state = {'held': False}
     lock = threading.Lock()
 
     def serve(client):
         upstream = socket.create_connection((host, port))
         for sock in (client, upstream):
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        trickle = threading.Event()
+        holding = threading.Event()
 
         def from_client():
             line = b''
             try:
                 while data := client.recv(4096):
-                    trickle.clear()
-                    upstream.sendall(data)
                     line += data
                     while b'\n' in line:
                         command, line = line.split(b'\n', 1)
                         command = command.decode('latin-1').strip()
                         log.write(f'{time.time():.3f} {command}\n')
                         with lock:
-                            if command.startswith(slow) and not state['slowed']:
-                                state['slowed'] = True
-                                trickle.set()
+                            if held and command.startswith(held) and not state['held']:
+                                state['held'] = True
+                                holding.set()
+                    # After the log, so a command is in it before its reply can come
+                    upstream.sendall(data)
             except OSError:
                 pass
             upstream.close()
@@ -1046,12 +1042,14 @@ def proxy(listen, host, port, slow, log_path):
                 while data := upstream.recv(4096):
                     if re.fullmatch(rb'[A-Za-z]+_ERROR\r\n', data):
                         log.write(f'{time.time():.3f} < {data.decode("latin-1").strip()}\n')
-                    if trickle.is_set():
-                        for byte in data:
-                            client.sendall(bytes([byte]))
-                            time.sleep(0.005)
-                    else:
-                        client.sendall(data)
+                    if holding.is_set():
+                        holding.clear()
+                        half = len(data) // 2
+                        client.sendall(data[:half])
+                        data = data[half:]
+                        while not os.path.exists(release):
+                            time.sleep(0.01)
+                    client.sendall(data)
             except OSError:
                 pass
             client.close()
@@ -1059,30 +1057,22 @@ def proxy(listen, host, port, slow, log_path):
         threading.Thread(target=from_client, daemon=True).start()
         threading.Thread(target=from_server, daemon=True).start()
 
-    server = socket.socket()
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(('127.0.0.1', listen))
-    server.listen()
-    print(f'listening on 127.0.0.1:{listen}', flush=True)
-    while True:
-        client, _ = server.accept()
-        serve(client)
+    listen(serve)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 4 and sys.argv[1] == 'rows':
-        expand(sys.argv[2], sys.argv[3])
-    elif len(sys.argv) == 6 and sys.argv[1] == 'appof':
-        print(request(sys.argv[2], int(sys.argv[3]), sys.argv[4])['apps'][int(sys.argv[5])]['id'])
-    elif len(sys.argv) == 4 and sys.argv[1] == 'pointers':
-        sys.exit(pointers(sys.argv[2], sys.argv[3]))
-    elif len(sys.argv) == 4 and sys.argv[1] == 'ula':
-        sys.exit(ula(sys.argv[2], sys.argv[3]))
-    elif len(sys.argv) == 7 and sys.argv[1] == 'layer2':
-        sys.exit(layer2(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), sys.argv[6]))
-    elif len(sys.argv) == 7 and sys.argv[1] == 'drop':
-        drop(int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), sys.argv[5], sys.argv[6])
-    elif len(sys.argv) == 7 and sys.argv[1] == 'proxy':
-        proxy(int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), sys.argv[5], sys.argv[6])
+    what, args = sys.argv[1] if len(sys.argv) > 1 else '', sys.argv[2:]
+    if what == 'rows' and len(args) == 2:
+        expand(args[0], int(args[1]))
+    elif what == 'appof' and len(args) == 4:
+        print(request(args[0], int(args[1]), args[2])['apps'][int(args[3])]['id'])
+    elif what == 'after' and len(args) == 2:
+        sys.exit(after(*args))
+    elif what == 'layer2' and len(args) == 5:
+        sys.exit(layer2(args[0], args[1], args[2], int(args[3]), args[4]))
+    elif what == 'drop' and len(args) == 4:
+        drop(args[0], int(args[1]), *args[2:])
+    elif what == 'proxy' and len(args) in (3, 5):
+        proxy(args[0], int(args[1]), *args[2:])
     else:
         raise SystemExit(__doc__)

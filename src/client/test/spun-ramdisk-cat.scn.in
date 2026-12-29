@@ -11,10 +11,15 @@ autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NE
 autostart .spun -p @PORT@
 autostart PRINT "SPUNNOERROR"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 30
-mouse 2 move 128 128
-key 16 u
-dump 28.5 0x4000 6912 ula-end
-screen 29 SPUNBEFORE1
-screen 29 SPUNBEFORE2
-screen 29 SPUNERR 255 40
+steps
+wait basic 20
+noreset machine
+mouse move 128 128
+
+ready
+@TEXT 15 12 11 1 installed app has an update.
+type u
+wait screenat 2 0 SPUNERR 255 40
+dump 0x4000 6912 ula-end
+check screenat 0 0 SPUNBEFORE1
+check screenat 1 0 SPUNBEFORE2

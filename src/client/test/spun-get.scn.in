@@ -2,8 +2,6 @@
 # build's default server or through -s and -p.
 # get installs the app into C:/APPS through the NextZXOS browser:
 # 6 moves down to APPS, ENTER opens it, SPACE chooses it, y confirms.
-# ENTER at 30 s answers scroll?. The run fails unless SPUNGETDONE is on
-# screen at the end and nothing resets the machine after boot (noreset).
 # The app's title (@TITLE@, from SPINFO) comes before the unzip, and each file of the test app's zip
 # (e2e/support/zips.ts, sampleEntries) has a line of its own with its progress.
 # The last line never ends: a PAUSE 0 there would return at once on the
@@ -15,15 +13,16 @@ autostart .spun @OPTS@get @APP@
 autostart .spun @OPTS@update
 autostart PRINT "SPUNGETDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 60
-noreset 7.5
-key 16 6
-key 18 {ENTER}
-key 20 {SPACE}
-key 23 y
-key 30 {ENTER}
-snap 10 15 19 22 25 29 33 40 59
-screen 30 Unzipping @TITLE@
-screen 30 README.TXT 0K/0K
-screen 30 GAME/MAIN.BAS 0K/0K
-screen 59 SPUNGETDONE
+steps
+wait basic 20
+noreset
+
+wait basic 40
+@BROWSE C:/APPS
+wait screen Install to C:/APPS/? (y/n)
+type y
+wait screen Unzipping @TITLE@
+wait screen README.TXT 0K/0K
+wait screen GAME/MAIN.BAS 0K/0K
+wait screen SPUNGETDONE
+wait basic 70

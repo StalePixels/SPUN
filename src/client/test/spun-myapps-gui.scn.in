@@ -15,57 +15,78 @@ autostart COPY "C:/sys/spun.cat" TO "C:/tmp/mid.cat"
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNGUIDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 124
-noreset 7.5
+steps
+wait basic 20
+noreset
 
-@TEXT 17 15 12 11 1 installed app has an update.
-key 18 u
-@TEXT 25 15 12 11 Install saved apps from server?
-@MODAL 25 1 My_Apps Yes:y:4 No:n:2 Auto:a:6
-@LOGIN 25 in
-key 26 y
-@TEXT 32 14 12 11 Install Myapps Missing 1.0 to:
-@TEXT 32 15 12 11 C:/apps/myapps/mym001
-key 33 y
-@TEXT 41 14 12 11 Install Myapps Other 1.0 to:
+ready
+@TEXT 15 12 11 1 installed app has an update.
+type u
+@MODAL 1 My_Apps Yes:y:4 No:n:2 Auto:a:6
+@TEXT 15 12 11 Install saved apps from server?
+@LOGIN in
+type y
+ready
+@TEXT 14 12 11 Install Myapps Missing 1.0 to:
+@TEXT 15 12 11 C:/apps/myapps/mym001
+type y
+ready
+@TEXT 14 12 11 Install Myapps Other 1.0 to:
 # The page takes no keys but BREAK, so it has no key hints and no buttons
-@TEXT 41 27 1 0 Hold BREAK to stop
-@BLANK 41 30
-key 42 n
-key 46 {SPACE}
-@TEXT 50 14 12 11 Install Myapps Other 1.0 to:
-@MODAL 50 3 Install Install:i:4 Cancel:c:2
-key 51 c
-key 55 s
-key 56 Myapps Old
-key 58.5 {ENTER}
-key 61 {ENTER}
-key 63.5 a
-@TEXT 64.5 15 12 11 Stop   Never update this app again. Its files stay.
-@MODAL 64.5 2 Advanced Cache:a:6 Stop:s:6 Cancel:c:2
-key 65 s
-@TEXT 68 25 1 0 Updates stopped
-@NOULA 68
-@LOGIN 68 in
-key 69 q
+@TEXT 27 1 0 Hold BREAK to stop
+@BLANK 30
+type n
+@BROWSE C:/
+@MODAL 3 Install Install:i:4 Cancel:c:2
+@TEXT 14 12 11 Install Myapps Other 1.0 to:
+type c
+@BUTTONS schq
+type s
+type Myapps Old
+type {ENTER}
+ready
+@TEXT 4 1 4 myo001
+type {ENTER}
+ready
+type a
+@MODAL 2 Advanced Cache:a:6 Stop:s:6 Cancel:c:2
+@TEXT 15 12 11 Stop   Never update this app again. Its files stay.
+type s
+@LOGIN in
+@TEXT 25 1 0 Updates stopped
+@NOULA
+# mame-myapps.sh reads My Apps between the stop and the undo
+touch @STOPPED@
+wait file @SEEN@ 1 seen
+type q
 
-@TEXT 84 15 12 11 Install saved apps from server?
-key 85 y
-@TEXT 91 14 12 11 Install Myapps Other 1.0 to:
-key 92 y
-key 97 s
-key 98 Myapps Old
-key 100.5 {ENTER}
-key 103 {ENTER}
-key 107 i
-@TEXT 109.5 14 12 11 Install Myapps Old 1.0 to:
-key 110.5 y
-@TEXT 113 15 12 11 C:/apps/myapps/myo001/myo001.txt
+wait basic 40
+ready
+@TEXT 15 12 11 Install saved apps from server?
+type y
+ready
+@TEXT 14 12 11 Install Myapps Other 1.0 to:
+type y
+@BUTTONS schq
+type s
+type Myapps Old
+type {ENTER}
+ready
+@TEXT 4 1 4 myo001
+type {ENTER}
+ready
+type i
+ready
+@TEXT 14 12 11 Install Myapps Old 1.0 to:
+type y
+ready
+@TEXT 15 12 11 C:/apps/myapps/myo001/myo001.txt
 # The unzip waits for the answer, and no key of the page works: no hint
-@TEXT 113 27 1 0                                                                     
-key 114 a
-@TEXT 117 25 1 0 Installed to C:/apps/myapps/myo001
-@TEXT 117 27 1 0 Up/Down: release   ENTER or click: changelog   1-5 or click: picture
-key 118 q
-snap 17 25 32 41 45 50 54 60 64.5 68 75 84 91 96 102 106 109.5 113 117 122
-screen 123 SPUNGUIDONE
+@TEXT 27 1 0                                                                     
+type a
+ready
+@TEXT 25 1 0 Installed to C:/apps/myapps/myo001
+@TEXT 27 1 0 Up/Down: release   ENTER or click: changelog   1-5 or click: picture
+type q
+wait screen SPUNGUIDONE
+wait basic 60

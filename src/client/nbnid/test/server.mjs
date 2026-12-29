@@ -1,11 +1,11 @@
 // A stand-in for NBN:ID's pairing server.
 //   node server.mjs --make-key KEYFILE           writes a new X25519 private key, prints the public key in hex
-//   node server.mjs --key KEYFILE --port PORT --mode MODE [--delay MS] [--seconds N] [--display TEXT]
-// MODE is what happens --delay ms after the QR line: approve, deny, expire, drop, silent,
+//   node server.mjs --key KEYFILE --port PORT --mode MODE [--release FILE] [--seconds N] [--display TEXT]
+// PORT 0 takes a free port; the event "listening" has it. MODE is what happens after the QR line, when FILE is there: approve, deny, expire, drop, silent,
 // badqr (at once: a QR line with a wrong size) or dropsign (the link drops after SIGN).
 // Each line of its output is one JSON event.
 import { createHash, createHmac, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, randomBytes, randomInt } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { parseArgs } from 'node:util'
 import { qrRows, rowsHex } from './qr.mjs'
@@ -13,7 +13,7 @@ import { qrRows, rowsHex } from './qr.mjs'
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const { values: options } = parseArgs({ options: {
   'make-key': { type: 'string' }, key: { type: 'string' }, port: { type: 'string', default: '48130' },
-  mode: { type: 'string', default: 'approve' }, delay: { type: 'string', default: '3000' },
+  mode: { type: 'string', default: 'approve' }, release: { type: 'string' },
   seconds: { type: 'string', default: '300' }, display: { type: 'string', default: 'Test User' },
 } })
 
@@ -40,7 +40,7 @@ function derive(A) {
   return { key, id: sha('NBNID1 id', key).subarray(0, 8), check: `${check.slice(0, 3)}-${check.slice(3)}` }
 }
 
-createServer((socket) => {
+const server = createServer((socket) => {
   let text = ''
   let pairing
   let nonce
@@ -73,7 +73,12 @@ createServer((socket) => {
         rows: grid.map((row) => row.join('')) })
       if (options.mode === 'badqr') return send(`QR ${slug} ${options.seconds} 22 ${rowsHex(grid)}`)
       send(`QR ${slug} ${options.seconds} 21 ${rowsHex(grid)}`)
-      return timers.push(setTimeout(after[options.mode], Number(options.delay)))
+      const timer = setInterval(() => {
+        if (options.release && !existsSync(options.release)) return
+        clearInterval(timer)
+        after[options.mode]()
+      }, 20)
+      return timers.push(timer)
     }
     const sign = /^SIGN ([0-9a-f]{64})$/.exec(line)
     if (sign && nonce) {
@@ -100,7 +105,7 @@ createServer((socket) => {
   })
   socket.on('error', (error) => say('error', { code: error.code }))
   socket.on('close', () => {
-    timers.forEach(clearTimeout)
+    timers.forEach(clearInterval)
     say('close')
   })
-}).listen(Number(options.port), '127.0.0.1', () => say('listening', { mode: options.mode }))
+}).listen(Number(options.port), '127.0.0.1', () => say('listening', { mode: options.mode, port: server.address().port }))

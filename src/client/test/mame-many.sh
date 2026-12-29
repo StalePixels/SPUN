@@ -7,53 +7,17 @@
 # Before the run it adds the app many01 to the e2e database (owner the e2e
 # client, install_dir /apps/many) and its zip to the e2e storage, and removes
 # both after. Exits with 1 if the run or a check fails.
-set -euo pipefail
-
-here=$(cd "$(dirname "$0")" && pwd)
-web=$(cd "$here/../../web" && pwd)
-set -a
-. "$here/.env"
-set +a
-storage=$(sed -n 's/^E2E_STORAGE_DIR=//p' "$web/.env.e2e")
-owner=$(sed -n 's/^E2E_CLIENT_USERNAME=//p' "$web/.env.e2e")
-
-spun=${SPUN_BIN:-$here/../dot/BUILD-test/spun}
-[ -f "$spun" ] || { echo "No $spun: run build.sh first" >&2; exit 1; }
-[ -n "${HDFMONKEY:-}" ] || { echo "HDFMONKEY is not set in .env" >&2; exit 1; }
-
+. "$(dirname "$0")/suite.sh"
+need "$spun"
 app=many01
 dir=/apps/many
 zip=$storage/public/$owner/$app-0001.zip
-
-catalogue() {
-    (cd "$web" && node --input-type=module -e '
-import mysql from "mysql2/promise";
-process.loadEnvFile(".env.e2e");
-const url = process.env.E2E_DATABASE_URL ?? "";
-if (!new URL(url).pathname.endsWith("_e2e")) throw new Error("not the e2e database");
-const [what, app, owner, dir] = process.argv.slice(1);
-const db = await mysql.createConnection(url);
-await db.query("delete from releases where app_id = ?", [app]);
-await db.query("delete from apps where id = ?", [app]);
-if (what === "add") {
-  await db.query(
-    "insert into apps (id, user_id, title, description, install_dir) select ?, id, ?, ?, ? from users where username = ?",
-    [app, "Many Test", "An app with many files for the unzip progress test of .spun.", dir, owner]);
-  await db.query("insert into releases (app_id, serial, version, release_date) values (?, 1, ?, curdate())", [app, "1.0"]);
-}
-await db.end();' "$1" "$app" "$owner" "$dir")
-}
-
-work=$(mktemp -d)
-finish() {
+cleanup() {
     rm -f "$zip"
-    catalogue remove || true
-    [ -z "${SPUN_TEST_SERVER_DOWN:-}" ] || eval "$SPUN_TEST_SERVER_DOWN"
-    rm -rf "$work"
+    apps remove $app
 }
-trap finish EXIT
-[ -z "${SPUN_TEST_SERVER_UP:-}" ] || eval "$SPUN_TEST_SERVER_UP"
-catalogue add
+server_up
+apps add $app "Many Test" $dir 1.0
 
 mkdir -p "$(dirname "$zip")" "$work/files"
 python3 - "$zip" "$work/files" <<'PY'
@@ -67,33 +31,13 @@ with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
 PY
 
 # The lines still on screen at the end: FILE11 to FILE30, each with its final count
-screens=
 for n in $(seq 11 30); do
     size=2K
-    [ $((n % 5)) = 0 ] && size=40K
-    screens+="screen 149 FILE$n.BIN $size/$size"$'\n'
-done
-
-status=0
-name=spun-many
-python3 - "$here/$name.scn.in" "$work/$name.scn" "$spun" "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" "${screens%$'\n'}" <<'PY'
-import sys
-src, dst, spun, host, port, screens = sys.argv[1:]
-text = open(src).read()
-for key, value in (('@SPUN@', spun), ('@HOST@', host), ('@PORT@', port), ('@SCREENS@', screens)):
-    text = text.replace(key, value)
-open(dst, 'w').write(text)
-PY
-(cd "$PINESY_HARNESS" && ./run.py "$work/$name.scn" --keep-image) | tee "$work/run.out" || status=1
-run=$(sed -n 's/^run dir *//p' "$work/run.out")
-
-for file in "$work"/files/*; do
-    base=$(basename "$file")
-    if "$HDFMONKEY" get "$run/sd.img" "$dir/$base" "$work/got" > /dev/null 2>&1 && cmp -s "$work/got" "$file"; then
-        echo "file      $dir/$base the same as in the zip MATCH"
-    else
-        echo "file      $dir/$base the same as in the zip DIFFERENT"
-        status=1
-    fi
-done
-exit $status
+    [ $((n % 5)) != 0 ] || size=40K
+    echo "check screen FILE$n.BIN $size/$size"
+done > "$work/screens"
+block SCREENS "$work/screens"
+expand spun-many -e "s|@HOST@|$SPUN_TEST_SERVER|" -e "s|@PORT@|$SPUN_TEST_PORT|" "${block[@]}" > "$work/spun-many.scn"
+play spun-many
+for file in "$work"/files/*; do card spun-many "$dir/$(basename "$file")" "$file"; done
+suite_end

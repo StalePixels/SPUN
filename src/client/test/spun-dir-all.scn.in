@@ -11,11 +11,17 @@ put @OLD@ /dot/SPUNDIR
 autostart .spun get dir001
 autostart PRINT "SPUNDIRDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 40
-noreset 7.5
-key 16 y
-key 20 o
-key 24 a
-snap 15 19 23 27 39
-screen 19 Installed. Install again?
-screen 39 SPUNDIRDONE
+steps
+wait basic 20
+noreset
+wait screen Installed. Install again? (y/n)
+type y
+wait screen Overwrite C:/apps/spundir/deep/
+wait screen (o)nce
+# The screen has 32 columns, so a name can go on in the next row
+check screen ATA/ONE.BIN? (o)nce
+type o
+wait screen IRTEST.TXT? (o)nce
+type a
+wait screen SPUNDIRDONE
+wait basic 40

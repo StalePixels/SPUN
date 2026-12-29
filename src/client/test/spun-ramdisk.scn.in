@@ -10,17 +10,17 @@ autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NE
 autostart .spun -p @PORT@
 autostart PRINT "SPUNNOERROR"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 40
-mouse 2 move 128 128
-key 16 {DOWN}
-key 17 {ENTER}
-mouse 21.5 move 64 12
-@POINTER 22 96 244
-mouse 22.2 press left
-mouse 22.3 release left
-key 26.5 d
-key 28.5 {SPACE}
-dump 38.5 0x4000 6912 ula-end
-screen 39 SPUNBEFORE1
-screen 39 SPUNBEFORE2
-screen 39 SPUNERR 255 40
+steps
+wait basic 20
+noreset machine
+mouse move 128 128
+
+@OPEN gui024 SPLIST 1
+ready
+@GOTO 96 244
+click
+@BROWSE M:
+wait screenat 2 0 SPUNERR 255 40
+dump 0x4000 6912 ula-end
+check screenat 0 0 SPUNBEFORE1
+check screenat 1 0 SPUNBEFORE2

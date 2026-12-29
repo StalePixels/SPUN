@@ -1,6 +1,6 @@
 // The stand-in for NBN:ID of mame-pair.sh: its check, POST /token/nbnid, for the keys that the pairing
 // servers of the runs (nbnid/test/server.mjs) made. The e2e suite's own stand-in knows one fixed key.
-//   node pair.mjs serve FOLDER    reads the key of each "pair" event in FOLDER/*.jsonl at each request
+//   node pair.mjs serve FOLDER    reads the key of each "pair" event in FOLDER/*-pairing.served at each request
 //   node pair.mjs key LOG         prints the key file of the pairing in LOG
 //   node pair.mjs qr LOG DUMP     DUMP, $4000-$5AFF, shows the QR code in LOG, black on white
 import { createHmac } from "node:crypto";
@@ -22,14 +22,14 @@ if (what === "serve") {
     req.on("data", (chunk) => (text += chunk));
     req.on("end", () => {
       const { id, nonce, mac } = JSON.parse(text);
-      const logs = readdirSync(values[0]).filter((name) => name.endsWith(".jsonl")).map((name) => path.join(values[0], name));
+      const logs = readdirSync(values[0]).filter((name) => name.endsWith("-pairing.served")).map((name) => path.join(values[0], name));
       const found = [FIXED, ...logs.flatMap(pairs)].find((pair) => pair.id === id);
       const right = found && createHmac("sha256", Buffer.from(found.key, "hex")).update(`NBNID1 ${CLIENT_ID} ${nonce}`).digest("hex") === mac;
       const [status, answer] = req.headers.authorization !== BASIC ? [401, { error: "invalid_client" }]
         : right ? [200, { sub: SUB }] : [403, { error: "invalid_key" }];
       res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(answer));
     });
-  }).listen(Number(process.env.E2E_NBNID_PORT ?? 48131));
+  }).listen(Number(process.env.E2E_NBNID_PORT ?? 48131), () => console.log("listening on 127.0.0.1:0"));
 } else if (what === "key") {
   const [{ id, key }] = pairs(values[0]);
   process.stdout.write(`version=1\nid=${id}\nkey=${key}\ndisplay=Test User\n`);

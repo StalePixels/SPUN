@@ -7,17 +7,28 @@ autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NE
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNGONEDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 50
-@TEXT 17 15 12 11 1 installed app has an update.
-key 18 u
-key 24 s
-key 25 Myapps Other
-key 28 {ENTER}
-key 31 {ENTER}
-key 35 i
-@TEXT 38 14 12 11 Myapps Other 1.0 is installed in:
-key 39 i
-@TEXT 45 25 1 0 Installed to C:/apps/gone/again
-key 46 q
-snap 17 23 30 34 38 45 49
-screen 49 SPUNGONEDONE
+steps
+wait basic 20
+noreset machine
+
+ready
+@TEXT 15 12 11 1 installed app has an update.
+type u
+# The list, after the update
+@BUTTONS schq
+type s
+type Myapps Other
+type {ENTER}
+ready
+@TEXT 4 1 4 mym002
+type {ENTER}
+ready
+type i
+ready
+@TEXT 14 12 11 Myapps Other 1.0 is installed in:
+type i
+ready
+@TEXT 25 1 0 Installed to C:/apps/gone/again
+type q
+wait screen SPUNGONEDONE
+wait basic 50

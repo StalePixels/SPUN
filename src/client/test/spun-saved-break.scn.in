@@ -1,7 +1,8 @@
 # The browser with the key, through the proxy of myapps-test.py (@PORT@), with
-# the apps of spun-saved-gui.scn.in. It gets Auto, then BREAK held during the
-# installs: the app in progress is finished, the others do not start, and the
-# list takes keys again. The first key is held too, so BREAK goes down at 26.
+# the apps of spun-saved-gui.scn.in. It gets Auto, then BREAK held from the
+# download of myg001 (@LOG@ is the proxy's log) until .spun waits for it to go
+# up: that app is finished, the others do not start, and the list takes keys
+# again.
 put @SPUN@ /dot/SPUN
 put @CAT@ /sys/spun.cat
 put @OLD@ /apps/myapps/mym001/mym001.txt
@@ -10,17 +11,24 @@ put @OLD@ /apps/myapps/myd001
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNSAVEDDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 52
-noreset 7.5
-keytiming 6
-@TEXT 18 15 12 11 Install saved apps from server?
-key 19.9 a
-@BLANK 22 30
-@BLANK 24 30
-key 26 {BREAK}
-@BUTTONS 37 schq
-@LOGIN 37 in
-@NOULA 37
-key 40 q
-snap 18 22 24 28 37 51
-screen 51 SPUNSAVEDDONE
+steps
+wait basic 20
+noreset
+
+ready
+@TEXT 15 12 11 Install saved apps from server?
+type a
+limit 60
+wait file @LOG@ 1 GET e2emyapps/myz001
+@BLANK 30
+wait file @LOG@ 1 GET e2emyapps/myg001
+@BLANK 30
+press {BREAK}
+wait port 0x00FE
+release {BREAK}
+@BUTTONS schq
+@LOGIN in
+@NOULA
+type q
+wait screen SPUNSAVEDDONE
+wait basic 40
