@@ -259,6 +259,7 @@ export const RESERVED_PATHS = [
   ".well-known",
   "admin",
   "api",
+  "card.png",
   "catalog",
   "catalogue",
   "get",
