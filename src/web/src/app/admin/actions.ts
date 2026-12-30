@@ -204,7 +204,7 @@ export async function saveAdminApp(rawId: string, _prev: FormState, formData: Fo
     .getAll("categories")
     .filter((value) => typeof value === "string")
     .map(Number);
-  const choice = checkCategoryChoice(values, (await liveCategories()).map((category) => category.id));
+  const choice = checkCategoryChoice(values, await liveCategories());
   if (!choice.ok) {
     return { error: choice.error };
   }

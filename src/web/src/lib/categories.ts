@@ -27,12 +27,12 @@ export async function liveCategories(): Promise<LiveCategory[]> {
 }
 
 // Exact match only: the column's collation ignores case and accents.
-export async function liveCategory(slug: string): Promise<Category | null> {
+export async function liveCategory(slug: string): Promise<(Category & { parentId: number | null }) | null> {
   if (!/^[a-z0-9-]{1,16}$/.test(slug)) {
     return null;
   }
   const [row] = await db()
-    .select({ id: categories.id, slug: categories.slug, name: categories.name })
+    .select({ id: categories.id, parentId: categories.parentId, slug: categories.slug, name: categories.name })
     .from(categories)
     .where(and(eq(categories.slug, slug), isNull(categories.deletedAt)));
   return row?.slug === slug ? row : null;

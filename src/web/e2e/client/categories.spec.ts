@@ -81,16 +81,48 @@ test("an app needs a category; with two, it shows on both category pages and not
   await expect(page.getByTestId(`public-app-category-${third.slug}`)).toHaveCount(0);
 });
 
-test("a sub-category alone is enough for an app, and the API gives its parent", async ({ page, made }) => {
+test("a sub-category includes its parent: the form ticks and locks it, and only the sub-category is stored", async ({ page, made }) => {
   const parent = await made.category();
   const sub = await made.category(parent.id);
   const id = await made.app(uniqueTitle("SubCategory"), [sub.slug]);
   expect(await appCategoryIds(id)).toEqual([sub.id]);
   await page.goto(`/publish/apps/${id}/details`);
-  await expect(page.getByTestId(`app-category-${sub.slug}`)).toBeChecked();
-  await expect(page.getByTestId(`app-category-${parent.slug}`)).not.toBeChecked();
+  const [subBox, parentBox] = [page.getByTestId(`app-category-${sub.slug}`), page.getByTestId(`app-category-${parent.slug}`)];
+  // "Saved." stays from one save to the next, so this waits for the row and for the form to be ready again.
+  const save = async (stored: number[]) => {
+    await clickHydrated(page.getByTestId("app-submit"));
+    await expect.poll(() => appCategoryIds(id)).toEqual(stored);
+    await expect(page.getByTestId("app-submit")).toBeEnabled();
+    await expect(page.getByTestId("form-saved")).toBeVisible();
+  };
+  // The form ticks and locks the parent, also after a save, and stores the sub-category only.
+  const locked = async () => {
+    await expect(subBox).toBeChecked();
+    await expect(parentBox).toBeChecked();
+    await expect(parentBox).toBeDisabled();
+  };
+  await locked();
+  await save([sub.id]);
+  await locked();
+
+  await subBox.uncheck();
+  await expect(parentBox).toBeEnabled();
+  await expect(parentBox).not.toBeChecked();
+  await parentBox.check();
+  await save([parent.id]);
+  await expect(parentBox).toBeChecked();
+  await subBox.check();
+  await locked();
+  await save([sub.id]);
+  await locked();
+  await page.reload();
+  await locked();
 
   const key = await makeApiKey(page);
+  const { body: app } = await signedJson(page.request, key, "GET", `/api/apps/${id}`);
+  const { title, installDir } = app as { title: string; installDir: string };
+  await signedJson(page.request, key, "PUT", `/api/apps/${id}`, { title, installDir, categories: [parent.id, sub.id] });
+  expect(await appCategoryIds(id)).toEqual([sub.id]);
   const { body } = await signedJson(page.request, key, "GET", "/api/categories");
   const listed = body.categories as { id: number; parent: number | null }[];
   const at = listed.findIndex((category) => category.id === parent.id);

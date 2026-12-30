@@ -11,7 +11,8 @@
 - Publishers can give an app tags. Search finds them, also several at once:
   `#2 #rts`. Tags are also in the API and MCP.
 - Categories can have sub-categories. The catalogue links to them when you
-  open the category, and only to those with apps.
+  open the category, and only to those with apps. An app in a sub-category is in
+  the category above it too, and the form shows that.
 - A release date has a time and can be in the future. The release, or a new
   app, comes out at that moment. Until then, no other release of the app can
   come out before it.

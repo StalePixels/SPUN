@@ -285,7 +285,7 @@ async function withApps(live: LiveCategory[]): Promise<LiveCategory[]> {
 }
 
 export type CatalogueView = {
-  category: Category | null;
+  category: (Category & { parentId: number | null }) | null;
   // The ones the page links to.
   links: LiveCategory[];
   categories: LiveCategory[];

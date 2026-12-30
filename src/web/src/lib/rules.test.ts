@@ -483,13 +483,21 @@ describe("checkCategoryName", () => {
 });
 
 describe("checkCategoryChoice", () => {
+  const top = (id: number) => ({ id, parentId: null });
+
   it("keeps only live categories", () => {
-    expect(checkCategoryChoice([1, 3, 9], [1, 2, 3])).toEqual({ ok: true, ids: [1, 3] });
+    expect(checkCategoryChoice([1, 3, 9], [top(1), top(2), top(3)])).toEqual({ ok: true, ids: [1, 3] });
   });
 
   it("refuses a choice with no live category", () => {
-    expect(checkCategoryChoice([], [1, 2])).toEqual({ ok: false, error: { code: "category.missing" } });
-    expect(checkCategoryChoice([9, Number.NaN], [1, 2])).toEqual({ ok: false, error: { code: "category.missing" } });
+    expect(checkCategoryChoice([], [top(1), top(2)])).toEqual({ ok: false, error: { code: "category.missing" } });
+    expect(checkCategoryChoice([9, Number.NaN], [top(1), top(2)])).toEqual({ ok: false, error: { code: "category.missing" } });
+  });
+
+  it("leaves out the category above a chosen sub-category", () => {
+    const live = [top(1), { id: 3, parentId: 1 }, top(2)];
+    expect(checkCategoryChoice([1, 2, 3], live)).toEqual({ ok: true, ids: [3, 2] });
+    expect(checkCategoryChoice([1, 2], live)).toEqual({ ok: true, ids: [1, 2] });
   });
 });
 

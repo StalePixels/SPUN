@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogueView, type CatalogueRow } from "@/lib/catalogue";
-import { catalogueHref, categoryLabel, formatDay } from "@/lib/rules";
+import { catalogueHref, formatDay } from "@/lib/rules";
 import { savedIds } from "@/lib/saved";
 import { currentUser } from "@/lib/session";
 import { SaveButton } from "./SaveButton";
@@ -16,6 +16,9 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
     notFound();
   }
   const { category, categories, links, rows, more } = view;
+  const below = links.filter((item) => item.parentId !== null);
+  const above = categories.find((item) => item.id === category?.parentId);
+  const section = (item: { slug: string; name: string }) => ({ href: `/catalogue/${item.slug}`, key: item.slug, label: item.name });
   const base = category ? `/catalogue/${category.slug}` : "/catalogue";
   const markdown = catalogueHref(`${base}.md`, query, page);
   return (
@@ -46,9 +49,21 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
           className="gap-2 mb-3"
           sections={[
             { href: "/catalogue", key: "", label: "All", testId: "category-all" },
-            ...links.map((item) => ({ href: `/catalogue/${item.slug}`, key: item.slug, label: categoryLabel(item, categories) })),
+            ...links.filter((item) => item.parentId === null).map(section),
           ]}
           active={category?.slug ?? ""}
+          above={above?.slug}
+        />
+      )}
+      {below.length > 0 && (
+        <SectionMenu
+          id="subcategory-links"
+          item="category-link"
+          label="Sub-categories"
+          variant="pills"
+          className="gap-2 mb-3"
+          sections={below.map(section)}
+          active={category?.slug ?? null}
         />
       )}
       {rows.length === 0 ? (

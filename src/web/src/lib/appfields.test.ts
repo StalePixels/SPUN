@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-vi.mock("./categories", () => ({ liveCategories: async () => [{ id: 1 }], appCategoryList: async () => [], setAppCategories: async () => {} }));
+vi.mock("./categories", () => ({ liveCategories: async () => [{ id: 1, parentId: null }], appCategoryList: async () => [], setAppCategories: async () => {} }));
 
 const { checkAppFields } = await import("./apps");
 const { apiAppFields } = await import("./api");

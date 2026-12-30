@@ -7,7 +7,7 @@ import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
 import type { LiveCategory } from "@/lib/categories";
-import { DESCRIPTION_MAX, INSTALL_DIR_MAX, TAGS_MAX, TITLE_MAX, suggestInstallDir, type Visibility } from "@/lib/rules";
+import { DESCRIPTION_MAX, includedCategories, INSTALL_DIR_MAX, TAGS_MAX, TITLE_MAX, suggestInstallDir, type Visibility } from "@/lib/rules";
 import { createApp, updateApp, type FormState } from "./actions";
 import { Field, FieldRow, RequiredNote } from "./Field";
 
@@ -39,7 +39,8 @@ export function AppForm({ app, categories, selected = [], save }: Props) {
   const [title, setTitle] = useState(app?.title ?? "");
   const suggest = (ids: number[], name: string) => {
     if (!typed) {
-      setInstallDir(suggestInstallDir(categories.filter((category) => ids.includes(category.id)), name) ?? "");
+      const above = includedCategories(ids, categories);
+      setInstallDir(suggestInstallDir(categories.filter(({ id }) => ids.includes(id) && !above.has(id)), name) ?? "");
     }
   };
   const choose = (id: number, checked: boolean) => {
@@ -47,6 +48,8 @@ export function AppForm({ app, categories, selected = [], save }: Props) {
     setChosen(ids);
     suggest(ids, title);
   };
+  const included = includedCategories(chosen, categories);
+  const ticked = (id: number) => included.has(id) || chosen.includes(id);
   return (
     <ActionForm action={formAction} state={state}>
       <FormError problem={state.error} />
@@ -77,7 +80,7 @@ export function AppForm({ app, categories, selected = [], save }: Props) {
       <Field controlId="tags" label="Tags" help={`Letters, digits and hyphens, for example rts 2-player. Up to ${TAGS_MAX} characters.`}>
         <Form.Control data-testid="app-tags" as="textarea" rows={2} name="tags" defaultValue={app?.tags} />
       </Field>
-      <Field controlId="categories" label="Categories" required help="Choose at least one.">
+      <Field controlId="categories" label="Categories" required help={`Choose at least one.${categories.some(({ parentId }) => parentId !== null) ? " A sub-category includes the category above it." : ""}`}>
         {categories.map((category) => (
           <Form.Check
             key={category.id}
@@ -87,8 +90,13 @@ export function AppForm({ app, categories, selected = [], save }: Props) {
             id={`category-${category.id}`}
             name="categories"
             value={category.id}
-            label={category.name}
-            defaultChecked={selected.includes(category.id)}
+            label={included.has(category.id) ? `${category.name} (included)` : category.name}
+            checked={ticked(category.id)}
+            // The reset after a save puts back the default, which React sets only once.
+            ref={(box: HTMLInputElement | null) => {
+              if (box) box.defaultChecked = ticked(category.id);
+            }}
+            disabled={included.has(category.id)}
             onChange={(event) => choose(category.id, event.target.checked)}
           />
         ))}

@@ -192,7 +192,9 @@ export async function withCategoryInstallDir(fields: AppFields): Promise<AppFiel
   if (fields.installDir.trim() !== "") {
     return fields;
   }
-  const chosen = (await liveCategories()).filter((category) => fields.categories.includes(category.id));
+  const live = await liveCategories();
+  const choice = checkCategoryChoice(fields.categories, live);
+  const chosen = live.filter((category) => choice.ok && choice.ids.includes(category.id));
   return { ...fields, installDir: suggestInstallDir(chosen, fields.title) ?? "" };
 }
 
@@ -209,7 +211,8 @@ export async function checkAppFields(fields: AppFields): Promise<AppFieldsCheck>
   if (tags && !tags.ok) {
     return tags;
   }
-  const choice = checkCategoryChoice(fields.categories, (await liveCategories()).map((category) => category.id));
+  const live = await liveCategories();
+  const choice = checkCategoryChoice(fields.categories, live);
   if (!choice.ok) {
     return choice;
   }

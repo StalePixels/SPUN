@@ -151,10 +151,19 @@ test("a category also shows the apps of its live sub-categories, each app once",
         .evaluateAll((all) => all.map((link) => (link.getAttribute("data-testid") ?? "").replace("category-link-", "")));
     };
     for (const url of ["/catalogue", "/catalogue/apps"]) expect(await links(url), url).not.toContain(sub.slug);
+    await expect(page.getByTestId("subcategory-links")).toHaveCount(0);
+    const rowOf = async (name: string) => (await page.getByTestId(name).boundingBox())!;
     for (const slug of [setup.own.slug, sub.slug]) {
-      const order = await links(`/catalogue/${slug}`);
-      expect(order.indexOf(sub.slug), slug).toBe(order.indexOf(setup.own.slug) + 1);
+      expect(await links(`/catalogue/${slug}`), slug).toContain(sub.slug);
+      const [main, below] = [await rowOf("category-links"), await rowOf("subcategory-links")];
+      expect(below.y, "a row of its own").toBeGreaterThanOrEqual(main.y + main.height);
+      await expect(page.getByTestId("subcategory-links").getByRole("link")).toHaveText(["E2E Sub"]);
+      await expect(page.locator('[data-testid^="category-link-"][aria-current="page"]')).toHaveAttribute(
+        "data-testid",
+        `category-link-${slug}`,
+      );
     }
+    await expect(page.getByTestId(`category-link-${setup.own.slug}`)).toHaveClass(/active/);
 
     await unlinkCategory(setup.appId, sub.id);
     expect(await listedAppIds(page, `/catalogue/${sub.slug}`)).toEqual([inSub]);

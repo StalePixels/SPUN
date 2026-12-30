@@ -9,6 +9,7 @@ export function SectionMenu({
   label,
   sections,
   active,
+  above = null,
   variant = "tabs",
   className = "mb-4",
 }: {
@@ -17,6 +18,8 @@ export function SectionMenu({
   label: string;
   sections: readonly Section[];
   active: string | null;
+  // The section that the open page is under, when it has none of its own here.
+  above?: string | null;
   variant?: "tabs" | "pills";
   className?: string;
 }) {
@@ -27,8 +30,8 @@ export function SectionMenu({
           key={section.href}
           href={section.href}
           data-testid={section.testId ?? `${item}-${section.key}`}
-          className={`nav-link${section.key === active ? " active" : ""}`}
-          aria-current={section.key === active ? "page" : undefined}
+          className={`nav-link${section.key === active || section.key === above ? " active" : ""}`}
+          aria-current={section.key === active ? "page" : section.key === above ? "true" : undefined}
         >
           {section.label}
         </Link>

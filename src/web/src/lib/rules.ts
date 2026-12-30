@@ -443,11 +443,19 @@ export function checkCategoryParent(id: number | null, parentId: number | null, 
   return hasLiveSubcategories(id, rows) ? { code: "category.hasSubcategories" } : null;
 }
 
+// The categories above the chosen sub-categories.
+export function includedCategories(chosen: number[], all: CategoryLink[]): Set<number> {
+  return new Set(all.flatMap(({ id, parentId }) => (parentId !== null && chosen.includes(id) ? [parentId] : [])));
+}
+
 export type CategoryChoice = { ok: true; ids: number[] } | { ok: false; error: Problem };
 
 // Only live categories count; an app needs at least one.
-export function checkCategoryChoice(values: number[], liveIds: number[]): CategoryChoice {
-  const ids = liveIds.filter((id) => values.includes(id));
+// A category above a chosen sub-category is left out: the sub-category includes it.
+export function checkCategoryChoice(values: number[], live: CategoryLink[]): CategoryChoice {
+  const chosen = live.map(({ id }) => id).filter((id) => values.includes(id));
+  const included = includedCategories(chosen, live);
+  const ids = chosen.filter((id) => !included.has(id));
   return ids.length > 0 ? { ok: true, ids } : { ok: false, error: { code: "category.missing" } };
 }
 

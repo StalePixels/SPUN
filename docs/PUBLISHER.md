@@ -25,7 +25,7 @@ An app is the thing people install. It has a title, a description, tags, categor
 - Title: 1 to 32 characters, printable ASCII.
 - Description: up to 256 characters, printable ASCII. It can be empty.
 - Tags: optional. Any words that help people find the app, for example `#rts #2-player`. Put a space, a comma or a new line between tags; the `#` is optional. A tag can have letters, digits and `-`, and SPUN stores it in lowercase. All the tags together can have up to 256 characters, with a `#` for each tag and the spaces between them. A change is live when you save it, with no new release.
-- Categories: at least one. Some categories have sub-categories. An app in a sub-category also shows in the category above it, so you do not need to choose both.
+- Categories: at least one. Some categories have sub-categories. An app in a sub-category also shows in the category above it. When you tick a sub-category, the form ticks and locks the one above it.
 - Install directory: where `.spun` offers to install the app on the Next. It starts as a suggestion from the categories and the title. You can type your own, up to 64 characters. It cannot have a drive letter, `.` or `..`, or be `/`, or be in `/nextzxos`, `/sys`, `/dot` or `/machines`. The person who installs can choose another directory.
 - Minimum core version: optional. The oldest Next core that the app runs on, as `major.minor.sub`, for example `3.01.10`. The major and minor numbers go from 0 to 15, and the sub number from 0 to 255. Empty means any core.
 
