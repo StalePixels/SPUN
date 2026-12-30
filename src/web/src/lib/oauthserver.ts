@@ -5,9 +5,10 @@ import type { NextRequest } from "next/server";
 import { oauthGrants, users } from "@/db/schema";
 import { clientIp } from "./api";
 import { serverKey } from "./apikeys";
-import { apiLimits, rateCheck } from "./apigate";
+import { addressCheck, apiLimits } from "./apigate";
 import { db } from "./db";
 import { requireEnv } from "./env";
+import { addressDeps } from "./iprules";
 import { newKeyId } from "./keys";
 import {
   ACCESS_TOKEN_PREFIX,
@@ -288,7 +289,12 @@ export async function readOAuthBody(
   mediaType: "application/json" | "application/x-www-form-urlencoded",
 ): Promise<{ text: string } | { refusal: Response }> {
   const limits = apiLimits();
-  const wait = await rateCheck({ nowMs: () => Date.now(), count: countHit }, `oauth:${clientIp(request)}`, limits.ipPerMinute, 60);
+  const wait = await addressCheck(
+    { nowMs: () => Date.now(), count: countHit, ...addressDeps },
+    "oauth",
+    clientIp(request),
+    limits.ipPerMinute,
+  );
   if (wait !== null) {
     return { refusal: oauthErrorReply(429, { code: "api.tooManyRequests" }, wait) };
   }

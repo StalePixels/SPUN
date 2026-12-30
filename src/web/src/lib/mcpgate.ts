@@ -1,4 +1,4 @@
-import { rateCheck, type ApiLimits, type ApiRefusal, type ApiUser } from "./apigate";
+import { addressCheck, rateCheck, type AddressDeps, type ApiLimits, type ApiRefusal, type ApiUser } from "./apigate";
 import { ACCESS_TOKEN_PREFIX, tokenHash } from "./oauth";
 import type { Problem } from "./problems";
 import { mustAcceptTerms } from "./rules";
@@ -24,7 +24,7 @@ export type McpGrant = {
   requestsPerMinute: number | null;
 };
 
-export type McpDeps = {
+export type McpDeps = AddressDeps & {
   nowMs(): number;
   limits: ApiLimits;
   findGrant(accessHash: string): Promise<McpGrant | null>;
@@ -100,7 +100,7 @@ export async function checkMcpCall(call: McpCall, deps: McpDeps): Promise<McpGat
   }
   const body = parseBody(text);
   const hits = messageCount(body);
-  const ipWait = await rateCheck(deps, `mcp:${call.ip}`, deps.limits.ipPerMinute, 60, hits);
+  const ipWait = await addressCheck(deps, "mcp", call.ip, deps.limits.ipPerMinute, hits);
   if (ipWait !== null) {
     return refuse(429, { code: "api.tooManyRequests" }, ipWait);
   }

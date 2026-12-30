@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import { addressText } from "./networks";
 
 export const DEFAULT_TRUSTED_PROXIES = [
   "10.0.0.0/8",
@@ -59,5 +60,6 @@ export function clientIpFrom(header: string | null, env: Record<string, string |
     return "unknown";
   }
   const list = trustedProxies(env);
-  return addresses.findLast((address) => !isTrusted(list, address)) ?? addresses[addresses.length - 1];
+  const client = addresses.findLast((address) => !isTrusted(list, address)) ?? addresses[addresses.length - 1];
+  return addressText(client) ?? client;
 }

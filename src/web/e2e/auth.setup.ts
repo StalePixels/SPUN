@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test as setup, type Browser } from "@playwright/test";
-import { appRow, firstLiveCategoryId, insertAppWithId, insertPublishedFeature, linkCategory, userByUsername } from "./support/db";
+import { appRow, firstLiveCategoryId, insertAppWithId, insertPublishedFeature, linkCategory, removeIpRows, userByUsername } from "./support/db";
 import { nextUid, waitForPin } from "./support/mail";
 import { clickHydrated, pathname, uploadRelease, waitForHydration } from "./support/pages";
 import { accounts, settings, type Account } from "./support/settings";
@@ -29,6 +29,11 @@ async function savedStateIsValid(browser: Browser, account: Account): Promise<bo
     await context.close();
   }
 }
+
+// A run that was killed can leave a deny rule, which would break every test.
+setup("remove the IP rules of an earlier run", async () => {
+  await removeIpRows();
+});
 
 for (const account of [accounts.admin, accounts.client]) {
   setup(`log in as ${account.username}`, async ({ browser }) => {

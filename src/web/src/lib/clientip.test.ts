@@ -36,6 +36,11 @@ describe("clientIpFrom", () => {
     expect(clientIpFrom("::ffff:203.0.113.7, ::FFFF:10.0.0.1", DEFAULTS)).toBe("203.0.113.7");
   });
 
+  it("gives an IPv6 address in its one short form", () => {
+    expect(clientIpFrom("2001:DB8:0:0:0:0:0:1", DEFAULTS)).toBe("2001:db8::1");
+    expect(clientIpFrom("::ffff:cb00:7107", DEFAULTS)).toBe("203.0.113.7");
+  });
+
   it("uses TRUSTED_PROXIES in place of the defaults", () => {
     const env = { TRUSTED_PROXIES: "198.51.100.0/24, 2001:db8:1::/48" };
     // A public range is trusted now.

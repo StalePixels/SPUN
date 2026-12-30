@@ -8,6 +8,7 @@ const SECTIONS = [
   { href: "/admin/apps", icon: "bi-box-seam", label: "Apps" },
   { href: "/admin/categories", icon: "bi-tags", label: "Categories" },
   { href: "/admin/reserved", icon: "bi-shield-lock", label: "Reserved names" },
+  { href: "/admin/addresses", icon: "bi-hdd-network", label: "IP addresses" },
   { href: "/admin/featured", icon: "bi-star", label: "Featured" },
   { href: "/admin/motd", icon: "bi-megaphone", label: "MOTD" },
   { href: "/admin/terms", icon: "bi-file-earmark-text", label: "Terms and conditions" },

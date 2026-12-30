@@ -34,6 +34,8 @@ function fakeDeps() {
     [tokenHash(OTHER_TOKEN), grantFor("grant-2")],
   ]);
   const lookups: string[] = [];
+  const allowed = new Set<string>();
+  const refusals: string[] = [];
   const touches: { id: string; at: number }[] = [];
   const live = (name: string) => {
     const entry = store.get(name);
@@ -60,9 +62,13 @@ function fakeDeps() {
     touchGrant: async (id, at) => {
       touches.push({ id, at: at.getTime() });
     },
+    isAllowed: async (ip) => allowed.has(ip),
+    refused: (ip, limit) => refusals.push(`${limit} ${ip}`),
   };
   return {
     deps,
+    allowed,
+    refusals,
     terms,
     grants,
     lookups,
@@ -232,6 +238,19 @@ describe("checkMcpCall: rate limits", () => {
     expect((await checkMcpCall(call({}, "192.0.2.2"), fake.deps)).ok).toBe(true);
     fake.advance(60);
     expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+  });
+
+  it("has no address limit for an allowed address, keeps the grant's, and tells only refusals of an address", async () => {
+    const fake = fakeDeps();
+    fake.allowed.add("192.0.2.1");
+    fake.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "3" });
+    for (let n = 0; n < 3; n += 1) {
+      expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+    }
+    expect(await checkMcpCall(call(), fake.deps)).toMatchObject({ status: 429 });
+    expect(fake.refusals).toEqual([]);
+    await checkMcpCall(call({}, "192.0.2.2", batch(2)), fake.deps);
+    expect(fake.refusals).toEqual(["mcp 192.0.2.2"]);
   });
 
   it("limits one grant to the API's per-key number a minute, from any address", async () => {

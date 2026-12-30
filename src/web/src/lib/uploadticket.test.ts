@@ -44,6 +44,8 @@ function fakeDeps() {
     ["grant-1", { deletedAt: null, refreshExpiresAt: new Date(START_MS + 30 * 24 * 60 * 60 * 1000) }],
   ]);
   const stored: { name: string; ttl: number }[] = [];
+  const allowed = new Set<string>();
+  const refusals: string[] = [];
   const live = (name: string) => {
     const entry = store.get(name);
     return entry && entry.expires > now ? entry : undefined;
@@ -69,9 +71,13 @@ function fakeDeps() {
     findUser: async (id) => users.get(id) ?? null,
     findGrant: async (id) => grants.get(id) ?? null,
     currentTermsId: async () => terms.current,
+    isAllowed: async (ip) => allowed.has(ip),
+    refused: (ip, limit) => refusals.push(`${limit} ${ip}`),
   };
   return {
     deps,
+    allowed,
+    refusals,
     terms,
     users,
     grants,
@@ -218,8 +224,10 @@ describe("takeTicket", () => {
       error: { code: "api.tooManyRequests" },
       retryAfter: 60,
     });
+    expect(fake.refusals).toEqual(["upload 192.0.2.1"]);
     expect(fake.has(ticketKey(token))).toBe(true);
-    expect(await takeTicket(call({}, "192.0.2.2"), token, fake.deps)).toMatchObject({ ok: true });
+    fake.allowed.add("192.0.2.1");
+    expect(await takeTicket(call(), token, fake.deps)).toMatchObject({ ok: true });
   });
 
   it.each([

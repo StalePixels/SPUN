@@ -1,7 +1,9 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, not, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, motds, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, ipRefusals, ipRules, motds, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { COUNT_NAMES, IP_REFUSALS_SHOWN, isCounted, limitedOnServer, type AddressLimit } from "./addresses";
+import { apiLimits, rateKey } from "./apigate";
 import { ADMIN_APPS_PAGE_SIZE, type AppFilter } from "./appfilter";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
 import { filteredBy, isPublic, matches } from "./catalogue";
@@ -12,14 +14,17 @@ import { db } from "./db";
 import { isDuplicateEntry } from "./dberrors";
 import { downloadsByApp, downloadsByVersion, type DownloadView } from "./downloads";
 import { isLive, liveFeature, renderArticle } from "./featured";
+import { oldRefusal, readRules, withoutValues } from "./iprules";
 import { serialToPublish } from "./motd";
+import { actionFor, contains, networkText, parseAddress, parseNetwork, parseRules, type RuleAction } from "./networks";
 import type { Problem } from "./problems";
 import { appSnapshot, notify, releaseSnapshot } from "./notify";
+import { readValue, takeValue } from "./redis";
 import { utcNow } from "./released";
 import { addRelease, appBinStore, notifyRelease, notifyReleaseEdit, reservedNameTable, type Upload } from "./releases";
 import { checkOverrideName, checkReservedName, type NameKind, type NameLists } from "./reservednames";
 import { revalidateApp, type AppRevalidation } from "./revalidate";
-import { canChangeTerms, categoryTree, checkAlias, checkCategoryParent, checkVersionUnused, currentTermsOf, hasLiveSubcategories, type Visibility } from "./rules";
+import { canChangeTerms, categoryTree, checkAlias, checkCategoryParent, checkVersionUnused, currentTermsOf, hasLiveSubcategories, RULE_NOTE_MAX, type Visibility } from "./rules";
 import { currentUser, isAdmin, requireTerms } from "./session";
 import { DEFAULT_APP_LIMIT, getSetting } from "./settings";
 import { databaseNow } from "./terms";
@@ -1111,4 +1116,126 @@ export async function adminUnpublishMotd(id: number): Promise<{ error?: Problem 
   }
   await db().update(motds).set({ published: false }).where(eq(motds.id, id));
   return {};
+}
+
+export async function adminListIpRules() {
+  await requireAdmin();
+  return db()
+    .select({
+      id: ipRules.id,
+      network: ipRules.network,
+      action: ipRules.action,
+      note: ipRules.note,
+      addedBy: users.username,
+      createdAt: ipRules.createdAt,
+    })
+    .from(ipRules)
+    .innerJoin(users, eq(users.id, ipRules.addedBy))
+    .orderBy(desc(ipRules.id));
+}
+
+// ownIp is the address the admin uses now: no change may deny it.
+export async function adminAddIpRule(
+  ownIp: string,
+  input: string,
+  action: RuleAction,
+  note: string,
+): Promise<{ error?: Problem }> {
+  const admin = await requireAdmin();
+  const network = parseNetwork(input);
+  if (!network) {
+    return { error: { code: "addressRule.invalid" } };
+  }
+  if (note.length > RULE_NOTE_MAX) {
+    return { error: { code: "addressRule.noteLength", max: RULE_NOTE_MAX } };
+  }
+  const own = parseAddress(ownIp);
+  if (action === "deny" && own && contains(network, own)) {
+    return { error: { code: "addressRule.own" } };
+  }
+  try {
+    await db().insert(ipRules).values({ network: networkText(network), action, note, addedBy: admin.id });
+  } catch (err) {
+    if (isDuplicateEntry(err)) {
+      return { error: { code: "addressRule.taken" } };
+    }
+    throw withoutValues(err);
+  }
+  return {};
+}
+
+// For the buttons beside an address: a rule for that address alone changes to the action.
+export async function adminSetAddressRule(ownIp: string, input: string, action: RuleAction): Promise<{ error?: Problem }> {
+  const { id } = await requireAdmin();
+  const address = parseAddress(input);
+  if (!address) {
+    return { error: { code: "addressRule.invalid" } };
+  }
+  const network = networkText(address);
+  const added = await adminAddIpRule(ownIp, network, action, "");
+  if (added.error?.code !== "addressRule.taken") {
+    return added;
+  }
+  await db()
+    .update(ipRules)
+    .set({ action, addedBy: id })
+    .where(eq(ipRules.network, network))
+    .catch((err) => Promise.reject(withoutValues(err)));
+  return {};
+}
+
+export async function adminRemoveIpRule(ownIp: string, id: number): Promise<{ error?: Problem }> {
+  await requireAdmin();
+  const left = await db()
+    .select({ network: ipRules.network, action: ipRules.action })
+    .from(ipRules)
+    .where(ne(ipRules.id, id));
+  if (actionFor(parseRules(left), ownIp) === "deny") {
+    return { error: { code: "addressRule.own" } };
+  }
+  await db().delete(ipRules).where(eq(ipRules.id, id));
+  return {};
+}
+
+async function isLimitedNow(address: string, limit: AddressLimit, lastAt: Date): Promise<boolean> {
+  if (!isCounted(limit)) {
+    return limitedOnServer(limit, lastAt, Date.now());
+  }
+  const count = Number(await readValue(rateKey(`${COUNT_NAMES[limit]}:${address}`, Date.now(), 60)));
+  return count > apiLimits().ipPerMinute;
+}
+
+export async function adminListIpRefusals() {
+  await requireAdmin();
+  const rules = await readRules();
+  const rows = await db()
+    .select()
+    .from(ipRefusals)
+    .where(not(oldRefusal))
+    .orderBy(desc(ipRefusals.lastAt), asc(ipRefusals.address), asc(ipRefusals.limit))
+    .limit(IP_REFUSALS_SHOWN);
+  return Promise.all(
+    rows.map(async (row) => {
+      const action = actionFor(rules, row.address);
+      // An allowed address still counts towards the total of SPUNServer.
+      const applies = action === null || (action === "allow" && row.limit === "total");
+      return { ...row, action, limited: applies && (await isLimitedNow(row.address, row.limit, row.lastAt)) };
+    }),
+  );
+}
+
+export async function adminAddressAction(ip: string): Promise<RuleAction | null> {
+  await requireAdmin();
+  return actionFor(await readRules(), ip);
+}
+
+export async function adminClearIpRefusal(address: string, limit: AddressLimit): Promise<void> {
+  await requireAdmin();
+  if (isCounted(limit)) {
+    await takeValue(rateKey(`${COUNT_NAMES[limit]}:${address}`, Date.now(), 60));
+  }
+  await db()
+    .delete(ipRefusals)
+    .where(and(eq(ipRefusals.address, address), eq(ipRefusals.limit, limit)))
+    .catch((err) => Promise.reject(withoutValues(err)));
 }

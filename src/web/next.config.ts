@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
+    // src/proxy.ts runs on every request, and Next cuts a longer body off there. The same as
+    // bodySizeLimit below, the largest body that the CMS takes.
+    proxyClientMaxBodySize: "81mb",
     serverActions: {
       // Above the largest zip a user can have as an own limit
       // (UPLOAD_LIMIT_MB_MAX in src/lib/rules.ts) plus multipart overhead,

@@ -1,4 +1,5 @@
-import { startServer } from "../../vendor/NBNtools/server/src/index.js";
+import { loadConfig, startServer } from "../../vendor/NBNtools/server/src/index.js";
+import { Addresses, mysqlAddressStore } from "./addresses.js";
 import { hideMacsInLog, nbnidCheck, nbnidSettings } from "./nbnid.js";
 import { mysqlCatalogue } from "./mysqlCatalogue.js";
 import { spunServer } from "./SPUNServer.js";
@@ -10,4 +11,7 @@ if (!databaseUrl) {
 
 const nbnid = nbnidSettings(process.env);
 hideMacsInLog();
-startServer(spunServer(mysqlCatalogue(databaseUrl), nbnid && nbnidCheck(nbnid)));
+const addresses = new Addresses(mysqlAddressStore(databaseUrl));
+await addresses.start();
+const server = spunServer(mysqlCatalogue(databaseUrl), nbnid && nbnidCheck(nbnid), addresses);
+addresses.watch(startServer(server, loadConfig(), addresses));

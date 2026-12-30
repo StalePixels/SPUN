@@ -1,3 +1,4 @@
+import { COUNT_NAMES, type CountedLimit } from "./addresses";
 import {
   isNonce,
   isSignature,
@@ -52,7 +53,12 @@ export type ApiKeyUser = ApiUser & {
   requestsPerMinute: number | null;
 };
 
-export type ApiDeps = {
+export type AddressDeps = {
+  isAllowed(ip: string): Promise<boolean>;
+  refused(ip: string, limit: CountedLimit): void;
+};
+
+export type ApiDeps = AddressDeps & {
   nowMs(): number;
   serverKey(): string;
   limits: ApiLimits;
@@ -111,6 +117,10 @@ function refuse(status: number, error: Problem, retryAfter?: number): { ok: fals
 
 export type RateDeps = Pick<ApiDeps, "nowMs" | "count">;
 
+export function rateKey(name: string, nowMs: number, windowSeconds: number): string {
+  return `rate:${name}:${Math.floor(nowMs / 1000 / windowSeconds)}`;
+}
+
 export async function rateCheck(
   deps: RateDeps,
   name: string,
@@ -118,11 +128,30 @@ export async function rateCheck(
   windowSeconds: number,
   hits = 1,
 ): Promise<number | null> {
-  const now = deps.nowMs() / 1000;
+  const nowMs = deps.nowMs();
+  const now = nowMs / 1000;
   const window = Math.floor(now / windowSeconds);
   const left = Math.max(1, Math.ceil((window + 1) * windowSeconds - now));
-  const n = await deps.count(`rate:${name}:${window}`, left, hits);
+  const n = await deps.count(rateKey(name, nowMs, windowSeconds), left, hits);
   return n > limit ? left : null;
+}
+
+// The limit of one address. An address on the allow list has none.
+export async function addressCheck(
+  deps: RateDeps & AddressDeps,
+  kind: CountedLimit,
+  ip: string,
+  limit: number,
+  hits = 1,
+): Promise<number | null> {
+  if (await deps.isAllowed(ip)) {
+    return null;
+  }
+  const wait = await rateCheck(deps, `${COUNT_NAMES[kind]}:${ip}`, limit, 60, hits);
+  if (wait !== null) {
+    deps.refused(ip, kind);
+  }
+  return wait;
 }
 
 // A chunked body has no Content-Length, on any method, so its size cannot be checked before it is read.
@@ -181,7 +210,7 @@ export async function checkApiCall(call: ApiCall, options: ApiOptions, deps: Api
   if (size) {
     return size;
   }
-  const ipWait = await rateCheck(deps, `ip:${call.ip}`, deps.limits.ipPerMinute, 60);
+  const ipWait = await addressCheck(deps, "api", call.ip, deps.limits.ipPerMinute);
   if (ipWait !== null) {
     return refuse(429, { code: "api.tooManyRequests" }, ipWait);
   }

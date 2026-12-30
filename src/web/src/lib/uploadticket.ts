@@ -1,4 +1,4 @@
-import { rateCheck, releaseBodyLimit, type ApiLimits, type ApiRefusal, type ApiUser } from "./apigate";
+import { addressCheck, releaseBodyLimit, type AddressDeps, type ApiLimits, type ApiRefusal, type ApiUser } from "./apigate";
 import { newSecret, tokenHash } from "./oauth";
 import type { Problem } from "./problems";
 import { APP_ID_RE, MCP_UPLOAD_TICKET_SECONDS, mustAcceptTerms, SCREENSHOT_SLOTS } from "./rules";
@@ -23,7 +23,7 @@ export type TicketCall = {
   header(name: string): string | null;
 };
 
-export type TicketDeps = {
+export type TicketDeps = AddressDeps & {
   nowMs(): number;
   limits: ApiLimits;
   count(name: string, ttlSeconds: number): Promise<number>;
@@ -101,7 +101,7 @@ export async function takeTicket(call: TicketCall, token: string, deps: TicketDe
   if (length === null) {
     return refuse(411, { code: "api.lengthRequired" });
   }
-  const wait = await rateCheck(deps, `upload-url:${call.ip}`, deps.limits.ipPerMinute, 60);
+  const wait = await addressCheck(deps, "upload", call.ip, deps.limits.ipPerMinute);
   if (wait !== null) {
     return refuse(429, { code: "api.tooManyRequests" }, wait);
   }

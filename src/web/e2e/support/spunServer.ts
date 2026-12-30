@@ -62,6 +62,35 @@ async function exchange(command: string): Promise<Buffer> {
   });
 }
 
+// Opens connections and keeps them; gives how many the server left open.
+export async function openConnections(count: number): Promise<number> {
+  const sockets = await Promise.all(
+    Array.from(
+      { length: count },
+      () =>
+        new Promise<Socket>((resolve, reject) => {
+          const socket = new Socket();
+          socket.on("error", () => {});
+          socket.once("error", reject);
+          socket.connect(PORT, HOST, () => resolve(socket));
+          socket.resume();
+        }),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const open = sockets.filter((socket) => !socket.destroyed && !socket.readableEnded).length;
+  for (const socket of sockets) socket.destroy();
+  return open;
+}
+
+// False when the server closes the connection without an answer.
+export async function spunAnswers(): Promise<boolean> {
+  return exchange("SPLIST").then(
+    (bytes) => bytes.length > 0,
+    () => false,
+  );
+}
+
 export type Counts = { total: number; page: number; pages: number };
 export type SpunReply =
   | ({

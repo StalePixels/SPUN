@@ -42,6 +42,7 @@ import {
   encodeSync,
   encodeVars,
 } from "./codec.js";
+import type { Addresses } from "./addresses.js";
 import { LoginLimit } from "./loginlimit.js";
 import { syncMyApps, type SyncResult } from "./myapps.js";
 import type { NbnidCheck } from "./nbnid.js";
@@ -62,6 +63,7 @@ export class SPUNServer extends Server {
   private readonly badDeps = new Set<string>();
   private readonly check: NbnidCheck | null;
   private readonly loginLimit: LoginLimit;
+  private readonly addresses: Addresses | null;
   // The last SPAUTH, until an SPSIGN uses it.
   private challenge: { keyId: string; nonce: string } | null = null;
   private userId: string | null = null;
@@ -69,11 +71,18 @@ export class SPUNServer extends Server {
   // The answer of the last SPSYNC, for its other pages. The next SPHAVE starts a new list.
   private synced: SyncResult | null = null;
 
-  constructor(session: Session, catalogue: Catalogue, check: NbnidCheck | null, loginLimit: LoginLimit) {
+  constructor(
+    session: Session,
+    catalogue: Catalogue,
+    check: NbnidCheck | null,
+    loginLimit: LoginLimit,
+    addresses: Addresses | null,
+  ) {
     super(session);
     this.catalogue = catalogue;
     this.check = check;
     this.loginLimit = loginLimit;
+    this.addresses = addresses;
   }
 
   public override async command(cmd: string, params: readonly string[]): Promise<Answer> {
@@ -357,7 +366,8 @@ export class SPUNServer extends Server {
       return encodeError("NotLoggedIn_ERROR");
     }
     const address = this.session.socket.remoteAddress ?? "";
-    if (!this.loginLimit.begin(address)) {
+    if (this.addresses?.action(address) !== "allow" && !this.loginLimit.begin(address)) {
+      this.addresses?.addRefusal(address, "login");
       return encodeError("LoginUnavailable_ERROR");
     }
     const result = await this.check({ id: challenge.keyId, nonce: challenge.nonce, mac, address });
@@ -445,11 +455,15 @@ export class SPUNServer extends Server {
 }
 
 // startServer() constructs the server class with the session only.
-export const spunServer = (catalogue: Catalogue, check: NbnidCheck | null = null): ServerClass => {
+export const spunServer = (
+  catalogue: Catalogue,
+  check: NbnidCheck | null = null,
+  addresses: Addresses | null = null,
+): ServerClass => {
   const loginLimit = new LoginLimit();
   return class extends SPUNServer {
     constructor(session: Session) {
-      super(session, catalogue, check, loginLimit);
+      super(session, catalogue, check, loginLimit, addresses);
     }
   };
 };

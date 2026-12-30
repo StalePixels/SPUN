@@ -199,6 +199,16 @@ export function problemMessage(problem: Problem): string {
       return "A name cannot end with a dot or a space.";
     case "reservedName.taken":
       return "That name is reserved already.";
+    case "address.denied":
+      return "SPUN does not take requests from your address.";
+    case "addressRule.invalid":
+      return "Enter an IP address or a network, such as 203.0.113.7 or 2001:db8::/32.";
+    case "addressRule.taken":
+      return "That network has a rule already.";
+    case "addressRule.own":
+      return "That would deny the address you use now.";
+    case "addressRule.noteLength":
+      return `A note can have at most ${max} characters.`;
     case "screenshot.missing":
       return "Choose an image file to upload.";
     case "screenshot.tooLarge":

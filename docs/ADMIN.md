@@ -31,7 +31,7 @@ A user's page shows the email address, the registration date and the status. Fro
 
 The zip size limit is the largest release zip the user can upload, in whole MB, from 5 to 80. Without one, the default of 4 MB applies. It applies to the user's uploads in the web form and the API, to an admin upload to one of the user's apps, and to Revalidate on those apps. The 16 MB limit on the unpacked files stays the same for every user. The files in a zip over 16 MB almost always add up to more than 16 MB, so such a zip fails that check.
 
-The request limit is the number of API and MCP requests a minute for each of the user's API keys and each MCP client. The upload rate limit is the number of uploads an hour, releases and screenshots together, from the web forms, the API and MCP. Without them, the defaults apply: `API_KEY_PER_MINUTE` and `UPLOADS_PER_HOUR` in `cms.env`. A user's own number can be higher or lower than the default, and 0 blocks the user. The limit of `API_IP_PER_MINUTE` requests a minute from one IP address stays the same for every user, so a request limit above it helps only when the requests come from more than one address.
+The request limit is the number of API and MCP requests a minute for each of the user's API keys and each MCP client. The upload rate limit is the number of uploads an hour, releases and screenshots together, from the web forms, the API and MCP. Without them, the defaults apply: `API_KEY_PER_MINUTE` and `UPLOADS_PER_HOUR` in `cms.env`. A user's own number can be higher or lower than the default, and 0 blocks the user. The limit of `API_IP_PER_MINUTE` requests a minute from one IP address stays the same for every user, so a request limit above it helps only when the requests come from more than one address, or from an allowed one (see IP addresses).
 
 ### Usernames
 
@@ -118,6 +118,29 @@ An admin can restore a deleted category. While it is deleted, no other category 
 - Remove a name to free it. The overrides for that name stay on their apps.
 - `spun` and `spunzip` are SPUN's own dot commands. They are reserved in the code, so the page shows them without a remove button.
 - A change applies to the next upload. Releases that are on the site already are not checked again; Revalidate on an app checks its releases against the lists as they are now.
+
+## IP addresses
+
+`/admin/addresses` has the permanent rules for IP addresses, and the addresses that a limit refused.
+
+### Rules
+
+A rule allows or denies one address or one network, IPv4 or IPv6, such as `203.0.113.7`, `203.0.113.0/24` or `2001:db8::/32`. The site stores each network in one form: `203.0.113.7/24` becomes `203.0.113.0/24`, and `::ffff:203.0.113.7` becomes `203.0.113.7`. A network can have one rule. When several rules have the address in their network, the most specific one wins, so a rule for one address beats a rule for its range.
+
+- **Allow** switches off the limits for each address: `API_IP_PER_MINUTE` on the API, MCP, MCP uploads and OAuth, `NBN_MAXPERIP`, and the limit on failed logins from a Next. The limits of a user, an API key and an MCP client still apply, and so does `NBN_MAXCONNS`.
+- **Deny** closes every connection to SPUNServer at once, also those that are open. The CMS answers 403 to every request, pages and files included.
+- A rule works in the CMS and in SPUNServer within a minute, with no restart. When they cannot read the database, the last rules stay.
+- You cannot deny a network that has the address you use now, or remove a rule when another rule would then deny that address. The site refuses with `addressRule.own`.
+- "Your address" is the address the CMS sees for you. If it is the address of your proxy, set `TRUSTED_PROXIES` (see [CMS.md](CMS.md)) before you add rules.
+
+### Refused by a limit
+
+The list has one row for each address and limit, with the first and last time and the number of refusals, newest first. A refusal takes a few seconds to show. "Limited now" marks an address that the limit refuses at this moment. The CMS cannot see the open connections of SPUNServer, so for the two connection limits the mark means a refusal in the last minute.
+
+- **Clear** removes the row. For the API, MCP, MCP uploads and OAuth it also resets the count, so the address can try again at once. It does not reset SPUNServer: the limit on logins ends with the minute, and the connection limits end when connections close.
+- **Allow** and **Deny** make a rule for that address, or change the one it has.
+
+A row goes 7 days after its last refusal.
 
 ## Featured apps
 

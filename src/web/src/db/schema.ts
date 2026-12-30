@@ -18,9 +18,11 @@ import {
   varchar,
   type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
+import { ADDRESS_LIMITS } from "../lib/addresses";
 import type { AppId } from "../lib/apps";
+import { RULE_ACTIONS } from "../lib/networks";
 import { NAME_KINDS, NAME_MAX } from "../lib/reservednames";
-import { VISIBILITIES } from "../lib/rules";
+import { RULE_NOTE_MAX, VISIBILITIES } from "../lib/rules";
 
 // Property names must match what @auth/drizzle-adapter expects.
 export const users = mysqlTable("users", {
@@ -375,4 +377,31 @@ export const clientLog = mysqlTable(
   },
   // For counts of one key over time, such as client versions per week.
   (t) => [index("client_log_name_created_at_idx").on(t.name, t.createdAt)],
+);
+
+// The permanent rules for client addresses. SPUNServer reads them too.
+export const ipRules = mysqlTable("ip_rules", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  // As networkText() in src/lib/networks.ts writes it: 203.0.113.7, 203.0.113.0/24, 2001:db8::/32.
+  network: varchar("network", { length: 43 }).notNull().unique(),
+  action: mysqlEnum("action", RULE_ACTIONS).notNull(),
+  note: varchar("note", { length: RULE_NOTE_MAX }).notNull().default(""),
+  addedBy: varchar("added_by", { length: 255 })
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Written by the CMS and SPUNServer: the addresses that a limit refused. created_at is the first time.
+// Rows go REFUSAL_DAYS after the last one.
+export const ipRefusals = mysqlTable(
+  "ip_refusals",
+  {
+    address: varchar("address", { length: 39 }).notNull(),
+    limit: mysqlEnum("limit_name", ADDRESS_LIMITS).notNull(),
+    refusals: int("refusals", { unsigned: true }).notNull(),
+    lastAt: timestamp("last_at").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.address, t.limit] }), index("ip_refusals_last_at_idx").on(t.lastAt)],
 );

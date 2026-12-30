@@ -4,6 +4,7 @@ import { apiLimits, checkApiCall, type ApiDeps, type ApiOptions, type ApiUser } 
 import { apiKeyUser, serverKey } from "./apikeys";
 import { parseAppId, type AppFields, type AppId } from "./apps";
 import { clientIpFrom } from "./clientip";
+import { addressDeps } from "./iprules";
 import type { Problem } from "./problems";
 import { claimOnce, countHit } from "./redis";
 import { uploadOwnRelease } from "./releases";
@@ -22,6 +23,7 @@ function deps(): ApiDeps {
     currentTermsId,
     claimOnce,
     count: countHit,
+    ...addressDeps,
   };
 }
 

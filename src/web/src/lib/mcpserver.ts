@@ -26,6 +26,7 @@ import { parseStatsRange } from "./clientstats";
 import { db } from "./db";
 import { searchOwnDepends, setOwnDepends } from "./depends";
 import { downloadsAnswer, ownDownloads } from "./downloads";
+import { addressDeps } from "./iprules";
 import { bearerToken, checkMcpCall, wwwAuthenticate, type McpDeps, type McpGrant } from "./mcpgate";
 import {
   MCP_DESCRIPTIONS,
@@ -86,6 +87,7 @@ function deps(): McpDeps {
     currentTermsId,
     claimOnce,
     count: countHit,
+    ...addressDeps,
     touchGrant,
   };
 }
@@ -397,6 +399,7 @@ function ticketDeps(): TicketDeps {
     nowMs: () => Date.now(),
     limits: apiLimits(),
     count: countHit,
+    ...addressDeps,
     storeValue,
     readValue,
     takeValue,

@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import * as net from "node:net";
-import { startServer } from "../../vendor/NBNtools/server/src/index.js";
+import { loadConfig, startServer } from "../../vendor/NBNtools/server/src/index.js";
+import type { Addresses } from "../src/addresses.js";
 import type { Catalogue } from "../src/catalogue.js";
 import type { NbnidCheck } from "../src/nbnid.js";
 import { spunServer } from "../src/SPUNServer.js";
@@ -19,13 +20,15 @@ export async function startSpunServer(
   filePath: string,
   extra: Record<string, string> = {},
   check: NbnidCheck | null = null,
+  addresses: Addresses | null = null,
 ): Promise<{ server: net.Server; port: number }> {
   process.env.NBN_FILEPATH = filePath;
   process.env.NBN_IP = "127.0.0.1";
   process.env.NBN_PORT = "0";
   Object.assign(process.env, extra);
   try {
-    const server = startServer(spunServer(catalogue, check));
+    const server = startServer(spunServer(catalogue, check, addresses), loadConfig(), addresses ?? undefined);
+    addresses?.watch(server);
     await once(server, "listening");
     return { server, port: (server.address() as net.AddressInfo).port };
   } finally {

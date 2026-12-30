@@ -33,6 +33,7 @@ test("admin pages give 404 to a user who is not an admin", async ({ page }) => {
     `/admin/featured/new?app=${settings.testApp}`,
     `/admin/featured/${feature.id}`,
     "/admin/motd",
+    "/admin/addresses",
     "/admin/motd/new",
   ]) {
     const response = await page.goto(path);

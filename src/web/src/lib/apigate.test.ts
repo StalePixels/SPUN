@@ -26,6 +26,8 @@ function fakeDeps(liveKeys: string[] = [KEY_ID, OTHER_KEY_ID]) {
   const terms = { current: null as number | null, accepted: null as number | null };
   const user = { uploadLimitMb: null as number | null, requestsPerMinute: null as number | null };
   const store = new Map<string, { value: number; expires: number }>();
+  const allowed = new Set<string>();
+  const refusals: string[] = [];
   const live = (name: string) => {
     const entry = store.get(name);
     return entry && entry.expires > now ? entry : undefined;
@@ -47,9 +49,13 @@ function fakeDeps(liveKeys: string[] = [KEY_ID, OTHER_KEY_ID]) {
       store.set(name, { value, expires: now + ttl * 1000 });
       return value;
     },
+    isAllowed: async (ip) => allowed.has(ip),
+    refused: (ip, limit) => refusals.push(`${limit} ${ip}`),
   };
   return {
     deps,
+    allowed,
+    refusals,
     terms,
     user,
     advance(seconds: number) {
@@ -361,6 +367,31 @@ describe("checkApiCall: rate limits", () => {
       expect((await checkApiCall(signedCall(clock, { ip: `198.51.100.${i}` }), JSON_CALL, clock.deps)).ok).toBe(true);
     }
     expect(await checkApiCall(signedCall(clock, { ip: "203.0.113.1" }), JSON_CALL, clock.deps)).toMatchObject({ status: 429 });
+  });
+});
+
+describe("checkApiCall: the allow list", () => {
+  let clock: ReturnType<typeof fakeDeps>;
+  beforeEach(() => {
+    clock = fakeDeps();
+  });
+
+  it("tells each refusal of an address, and none of a key", async () => {
+    clock.deps.limits = apiLimits({ API_IP_PER_MINUTE: "2", API_KEY_PER_MINUTE: "1" });
+    for (let i = 0; i < 4; i++) {
+      await checkApiCall(signedCall(clock, { ip: "192.0.2.9" }), JSON_CALL, clock.deps);
+    }
+    expect(clock.refusals).toEqual(["api 192.0.2.9", "api 192.0.2.9"]);
+  });
+
+  it("has no limit for an allowed address, and keeps the limit of the key", async () => {
+    clock.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "3" });
+    clock.allowed.add("192.0.2.9");
+    for (let i = 0; i < 3; i++) {
+      expect((await checkApiCall(signedCall(clock, { ip: "192.0.2.9" }), JSON_CALL, clock.deps)).ok).toBe(true);
+    }
+    expect(await checkApiCall(signedCall(clock, { ip: "192.0.2.9" }), JSON_CALL, clock.deps)).toMatchObject({ status: 429 });
+    expect(clock.refusals).toEqual([]);
   });
 });
 

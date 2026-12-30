@@ -9,7 +9,7 @@ import { settings } from "./settings";
 // tests make for themselves (so no real account is renamed or disabled), the
 // app row and the feature of the setup's test app, the T&C versions that the
 // terms tests add and the acceptances they change, the client_log rows of the client statistics tests,
-// the messages of the day, the dependency rows of the admin's dependency tests, and the download_days rows of the download
+// the messages of the day, the IP rules and refusals, the dependency rows of the admin's dependency tests, and the download_days rows of the download
 // statistics tests.
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -762,4 +762,33 @@ export async function motdRows(): Promise<MotdRow[]> {
 
 export async function removeMotds(): Promise<void> {
   await query("delete from motds");
+}
+
+export type IpRuleRow = { network: string; action: "allow" | "deny"; note: string; added_by: string };
+
+export async function ipRuleRows(): Promise<IpRuleRow[]> {
+  return query<IpRuleRow>("select network, action, note, added_by from ip_rules order by id");
+}
+
+export async function insertIpRule(network: string, action: "allow" | "deny", userId: string): Promise<void> {
+  await query("insert into ip_rules (network, action, added_by) values (?, ?, ?)", [network, action, userId]);
+}
+
+export type IpRefusalRow = { address: string; limit_name: string; refusals: number };
+
+export async function ipRefusalRows(): Promise<IpRefusalRow[]> {
+  return query<IpRefusalRow>("select address, limit_name, refusals from ip_refusals order by address, limit_name");
+}
+
+export async function insertOldIpRefusal(address: string, days: number): Promise<void> {
+  await query(
+    `insert into ip_refusals (address, limit_name, refusals, created_at, last_at)
+     values (?, 'api', 1, now() - interval ? day, now() - interval ? day)`,
+    [address, days, days],
+  );
+}
+
+export async function removeIpRows(): Promise<void> {
+  await query("delete from ip_rules");
+  await query("delete from ip_refusals");
 }

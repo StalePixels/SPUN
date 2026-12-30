@@ -13,6 +13,7 @@ if (!prefix.includes("e2e")) {
 
 export const uploadsPerHour = Number(cms.UPLOADS_PER_HOUR || 20);
 export const keyPerMinute = Number(cms.API_KEY_PER_MINUTE || 60);
+export const ipPerMinute = Number(cms.API_IP_PER_MINUTE || 60);
 
 function uploadKeys(userId: string): string[] {
   const hour = Math.floor(Date.now() / 3_600_000);
@@ -50,5 +51,12 @@ export async function setRateCount(name: string, count: number): Promise<void> {
     for (const window of [minute, minute + 1]) {
       await redis.set(`${prefix}rate:${name}:${window}`, String(count), "EX", 180);
     }
+  });
+}
+
+export async function clearRateCount(name: string): Promise<void> {
+  const minute = Math.floor(Date.now() / 60_000);
+  await withRedis(async (redis) => {
+    await redis.del(...[minute - 1, minute, minute + 1].map((window) => `${prefix}rate:${name}:${window}`));
   });
 }

@@ -19,6 +19,8 @@
   and no newer release of the app can come out before it.
 - Forms with a time name the time zone they use, with its offset.
 - Admins can publish a message of the day for the `.spun` browser.
+- Admins can allow or deny IP addresses and networks for good, and see which
+  addresses the rate limits refuse.
 - A link to an app shows its screenshot and title on other sites.
 - The text of the featured app goes around its screenshot.
 - The SPUN theme has two modes, Smooth and Crunchy. Crunchy has the pixel
@@ -34,6 +36,8 @@
 - `SPINFO` sends the tags, and `SPCATS` the parent of a sub-category. A
   sub-category with no apps is not in the list.
 - New commands for the message of the day: `SPVARS` and `SPMOTD`.
+- The IP addresses that admins allow have no connection or login limit, and
+  those they deny are disconnected.
 
 ### `.spun`
 

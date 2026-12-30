@@ -1,10 +1,13 @@
+import { randomBytes } from "node:crypto";
+import { statSync } from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { makeApiKey, signedFetch, type ApiKey } from "../support/api";
-import { releaseRow, screenshotRows, userByUsername } from "../support/db";
+import { releaseRow, screenshotRows, setUserUploadLimit, userByUsername } from "../support/db";
 import { readyNxi } from "../support/images";
 import { clickHydrated, expect, test, uploadRelease, waitForHydration } from "../support/pages";
 import { clearUploadCount, setUploadCount, uploadsPerHour } from "../support/redis";
-import { accounts } from "../support/settings";
+import { accounts, settings } from "../support/settings";
 import { makeZip, sampleEntries, tempFiles } from "../support/zips";
 
 const client = accounts.client;
@@ -64,6 +67,34 @@ test("one upload limit for each user: the web forms and every key count together
     expect(await releaseRow(id, 3)).toBeUndefined();
     expect((await screenshotRows(id)).map((row) => row.slot)).toEqual([1]);
   } finally {
+    await clearUploadCount(user.id);
+    files.remove();
+  }
+});
+
+// Next cuts a body off at 10 MB before src/proxy.ts, unless next.config.ts sets proxyClientMaxBodySize.
+test("a release of more than 10 MB arrives whole, from the web form and the API", async ({ page, apps }) => {
+  const files = tempFiles();
+  const user = await userByUsername(client.username);
+  const zip = makeZip([...sampleEntries(), { name: "large.bin", data: randomBytes(12 * 1024 * 1024) }]);
+  expect(zip.length).toBeGreaterThan(11 * 1024 * 1024);
+  const stored = (serial: number) => statSync(path.join(settings.dataDir, client.username, `${id}-000${serial}.zip`)).size;
+  const id = await apps.create("Large upload");
+  try {
+    await setUserUploadLimit(user.id, 20);
+    const key = await makeApiKey(page);
+    await page.goto(`/publish/apps/${id}`);
+    await uploadRelease(page, { version: "1.0", file: files.write("large.zip", zip) });
+    await expect(page).toHaveURL(new RegExp(`/publish/apps/${id}/releases/1$`), { timeout: 30_000 });
+    const response = await signedFetch(page.request, key, `/api/apps/${id}/releases`, {
+      method: "POST",
+      multipart: { version: "2.0", file: { name: "large.zip", mimeType: "application/zip", buffer: zip } },
+    });
+    expect(response.status()).toBe(201);
+    expect(stored(1)).toBeGreaterThan(11 * 1024 * 1024);
+    expect(stored(2)).toBe(stored(1));
+  } finally {
+    await setUserUploadLimit(user.id, null);
     await clearUploadCount(user.id);
     files.remove();
   }

@@ -3,6 +3,7 @@
 // Proxy misses server actions, so each one calls requireAdmin().
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
   adminSearchDepends,
@@ -11,7 +12,9 @@ import {
   adminAddCategory,
   adminAddCoreOverride,
   adminAddDotOverride,
+  adminAddIpRule,
   adminAddReservedName,
+  adminClearIpRefusal,
   adminClearScreenshot,
   adminCreateFeature,
   adminCreateMotd,
@@ -34,12 +37,14 @@ import {
   adminRemoveAlias,
   adminRemoveCoreOverride,
   adminRemoveDotOverride,
+  adminRemoveIpRule,
   adminRemoveReservedName,
   adminRenameUser,
   adminRestoreApp,
   adminRestoreCategory,
   adminRestoreRelease,
   adminRevalidateApp,
+  adminSetAddressRule,
   adminSetAppLimit,
   adminUnpublishFeature,
   adminUnpublishMotd,
@@ -57,12 +62,15 @@ import {
   type FeatureFields,
   type TermsFields,
 } from "@/lib/admin";
+import { parseAddressLimit } from "@/lib/addresses";
 import { parseAppId } from "@/lib/apps";
 import { liveCategories } from "@/lib/categories";
+import { clientIpFrom } from "@/lib/clientip";
 import type { DependsApp } from "@/lib/depends";
 import { appUploadLimit } from "@/lib/limits";
 import { parseMinCore } from "@/lib/mincore";
 import { checkMotd } from "@/lib/motd";
+import { parseRuleAction } from "@/lib/networks";
 import { parseNameKind } from "@/lib/reservednames";
 import { checkUpload, formFile, uploadNames } from "@/lib/releases";
 import { checkScreenshot } from "@/lib/screenshots";
@@ -635,6 +643,59 @@ export async function removeAdminReservedName(rawKind: string, name: string): Pr
   if (kind) {
     await adminRemoveReservedName(kind, name);
     revalidatePath(RESERVED_PATH);
+  }
+}
+
+const ADDRESSES_PATH = "/admin/addresses";
+
+async function ownIp(): Promise<string> {
+  return clientIpFrom((await headers()).get("x-forwarded-for"));
+}
+
+export async function addAdminIpRule(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const action = parseRuleAction(text(formData, "action"));
+  if (!action) {
+    notFound();
+  }
+  const { error } = await adminAddIpRule(await ownIp(), text(formData, "network"), action, text(formData, "note").trim());
+  if (error) {
+    return { error };
+  }
+  revalidatePath(ADDRESSES_PATH);
+  return { saved: true };
+}
+
+export async function setAdminAddressRule(address: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const action = parseRuleAction(text(formData, "action"));
+  if (!action) {
+    notFound();
+  }
+  const { error } = await adminSetAddressRule(await ownIp(), address, action);
+  if (error) {
+    return { error };
+  }
+  revalidatePath(ADDRESSES_PATH);
+  return {};
+}
+
+export async function removeAdminIpRule(id: number): Promise<FormState> {
+  await requireAdmin();
+  const { error } = await adminRemoveIpRule(await ownIp(), Number(id));
+  if (error) {
+    return { error };
+  }
+  revalidatePath(ADDRESSES_PATH);
+  return {};
+}
+
+export async function clearAdminIpRefusal(address: string, rawLimit: string): Promise<void> {
+  await requireAdmin();
+  const limit = parseAddressLimit(rawLimit);
+  if (limit) {
+    await adminClearIpRefusal(address, limit);
+    revalidatePath(ADDRESSES_PATH);
   }
 }
 
