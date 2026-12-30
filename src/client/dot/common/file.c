@@ -3,6 +3,11 @@
 unsigned char file_out;
 unsigned char file_in;
 
+// What read_byte has of file_in: a call to esxDOS for each byte is slow
+static unsigned char chunk[128];
+static uint8_t chunkSize;
+static uint8_t chunkAt;
+
 void file_check(void) {
     if(errno) exit(errno);
 }
@@ -16,6 +21,7 @@ bool open_in(unsigned char *name) __z88dk_fastcall {
     file_check();
 
     file_in = handle;
+    chunkSize = chunkAt = 0;
     return true;
 }
 
@@ -49,13 +55,15 @@ void write_out(void *text, uint16_t length) {
 }
 
 bool read_byte(unsigned char *chr) __z88dk_fastcall {
-    int got;
-
-    errno = 0;
-    got = esxdos_f_read(file_in, chr, 1);
-    file_check();
-
-    return got;
+    if(chunkAt == chunkSize) {
+        errno = 0;
+        chunkSize = esxdos_f_read(file_in, chunk, sizeof(chunk));
+        file_check();
+        chunkAt = 0;
+        if(!chunkSize) return false;
+    }
+    *chr = chunk[chunkAt++];
+    return true;
 }
 
 bool remove_file(unsigned char *name) __z88dk_fastcall {

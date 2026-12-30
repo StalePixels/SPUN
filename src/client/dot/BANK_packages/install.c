@@ -266,22 +266,24 @@ unsigned char *spun_get(char *id) {
     return NULL;
 }
 
+// The catalogue stays open from line to line. An install writes it again, so after one the lines before are skipped
 unsigned char *spun_update(void) {
     unsigned char *error;
     unsigned char result;
     uint16_t done = 0;
     uint16_t skip;
+    bool open = false;
 
     install_start();
     updates = 0;
     updateError = NULL;
-    while(open_in(catalogue)) {
-        for(skip = done; skip && next_line(); skip--);
+    while(open || open_in(catalogue)) {
+        if(!open) for(skip = done; skip && next_line(); skip--);
+        open = true;
         if(!next_line()) {
             close_in();
             break;
         }
-        close_in();
         done++;
 
         if(!*entry || *entry == '#' || *entry == ';') continue;
@@ -289,7 +291,10 @@ unsigned char *spun_update(void) {
         strcpy(appid, entryApp);
 
         if((error = _farWithPointer(BANK_NET, (far_ptr_fn_t)latest, appid))) {
-            if(error == err_wrong_version) return error;
+            if(error == err_wrong_version) {
+                close_in();
+                return error;
+            }
 
             updateError = error;
             if(guiOpen) continue;
@@ -299,6 +304,8 @@ unsigned char *spun_update(void) {
         }
         if(serial <= entrySerial) continue;
 
+        close_in();
+        open = false;
         name_print();
         updates++;
         if((error = core_check(title, minCore))) {
