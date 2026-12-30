@@ -1,8 +1,8 @@
 # The browser with the key, through the proxy of myapps-test.py (@PORT@), with
 # the apps of spun-saved-gui.scn.in. It gets Auto, then BREAK held from the
-# download of myg001 (@LOG@ is the proxy's log) until .spun waits for it to go
-# up: that app is finished, the others do not start, and the list takes keys
-# again.
+# download of myg001 (@LOG@ is the proxy's log) until the list is back: the page says that it
+# stops, that app is finished, the others do not start, and the list comes and
+# takes keys while BREAK is still down.
 put @SPUN@ /dot/SPUN
 put @CAT@ /sys/spun.cat
 put @OLD@ /apps/myapps/mym001/mym001.txt
@@ -24,7 +24,8 @@ wait file @LOG@ 1 GET e2emyapps/myz001
 wait file @LOG@ 1 GET e2emyapps/myg001
 @BLANK 30
 press {BREAK}
-wait port 0x00FE
+@WAIT 27 1 2 Stopping after this app
+@WAIT 3 1 2 App    Title
 release {BREAK}
 @BUTTONS schq
 @LOGIN in

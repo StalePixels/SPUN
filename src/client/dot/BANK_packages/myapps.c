@@ -119,10 +119,12 @@ unsigned char *apps_sync(void) {
 }
 
 // An app can have its line by now, as a dependency of an app before it. id is in main memory.
-// BREAK in a dialog, or held here between two apps, ends the offer
+// BREAK in a dialog, or during the app before, ends the offer
 unsigned char *missing_next(unsigned char *id) {
 #ifdef __ZXNEXT
-    if(stopped || ((offered || savedAuto) && break_held())) missingCount = 0;
+    if(stopped || break_seen()) missingCount = 0;
+    // NextZXOS must not get the key
+    if(stopping && !guiOpen) in_wait_nokey();
 #endif
     while(missingCount) {
         missingCount--;

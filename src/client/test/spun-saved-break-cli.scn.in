@@ -18,7 +18,7 @@ wait screen Hold BREAK to stop
 limit 60
 wait file @LOG@ 1 GET e2emyapps/myg001
 press {BREAK}
-wait port 0x00FE
+wait screen Stopping after this app
 release {BREAK}
 wait screen SPUNSAVEDDONE
 wait basic 40

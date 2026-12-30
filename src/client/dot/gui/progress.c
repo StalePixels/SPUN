@@ -49,6 +49,7 @@ static void show(uint8_t stage, uint32_t done, uint32_t total, unsigned char *na
     unsigned char line[GUI_COLUMNS + 1];
     uint8_t length, width;
 
+    break_seen();
     if(guiOpen) {
         sprintf(line, "%s: ", title);
         length = strlen(line);

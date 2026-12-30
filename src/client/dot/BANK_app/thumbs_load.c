@@ -27,6 +27,7 @@ unsigned char *thumbs_load(bool load) __z88dk_fastcall {
     pointer_hide();
     cache_load();
     for(slot = 1; slot <= SLOTS; slot++) {
+        break_seen();
         if(missing & (1 << slot)) {
             cache_drop(slot);
             continue;

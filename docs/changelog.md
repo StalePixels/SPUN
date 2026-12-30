@@ -12,7 +12,8 @@
   `#2 #rts`. Tags are also in the API and MCP.
 - Categories can have sub-categories.
 - A release date has a time and can be in the future. The release, or a new
-  app, comes out at that moment.
+  app, comes out at that moment. Until then, no other release of the app can
+  come out before it.
 - Admins can publish a message of the day for the `.spun` browser.
 - A link to an app shows its screenshot and title on other sites.
 - The text of the featured app goes around its screenshot.
@@ -43,7 +44,8 @@
 - Install queue: Queue on an app's page adds it, Unqueue takes it out, and
   Queue on the list installs all of them.
 - BREAK stops the installs of the saved apps and of the queue, after the app
-  in progress. The apps that are left stay in the queue.
+  in progress. It says so at once, while you hold the key. The apps that are
+  left stay in the queue.
 - Cancel in the question for the install directory.
 - Fixed updates and reinstalls that stopped with an error when the app's
   install directory was missing. The directory is made again.

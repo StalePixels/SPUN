@@ -2,7 +2,7 @@
 # own page goes back to the page. U queues an app, and takes it out again. The
 # queue gets two apps. BREAK in the first dialog keeps both. Then Cancel
 # takes only myo001 out, and BREAK in the dialog of mym002 keeps that one. myo001 goes in again, behind it, and Y with BREAK
-# held from the download on (@LOG@ is the proxy's log) installs mym002 and keeps myo001.
+# held in the download until the page says so (@LOG@ is the proxy's log) installs mym002 and keeps myo001.
 put @SPUN@ /dot/SPUN
 autostart .spun -p @PORT@ -q
 autostart PRINT "SPUNQUEUEDONE"
@@ -95,7 +95,7 @@ ready
 type y
 wait file @LOG@ 1 GET e2emyapps/mym002
 press {BREAK}
-wait port 0x00FE
+@WAIT 27 1 2 Stopping after this app
 release {BREAK}
 @BUTTONS schqu
 type u

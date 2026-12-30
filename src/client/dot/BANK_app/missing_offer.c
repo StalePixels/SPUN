@@ -10,20 +10,28 @@
 
 static const struct modal_button savedButtons[] = { { 'y', "Yes", INK_GREEN }, { 'n', "No", INK_RED }, { 'a', "Auto", INK_YELLOW } };
 
-// The page of appid and its Install. The list shows the last error, as after the updates
-void app_offer(void) {
-    unsigned char *error;
-
+// False: BREAK while the page loaded, so the app is not installed
+static bool page_offer(void) {
     relSel = 0;
     relTop = 0;
     offered = true;
     app_show(true);
+    if(break_seen()) stopped = true;
+    return !stopped;
+}
+
+// The page of appid and its Install. The list shows the last error, as after the updates
+void app_offer(void) {
+    unsigned char *error;
+
+    if(!page_offer()) return;
     if((error = app_install())) updateError = error;
 }
 
 void offers_end(void) {
     offered = false;
     stopped = false;
+    stopping = false;
     _far(BANK_SCREEN, (far_fn_t)layer2_off);
     tm_blank(0, TITLE_ROW + 1, GUI_COLUMNS * (BUTTON_ROW - TITLE_ROW - 1), ATTR_TEXT);
 }
@@ -32,10 +40,7 @@ void offers_end(void) {
 static void app_auto(void) {
     unsigned char *error;
 
-    relSel = 0;
-    relTop = 0;
-    offered = true;
-    app_show(true);
+    if(!page_offer()) return;
     error = os_call(BANK_PACKAGES, (far_ptr_fn_t)install_check, appid);
     if(!error && !*suggestDir) {
         error = app_install();

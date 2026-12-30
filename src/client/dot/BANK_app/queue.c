@@ -83,7 +83,7 @@ unsigned char *queue_install(void) {
         app_offer();
         if(stopped) break;
         queue_drop(0);
-        if(break_held()) break;
+        if(break_seen()) break;
     }
     offers_end();
     return NULL;

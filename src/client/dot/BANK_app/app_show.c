@@ -33,7 +33,8 @@ bool app_show(bool pictures) __z88dk_fastcall {
 
     info_draw();
     releases_draw();
-    if(offered) tm_text(1, HINT_ROW, (const unsigned char *)"Hold BREAK to stop", ATTR_TEXT);
+    if(stopping) tm_text(1, HINT_ROW, stoppingText, ATTR_KEY);
+    else if(offered) tm_text(1, HINT_ROW, (const unsigned char *)"Hold BREAK to stop", ATTR_TEXT);
     else tm_text(1, HINT_ROW, (const unsigned char *)"Up/Down: release   ENTER or click: changelog   1-5 or click: picture", ATTR_TEXT);
 
     if(pictures) _far(BANK_SCREEN, (far_fn_t)layer2_clear);
