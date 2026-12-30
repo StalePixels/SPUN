@@ -8,7 +8,7 @@ import { appCategoryList, appCategoryMap, liveCategories, liveCategory, type Cat
 import { db } from "./db";
 import { liveFeature } from "./featured";
 import { isOut } from "./released";
-import { CATALOGUE_PAGE_SIZE, FEATURED, isoDay, releaseTimes, searchTerms, type Visibility } from "./rules";
+import { CATALOGUE_PAGE_SIZE, categoriesToLink, FEATURED, isoDay, releaseTimes, searchTerms, type Visibility } from "./rules";
 import { appScreenshots, mainScreenshots, type Screenshot } from "./screenshots";
 
 export type CatalogueRow = {
@@ -269,8 +269,25 @@ export async function liveReleases(id: AppId): Promise<PublicRelease[]> {
   return rows.map((row) => ({ ...row, releaseDate: isoDay(row.releaseDate) }));
 }
 
+// SPCATS has the same rule: a sub-category with no app to list does not show, a top-level category always does.
+export async function shownCategories(): Promise<LiveCategory[]> {
+  return withApps(await liveCategories());
+}
+
+async function withApps(live: LiveCategory[]): Promise<LiveCategory[]> {
+  const rows = await db()
+    .selectDistinct({ id: appCategories.categoryId })
+    .from(appCategories)
+    .innerJoin(apps, eq(apps.id, appCategories.appId))
+    .where(and(isPublic(), eq(apps.visibility, "listed")));
+  const used = new Set(rows.map((row) => row.id));
+  return live.filter((category) => category.parentId === null || used.has(category.id));
+}
+
 export type CatalogueView = {
   category: Category | null;
+  // The ones the page links to.
+  links: LiveCategory[];
   categories: LiveCategory[];
   rows: CatalogueRow[];
   more: boolean;
@@ -287,9 +304,11 @@ export async function catalogueView(
   if (slug !== null && !category) {
     return null;
   }
-  const categories = await liveCategories();
+  const live = await liveCategories();
+  const categories = await withApps(live);
+  const links = categoriesToLink(live, category?.id ?? null).filter((link) => categories.includes(link));
   const { rows, more } = await cataloguePage(page, category?.id ?? null, query, viewerId);
-  return { category, categories, rows, more };
+  return { category, categories, links, rows, more };
 }
 
 export type AppView = { app: PublicApp; releases: PublicRelease[]; categories: Category[]; screenshots: Screenshot[] };

@@ -1,8 +1,8 @@
 import "server-only";
 import type { AppId } from "./apps";
 import { NO_CATEGORY } from "./appfilter";
-import { appView, catalogueView, publicAppIdByAlias, type AppView, type CatalogueView } from "./catalogue";
-import { liveCategories, type Category, type LiveCategory } from "./categories";
+import { appView, catalogueView, publicAppIdByAlias, shownCategories, type AppView, type CatalogueView } from "./catalogue";
+import type { Category, LiveCategory } from "./categories";
 import { DEFAULT_STATS_RANGE, STATS_RANGES } from "./clientstats";
 import { liveFeature, type LiveFeature } from "./featured";
 import {
@@ -597,7 +597,7 @@ export function apiResponse(): Response {
 }
 
 export async function llmsResponse(): Promise<Response> {
-  return new Response(llmsText(await liveCategories()), {
+  return new Response(llmsText(await shownCategories()), {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
   });
 }

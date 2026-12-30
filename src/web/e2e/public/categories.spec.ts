@@ -123,6 +123,16 @@ test("a category also shows the apps of its live sub-categories, each app once",
   const sub = { slug: `${setup.own.slug}-s`, id: 0 };
   sub.id = await insertCategory(sub.slug, "E2E Sub", undefined, 0, setup.own.id);
   try {
+    // With no app it shows nowhere, also not in its parent or on its own page.
+    for (const url of ["/catalogue", `/catalogue/${setup.own.slug}`, `/catalogue/${sub.slug}`]) {
+      await page.goto(url);
+      await expect(page.getByTestId("category-links")).toBeVisible();
+      await expect(page.getByTestId(`category-link-${sub.slug}`), url).toHaveCount(0);
+    }
+    for (const url of ["/catalogue.md", "/llms.txt"]) {
+      expect(await (await page.request.get(url)).text(), url).not.toContain(`/catalogue/${sub.slug}.md`);
+    }
+
     const inSub = await insertApp(setup.owner, uniqueTitle("Sub"));
     await insertRelease(inSub, 1, "1.0");
     await linkCategory(inSub, sub.id);
