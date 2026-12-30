@@ -16,6 +16,7 @@
 - A release date has a time and can be in the future. The release, or a new
   app, comes out at that moment. Until then, its publisher can move the date,
   and no newer release of the app can come out before it.
+- Forms with a time name the time zone they use, with its offset.
 - Admins can publish a message of the day for the `.spun` browser.
 - A link to an app shows its screenshot and title on other sites.
 - The text of the featured app goes around its screenshot.

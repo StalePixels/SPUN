@@ -11,6 +11,7 @@ import { ChangelogField } from "../../../../../ChangelogField";
 import { Field, FieldRow, RequiredNote } from "../../../../../Field";
 import { FormError } from "../../../../../FormError";
 import { LocalTimeInput } from "../../../../../LocalTimeInput";
+import { TimeZone } from "../../../../../TimeZone";
 import { saveAdminRelease } from "../../../../actions";
 
 // A save with no date stores the time of the save. The field then takes that stored time, so
@@ -52,7 +53,7 @@ export function ReleaseForm({
           defaultValue={version}
         />
       </Field>
-      <Field controlId="releaseDate" label="Release date" help="In your time zone. Empty means now.">
+      <Field controlId="releaseDate" label="Release date" help={<><TimeZone utc={utc} /> Empty means now.</>}>
         <LocalTimeInput name="releaseDate" utc={utc} onChange={setUtc} testId="release-edit-date" />
       </Field>
       <ChangelogField testId="release-edit-changelog" defaultValue={changelog} />

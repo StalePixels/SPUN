@@ -45,7 +45,7 @@ A release is one zip file with a version. Open your app in `/publish` and use "U
 - Version: 1 to 16 characters from letters, digits and `_ . , # -`. No spaces. For example `1.1-beta`.
 - Zip file: up to 4 MB, or up to your own limit when an admin has set one for your account. The form shows your limit. The files in the zip add up to at most 16 MB when unpacked.
 - Changelog: optional, up to 1024 characters of printable ASCII and line breaks.
-- Release date: optional, a date and time in your own time zone. Leave it empty to release now. For an old version, enter its original date. With a date in the future, the release comes out at that moment.
+- Release date: optional, a date and time in the time zone of your computer, which the form names. Leave it empty to release now. For an old version, enter its original date. With a date in the future, the release comes out at that moment.
 
 The site checks the zip on upload and refuses it if it breaks a rule. The error message names the file or the rule that failed. The guide at `/publish/docs` tells you how to make the zip: its layout, the macOS files to leave out, and dot commands. Log in to see it.
 

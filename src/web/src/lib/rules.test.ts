@@ -15,6 +15,7 @@ import {
   categoryTree,
   checkCategoryParent,
   checkTags,
+  gmtOffset,
   hasLiveSubcategories,
   searchTerms,
   TAGS_MAX,
@@ -927,6 +928,13 @@ describe("checkTags", () => {
     const fits = "a".repeat(TAGS_MAX - 1);
     expect(checkTags(`${fits}  ,  ${fits}`)).toEqual({ ok: true, tags: `#${fits}` });
     expect(checkTags(`${fits}a`)).toEqual({ ok: false, error: { code: "tags.length", max: TAGS_MAX } });
+  });
+});
+
+describe("gmtOffset", () => {
+  it("has a sign, the hours, and the minutes only when there are any", () => {
+    expect([0, 60, 345, 780, -210, -480].map(gmtOffset)).toEqual(["GMT+0", "GMT+1", "GMT+5:45", "GMT+13", "GMT-3:30", "GMT-8"]);
+    expect(gmtOffset(-0)).toBe("GMT+0");
   });
 });
 

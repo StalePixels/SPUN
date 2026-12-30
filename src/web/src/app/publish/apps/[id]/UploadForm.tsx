@@ -10,6 +10,7 @@ import { uploadRelease, type UploadState } from "../../../actions";
 import { ChangelogField } from "../../../ChangelogField";
 import { Field, FieldRow, RequiredNote } from "../../../Field";
 import { LocalTimeInput } from "../../../LocalTimeInput";
+import { TimeZone } from "../../../TimeZone";
 
 export function UploadForm({
   appId,
@@ -42,7 +43,7 @@ export function UploadForm({
       >
         <Form.Control data-testid="upload-version" name="version" required maxLength={VERSION_MAX} pattern="[A-Za-z0-9_.,#\-]+" />
       </Field>
-      <Field controlId="releaseDate" label="Release date" help="In your time zone. Empty means now.">
+      <Field controlId="releaseDate" label="Release date" help={<><TimeZone utc={utc} /> Empty means now.</>}>
         <LocalTimeInput name="releaseDate" utc={utc} onChange={setUtc} testId="upload-date" />
       </Field>
       <ChangelogField testId="upload-changelog" />

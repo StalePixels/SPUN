@@ -8,6 +8,7 @@ import { ARTICLE_MAX } from "@/lib/rules";
 import type { FormState } from "../../actions";
 import { Field, FieldRow } from "../../Field";
 import { FormError } from "../../FormError";
+import { TimeZone } from "../../TimeZone";
 
 function subscribe() {
   return () => {};
@@ -61,7 +62,7 @@ export function FeatureForm({
       <Field
         controlId="publishAt"
         label="Publish time"
-        help={published ? "In your time zone." : "In your time zone. Publish with no time publishes now."}
+        help={<><TimeZone utc={utc} />{published ? "" : " Publish with no time publishes now."}</>}
       >
         <Form.Control
           type="datetime-local"

@@ -124,7 +124,7 @@ An admin can restore a deleted category. While it is deleted, no other category 
 A feature is a short article about a public app. The home page shows the live feature. The name `featured` stands for the app of the live feature, so `/catalogue/featured` and `.spun get featured` use that app.
 
 - The article is Markdown, up to 1024 characters.
-- A feature has a publish time, in your time zone. Publishing with no time publishes at once. The database clock decides when a feature is live.
+- A feature has a publish time, in the time zone of your computer, which the form names. Publishing with no time publishes at once. The database clock decides when a feature is live.
 - A feature is live when it is published, not deleted, its time has passed and its app is public. When several are live, the home page shows the latest.
 - Unpublish keeps the publish time, so publishing it again puts it back in its place.
 - You cannot unpublish, delete or reschedule the only live feature. The site refuses with `feature.lastLive`. Publish another feature first.

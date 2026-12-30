@@ -535,6 +535,13 @@ export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+// "GMT+0", "GMT-3:30". minutes is east of Greenwich.
+export function gmtOffset(minutes: number): string {
+  const size = Math.abs(minutes);
+  const rest = size % 60;
+  return `GMT${minutes < 0 ? "-" : "+"}${Math.floor(size / 60)}${rest === 0 ? "" : `:${String(rest).padStart(2, "0")}`}`;
+}
+
 // The form the API takes and gives: UTC, to the second.
 export function isoTime(date: Date): string {
   return `${date.toISOString().slice(0, 19)}Z`;

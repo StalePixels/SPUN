@@ -254,6 +254,12 @@ test.describe("in another time zone", () => {
   test("the form's time is the browser's, stored in UTC and shown in the browser's zone", async ({ page, apps }) => {
     const id = await apps.create("Zone");
     await page.goto(`/publish/apps/${id}`);
+    // The offset is the one of the date in the field: New Zealand has summer time in January.
+    for (const [date, offset] of [["2090-01-01T09:15", 13], ["2090-07-01T09:15", 12]]) {
+      await waitForHydration(page.getByTestId("upload-date"));
+      await page.getByTestId("upload-date").fill(String(date));
+      await expect(page.getByTestId("time-zone")).toHaveText(`Time zone: Pacific/Auckland (GMT+${offset}).`);
+    }
     await uploadRelease(page, {
       version: "1.0",
       releaseDate: "2090-07-01T09:15",
