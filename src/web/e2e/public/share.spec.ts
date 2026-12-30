@@ -47,10 +47,11 @@ test("an app page has share tags with its own card, which changes with the scree
   }
 });
 
-test("/ shares the featured app's card, other pages the site's, and an unknown app has none", async ({ request, baseURL }) => {
+test("/ and other pages share the site's card, also while an app is featured, and an unknown app has none", async ({ request, baseURL }) => {
   const home = await tags(request, "/");
   expect(home["og:title"]).toBe("SPUN");
-  expect(new URL(home["og:image"]).pathname).toBe(`/catalogue/${id}/card.png`);
+  expect(home["og:url"]).toBe(new URL("/", baseURL).href.replace(/\/$/, ""));
+  expect(home["og:image"]).toBe(new URL("/card.png", baseURL).href);
   const catalogue = await tags(request, "/catalogue");
   expect(catalogue["og:image"]).toBe(new URL("/card.png", baseURL).href);
   expect(await cardSize(request, "/card.png")).toEqual({ width: 1200, height: 630 });

@@ -1,23 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { permanentRedirect } from "next/navigation";
-import { publicApp, publicAppIdByAlias } from "@/lib/catalogue";
+import { publicAppIdByAlias } from "@/lib/catalogue";
 import { liveFeature } from "@/lib/featured";
 import { searchOf, SITE_DESCRIPTION } from "@/lib/rules";
 import { mainScreenshots } from "@/lib/screenshots";
 import { requireRegistration } from "@/lib/session";
-import { appCardUrl, shareTags } from "@/lib/share";
+import { shareTags, SITE_CARD } from "@/lib/share";
 import { Screenshot } from "./Screenshot";
 
-// A link to the site shows the featured app's card.
-export async function generateMetadata(): Promise<Metadata> {
-  const feature = await liveFeature();
-  const app = feature && (await publicApp(feature.appId));
-  if (!app) {
-    return {};
-  }
-  return shareTags({ title: "SPUN", description: SITE_DESCRIPTION, url: "/", card: await appCardUrl(app), alt: app.title });
-}
+// Always SPUN's own card, whatever app is featured.
+export const metadata: Metadata = shareTags({ title: "SPUN", description: SITE_DESCRIPTION, url: "/", card: SITE_CARD, alt: "SPUN" });
 
 // The catalogue was here before it moved: its old URLs had a search or a page.
 export default async function Home({
