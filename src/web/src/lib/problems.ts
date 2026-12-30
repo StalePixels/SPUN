@@ -9,6 +9,8 @@ export type ProblemCode =
   | "version.length"
   | "version.taken"
   | "release.waiting"
+  | "release.newerFirst"
+  | "release.isOut"
   | "title.invalidCharacters"
   | "title.length"
   | "keyName.invalidCharacters"

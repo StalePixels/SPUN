@@ -93,6 +93,8 @@ The CMS stores it in one form: `\` becomes `/`, it starts with `/`, repeated sla
 
 Ask the user for the time zone if they name a time without one, and convert it to UTC.
 
+Until a release is out, `PUT /api/apps/{id}/releases/{serial}/date` with `{"releaseDate": "..."}` moves its date, and an empty text there puts it out now.
+
 The answers give `releaseDate` as the day and `releasedAt` with the time, both in UTC.
 
 ## The changelog

@@ -6,7 +6,7 @@ import * as z from "zod";
 import { oauthGrants, users } from "@/db/schema";
 import {
   apiAppFields,
-  apiChangelog,
+  apiChangelog, apiReleaseDate,
   apiDependsIds,
   apiError,
   apiForm,
@@ -41,7 +41,7 @@ import { urls } from "./oauthserver";
 import type { Problem } from "./problems";
 import { claimOnce, countHit, readValue, storeValue, takeValue } from "./redis";
 import { checkReleaseText } from "./rules";
-import { deleteOwnRelease, editChangelog, ownReleaseView, republishOwnRelease } from "./releases";
+import { deleteOwnRelease, editChangelog, editReleaseDate, ownReleaseView, republishOwnRelease } from "./releases";
 import { saveApp, unsaveApp } from "./saved";
 import { clearOwnScreenshot } from "./screenshots";
 import { currentTermsId } from "./terms";
@@ -281,6 +281,25 @@ function registerWriteTools(server: McpServer, user: ApiUser): void {
         const result = await republishOwnRelease(user.id, appId, async () => apiRepublishFields(body));
         return "error" in result ? toolProblem(result.error) : toolValue({ serial: result.serial, dotMoves: result.dotMoves, coreMoves: result.coreMoves });
       })),
+  );
+  server.registerTool(
+    MCP_TOOLS.setReleaseDate,
+    {
+      description: MCP_DESCRIPTIONS.setReleaseDate,
+      inputSchema: z.object({
+        id: appIdInput,
+        serial: serialInput,
+        releaseDate: z.string().describe(MCP_FIELDS.newReleaseDate),
+      }),
+      annotations: REPLACES,
+    },
+    safe(async ({ id, serial, ...body }) => {
+      const target = apiReleaseParams({ id, serial: String(serial) });
+      if ("error" in target) {
+        return toolProblem(target.error);
+      }
+      return toolDone(await editReleaseDate(user.id, target.appId, target.serial, async () => apiReleaseDate(body)));
+    }),
   );
   server.registerTool(
     MCP_TOOLS.setChangelog,

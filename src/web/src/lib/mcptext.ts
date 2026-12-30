@@ -32,6 +32,7 @@ export const MCP_TOOLS = {
   setDepends: "set_depends",
   republishApp: "republish_app",
   setChangelog: "set_changelog",
+  setReleaseDate: "set_release_date",
   deleteRelease: "delete_release",
   deleteScreenshot: "delete_screenshot",
   saveApp: "save_app",
@@ -54,6 +55,7 @@ export const MCP_TOOL_OF_ROUTE: Record<string, (typeof MCP_TOOLS)[keyof typeof M
   "POST /api/apps/{id}/releases": MCP_TOOLS.uploadRelease,
   "GET /api/apps/{id}/releases/{serial}": MCP_TOOLS.getRelease,
   "PUT /api/apps/{id}/releases/{serial}/changelog": MCP_TOOLS.setChangelog,
+  "PUT /api/apps/{id}/releases/{serial}/date": MCP_TOOLS.setReleaseDate,
   "DELETE /api/apps/{id}/releases/{serial}": MCP_TOOLS.deleteRelease,
   "PUT /api/apps/{id}/screenshots/{slot}": MCP_TOOLS.uploadScreenshot,
   "DELETE /api/apps/{id}/screenshots/{slot}": MCP_TOOLS.deleteScreenshot,
@@ -93,6 +95,7 @@ export const MCP_FIELDS = {
   downloadsRange: `The number of days, up to today: ${STATS_RANGES.join(", ")}. Left out or any other value, it is ${DEFAULT_STATS_RANGE}.`,
   version: `The new release's version: 1 to ${VERSION_MAX} characters from A-Z, a-z, 0-9 and _ . , # -. It must differ from every earlier version of the app, deleted releases included; capitals do not count.`,
   changelog: `The changelog: up to ${CHANGELOG_MAX} characters of printable ASCII and line feeds. Left out or empty, there is none.`,
+  newReleaseDate: "The new release date in UTC, YYYY-MM-DD for 00:00 or YYYY-MM-DDTHH:MM:SSZ. An empty string is now: the release comes out at once.",
   releaseDate: "The release date in UTC: YYYY-MM-DD, which is 00:00, or YYYY-MM-DDTHH:MM:SSZ. It can be in the past or the future. A release with a future date comes out at that time. Left out or empty, it is the time of the upload.",
 };
 
@@ -226,6 +229,12 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     "The zip is checked again as an upload is, so a zip that the rules now refuse is refused here too, with the file error code. It counts towards the user's upload limit for each hour, which releases and screenshots share across the SPUN site, the API and these tools.",
     'Returns { "serial": 2, "dotMoves": [], "coreMoves": [] }: the new release serial, each dot command that SPUN on the Next moves to C:/dot/ after install, as { file, to }, and each core folder that SPUN installs to /machines/, as { folder, to }. Tell the user about each move and each core.',
     "Errors: version.length, version.invalidCharacters, version.taken, release.waiting (a release with a later date waits, names gives its version: it must be deleted first), changelog.length, changelog.invalidCharacters, a file error code when the zip no longer passes the checks, app.releasesFull, upload.tooMany (max gives the limit and wait the seconds until uploads work again; tell the user, and do not try again before then), release.notFound (the app has no release that is not deleted) and app.notFound.",
+  ].join("\n\n"),
+  setReleaseDate: [
+    "Changes the release date of one release that is not out yet, of one of the user's apps. The release comes out at that moment; an empty releaseDate puts it out now. Ask the user before you put a release out.",
+    "Input: id, the app id, serial, the release serial from get_app, and releaseDate.",
+    "Returns {}.",
+    "Errors: releaseDate.invalid, release.isOut (the release is out, so its date cannot change), release.waiting (an older release waits for a later date, names gives its version), release.newerFirst (a newer release comes out before that date, names gives its version), app.notFound, and release.notFound when the release does not exist or is deleted.",
   ].join("\n\n"),
   setChangelog: [
     "Changes the changelog of one release of one of the user's apps. An empty or missing changelog removes it.",

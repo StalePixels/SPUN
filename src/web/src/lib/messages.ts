@@ -54,6 +54,10 @@ export function problemMessage(problem: Problem): string {
       return `The version must be ${min} to ${max} characters.`;
     case "release.waiting":
       return `Version ${problem.names?.join(", ")} waits for its release date. Delete it first, or give this release the same date or a later one.`;
+    case "release.newerFirst":
+      return `Version ${problem.names?.join(", ")} is newer and comes out before that. This release must not come out after it.`;
+    case "release.isOut":
+      return "This release is out, so its date cannot change.";
     case "version.taken":
       return "This app already has a release with this version, or had one that was deleted.";
     case "title.invalidCharacters":

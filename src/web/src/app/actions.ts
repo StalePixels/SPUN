@@ -6,7 +6,7 @@ import { signIn, signOut } from "@/auth";
 import { addApp, deleteOwnApp, editApp, parseAppId, type AppFields } from "@/lib/apps";
 import { searchOwnDepends, setOwnDepends, type DependsApp } from "@/lib/depends";
 import { dependsFromText, lineFeeds, parseSerial, parseSlot, parseTermsId } from "@/lib/rules";
-import { deleteOwnRelease, editChangelog, republishOwnRelease, uploadOwnRelease } from "@/lib/releases";
+import { deleteOwnRelease, editChangelog, editReleaseDate, republishOwnRelease, uploadOwnRelease } from "@/lib/releases";
 import { saveApp, unsaveApp } from "@/lib/saved";
 import { clearOwnScreenshot, uploadOwnScreenshot } from "@/lib/screenshots";
 import { requirePublisher, requireUser } from "@/lib/session";
@@ -186,6 +186,29 @@ export async function removeRelease(rawId: string, rawSerial: number): Promise<v
   }
   revalidatePath(`/publish/apps/${appId}`);
   redirect(`/publish/apps/${appId}/releases/${serial}`);
+}
+
+export async function saveReleaseDate(
+  rawId: string,
+  rawSerial: number,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const appId = parseAppId(rawId);
+  const serial = parseSerial(String(rawSerial));
+  const user = await requirePublisher();
+  if (!appId) {
+    return { error: { code: "app.notFound" } };
+  }
+  if (!serial) {
+    return { error: { code: "release.notFound" } };
+  }
+  const { error } = await editReleaseDate(user.id, appId, serial, async () => text(formData, "releaseDate"));
+  if (error) {
+    return { error };
+  }
+  revalidatePath(`/publish/apps/${appId}`, "layout");
+  return { saved: true };
 }
 
 export async function saveChangelog(

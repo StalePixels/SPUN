@@ -9,6 +9,7 @@ import { Breadcrumbs } from "../../../../../Breadcrumbs";
 import { ReleaseDate } from "../../../../../ReleaseDate";
 import { ChangelogForm } from "./ChangelogForm";
 import { DeleteRelease } from "./DeleteRelease";
+import { ReleaseDateForm } from "./ReleaseDateForm";
 
 export default async function ReleasePage({
   params,
@@ -28,6 +29,7 @@ export default async function ReleasePage({
   }
   const release = found.value;
   const label = `Release ${serial}`;
+  const now = await databaseUtcNow();
   return (
     <>
       <Breadcrumbs
@@ -58,7 +60,7 @@ export default async function ReleasePage({
               {release.deletedDay ? (
                 formatDay(release.releaseDate)
               ) : (
-                <ReleaseDate {...release} now={await databaseUtcNow()} />
+                <ReleaseDate {...release} now={now} />
               )}
             </dd>
             <dt className="col-sm-3">Dependencies</dt>
@@ -75,6 +77,18 @@ export default async function ReleasePage({
 
       {release.deletedDay ? null : (
         <>
+          {new Date(release.releasedAt) > now && (
+            <div className="card mb-4" data-testid="release-date-card">
+              <div className="card-header">
+                <i className="bi bi-clock me-1" />
+                Release date
+              </div>
+              <div className="card-body">
+                <ReleaseDateForm appId={id} serial={serial} releasedAt={release.releasedAt} />
+              </div>
+            </div>
+          )}
+
           <div className="card mb-4">
             <div className="card-header">
               <i className="bi bi-pencil me-1" />

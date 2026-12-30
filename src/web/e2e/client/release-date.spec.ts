@@ -10,7 +10,8 @@ import {
   releaseTime,
   setReleaseDate,
 } from "../support/db";
-import { clickHydrated, expect, localInput, test, uploadRelease } from "../support/pages";
+import { makeApiKey, signedJson } from "../support/api";
+import { clickHydrated, expect, localInput, test, uploadRelease, waitForHydration } from "../support/pages";
 import { catalogueRow } from "../support/publisher";
 import { accounts } from "../support/settings";
 import { spun } from "../support/spunServer";
@@ -205,6 +206,46 @@ test("while a release waits, no release can come out before it: not an upload an
 
   await upload(page, id, "1.2", 3, at);
   expect(await releaseTime(id, 3)).toBe(inColumn(at));
+});
+
+test("the publisher moves the date of a release that waits, puts it out, and then the date is fixed", async ({ page, apps }) => {
+  const id = await apps.create("Move");
+  await upload(page, id, "1.0", 1, minuteFromNow(26 * HOUR));
+  const card = page.getByTestId("release-date-card");
+  const set = async (value: string) => {
+    await waitForHydration(card.getByTestId("release-date-submit"));
+    await card.getByTestId("release-date-edit").fill(value);
+    await card.getByTestId("release-date-submit").click();
+  };
+  const at = minuteFromNow(50 * HOUR);
+  await set(localInput(at));
+  await expect.poll(() => releaseTime(id, 1)).toBe(inColumn(at));
+  await expect(page.getByTestId("release-time")).toHaveAttribute("datetime", at.toISOString().replace(".000Z", "Z"));
+
+  // 1.1 waits longer. Neither may pass the other.
+  const later = minuteFromNow(74 * HOUR);
+  await upload(page, id, "1.1", 2, later);
+  await set(localInput(minuteFromNow(3 * HOUR)));
+  await expect(card.getByTestId("form-error")).toHaveAttribute("data-error", "release.waiting");
+  await page.goto(`/publish/apps/${id}/releases/1`);
+  await set(localInput(minuteFromNow(98 * HOUR)));
+  await expect(card.getByTestId("form-error")).toHaveAttribute("data-error", "release.newerFirst");
+  expect([await releaseTime(id, 1), await releaseTime(id, 2)]).toEqual([inColumn(at), inColumn(later)]);
+
+  await set("");
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("release-scheduled")).toHaveCount(0);
+  expect((await visitor.request.get(`/catalogue/${id}`)).ok()).toBe(true);
+
+  const key = await makeApiKey(page);
+  const put = (serial: number, body: unknown) => signedJson(page.request, key, "PUT", `/api/apps/${id}/releases/${serial}/date`, body);
+  const code = async (serial: number, body: unknown) => ((await put(serial, body)).body.error as { code: string }).code;
+  expect(await code(1, { releaseDate: "2090-01-01" })).toBe("release.isOut");
+  expect(await code(2, {})).toBe("releaseDate.invalid");
+  expect(await code(3, { releaseDate: "" })).toBe("release.notFound");
+  expect(await releaseTime(id, 2)).toBe(inColumn(later));
+  expect((await put(2, { releaseDate: "2090-01-01T10:00:00Z" })).status).toBe(200);
+  expect(await releaseTime(id, 2)).toBe("2090-01-01 10:00:00");
 });
 
 test.describe("in another time zone", () => {

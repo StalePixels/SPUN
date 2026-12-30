@@ -55,7 +55,7 @@ What the site does with a release:
 - Until its release date, a release shows only to you, in `/publish`, and to admins. If it is the first release of the app, the app is not public until then. If it is an update, everyone gets the release before it. The zip is in public storage from the upload, so someone who guesses its address can download it.
 - While a release waits for its date, a new release cannot come out before it. Give the new one the same date or a later one, or delete the one that waits. This includes "Republish".
 - A version can be used once per app, with letter case ignored. This includes the versions of deleted releases.
-- A release cannot be changed after the upload, except for its changelog. To fix a zip, upload a new release with a new version.
+- A release cannot be changed after the upload, except for its changelog, and its release date until it is out. "Release date" on its page moves it, and an empty date puts it out now. To fix a zip, upload a new release with a new version.
 - Deleting a release takes it out of the catalogue and out of the downloads. The site keeps the file, so an admin can restore the release. You cannot restore a release yourself; ask an admin.
 
 "Republish" makes a new release from the zip of the latest release that is not deleted. It asks for a new version and a changelog, and the release comes out at once. Use it to send out a change to the dependencies without a new zip.

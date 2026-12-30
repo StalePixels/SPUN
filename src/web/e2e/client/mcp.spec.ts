@@ -47,6 +47,7 @@ const WRITE_TOOLS: Record<string, [boolean, boolean]> = {
   set_depends: [true, true],
   republish_app: [false, false],
   set_changelog: [true, true],
+  set_release_date: [true, true],
   delete_release: [true, true],
   delete_screenshot: [true, true],
   save_app: [false, true],
@@ -470,6 +471,10 @@ test("each write tool makes the change its API call makes, with the same answer 
       expect((await releaseRow(id, 1))?.changelog).toBe("Fixed.\nMore.");
     }
     expect(await tool("set_changelog", { id: a, serial: 99, changelog: "" })).toEqual(toolProblem({ code: "release.notFound" }));
+    const day = { releaseDate: "2090-01-01" };
+    expect(await same("set_release_date", (id) => ({ id, serial: 1, ...day }), "PUT", (id) => `/api/apps/${id}/releases/1/date`, day, pair)).toEqual(
+      toolProblem({ code: "release.isOut" }),
+    );
 
     for (const id of pair) {
       const shot = await signedFetch(page.request, key, `/api/apps/${id}/screenshots/2`, {

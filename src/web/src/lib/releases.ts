@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, isNull, max } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, max } from "drizzle-orm";
 import { appDepends, apps, coreOverrides, dotOverrides, releases, reservedNames, users } from "@/db/schema";
 import { ownedApp, type AppBinStore, type AppId } from "./apps";
 import { db } from "./db";
@@ -296,22 +296,9 @@ export async function addRelease(
     if (taken) {
       return { error: taken };
     }
-    // SPUN offers the highest serial that is out, so a release that waits would never be offered after this one.
-    const [waiting] = await tx
-      .select({ version: releases.version })
-      .from(releases)
-      .where(
-        and(
-          eq(releases.appId, appId),
-          isNull(releases.deletedAt),
-          gt(releases.releaseDate, utcNow),
-          upload.releasedAt === null ? undefined : gt(releases.releaseDate, upload.releasedAt),
-        ),
-      )
-      .orderBy(desc(releases.releaseDate))
-      .limit(1);
+    const waiting = await waitsLonger(tx, appId, upload.releasedAt);
     if (waiting) {
-      return { error: { code: "release.waiting", names: [waiting.version] } };
+      return { error: waiting };
     }
     const [last] = await tx
       .select({ serial: max(releases.serial) })
@@ -360,6 +347,89 @@ async function ownRelease(
     .from(releases)
     .where(and(eq(releases.appId, appId), eq(releases.serial, serial)));
   return release ? { app, release } : { error: { code: "release.notFound" } };
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
+
+// SPUN offers the highest serial that is out, so a release that waits would never be offered after one with a
+// higher serial. releasedAt null: now. before: the serial that is to come out, or left out for a new one.
+async function waitsLonger(tx: Tx, appId: AppId, releasedAt: Date | null, before?: number): Promise<Problem | null> {
+  const [waiting] = await tx
+    .select({ version: releases.version })
+    .from(releases)
+    .where(
+      and(
+        eq(releases.appId, appId),
+        isNull(releases.deletedAt),
+        gt(releases.releaseDate, utcNow),
+        releasedAt === null ? undefined : gt(releases.releaseDate, releasedAt),
+        before === undefined ? undefined : lt(releases.serial, before),
+      ),
+    )
+    .orderBy(desc(releases.releaseDate))
+    .limit(1);
+  return waiting ? { code: "release.waiting", names: [waiting.version] } : null;
+}
+
+// Only until the release is out. The lock is the one of addRelease, so no release comes in between.
+export async function editReleaseDate(
+  userId: string,
+  appId: AppId,
+  serial: number,
+  readDate: () => Promise<string>,
+): Promise<{ error?: Problem }> {
+  const found = await ownRelease(userId, appId, serial);
+  if ("error" in found) {
+    return { error: found.error };
+  }
+  if (found.release.deletedAt) {
+    return { error: { code: "release.notFound" } };
+  }
+  const date = checkReleaseDate(await readDate());
+  if (!date.ok) {
+    return { error: date.error };
+  }
+  const { releasedAt } = date;
+  const before = await releaseSnapshot(appId, serial);
+  const error = await db().transaction(async (tx): Promise<Problem | null> => {
+    await tx.select({ id: apps.id }).from(apps).where(eq(apps.id, appId)).for("update");
+    const waits = and(
+      eq(releases.appId, appId),
+      eq(releases.serial, serial),
+      isNull(releases.deletedAt),
+      gt(releases.releaseDate, utcNow),
+    );
+    if ((await tx.select({ serial: releases.serial }).from(releases).where(waits)).length === 0) {
+      return { code: "release.isOut" };
+    }
+    const waiting = await waitsLonger(tx, appId, releasedAt, serial);
+    if (waiting) {
+      return waiting;
+    }
+    const [newer] = await tx
+      .select({ version: releases.version })
+      .from(releases)
+      .where(
+        and(
+          eq(releases.appId, appId),
+          isNull(releases.deletedAt),
+          gt(releases.serial, serial),
+          lt(releases.releaseDate, releasedAt ?? utcNow),
+        ),
+      )
+      .orderBy(asc(releases.releaseDate))
+      .limit(1);
+    if (newer) {
+      return { code: "release.newerFirst", names: [newer.version] };
+    }
+    await tx.update(releases).set({ releaseDate: releasedAt ?? utcNow }).where(waits);
+    return null;
+  });
+  if (error) {
+    return { error };
+  }
+  await notifyReleaseEdit(userId, appId, serial, before);
+  return {};
 }
 
 export async function editChangelog(

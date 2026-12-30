@@ -117,6 +117,11 @@ export function apiRepublishFields(body: Record<string, unknown>): { version: st
   return { version: textField(body.version), changelog: textField(body.changelog) };
 }
 
+// Only an empty text means now: a body without the date must not put the release out.
+export function apiReleaseDate(body: Record<string, unknown>): string {
+  return typeof body.releaseDate === "string" ? body.releaseDate : "missing";
+}
+
 export function apiChangelog(body: Record<string, unknown>): string {
   return textField(body.changelog);
 }
