@@ -417,7 +417,7 @@ function registerUploadTools(server: McpServer, user: ApiUser, grantId: string):
       if (!appId || !(await ownedApp(user.id, appId))) {
         return toolProblem({ code: "app.notFound" });
       }
-      const error = checkReleaseText(version, releaseDate, changelog, new Date());
+      const error = checkReleaseText(version, releaseDate, changelog);
       return error
         ? toolProblem(error)
         : uploadUrl({ userId: user.id, grantId, appId, kind: "release", slot: null, version, releaseDate, changelog });

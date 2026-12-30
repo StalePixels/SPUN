@@ -609,7 +609,7 @@ test("upload_release and upload_screenshot give one-time URLs that answer as the
       [{}, "version.length"],
       [{ version: "1 0" }, "version.invalidCharacters"],
       [{ version: "1.1", releaseDate: "2001-02-30" }, "releaseDate.invalid"],
-      [{ version: "1.1", releaseDate: "2999-01-01" }, "releaseDate.future"],
+      [{ version: "1.1", releaseDate: "2999-01-01T10:00" }, "releaseDate.invalid"],
       [{ version: "1.1", changelog: "Caf\u00e9" }, "changelog.invalidCharacters"],
       [{ version: "1.1", changelog: "x".repeat(CHANGELOG_MAX + 1) }, "changelog.length"],
     ] as const) {

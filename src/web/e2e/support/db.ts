@@ -52,6 +52,20 @@ export async function releaseRow(appId: string, serial: number) {
   return row;
 }
 
+// The full release date, in UTC.
+export async function releaseTime(appId: string, serial: number): Promise<string> {
+  const [row] = await query<{ time: string }>(
+    "select date_format(release_date, '%Y-%m-%d %H:%i:%s') as time from releases where app_id = ? and serial = ?",
+    [appId, serial],
+  );
+  return row.time;
+}
+
+// Only on a release that the test made. UTC, "YYYY-MM-DD hh:mm:ss".
+export async function setReleaseDate(appId: string, serial: number, date: string): Promise<void> {
+  await query("update releases set release_date = ? where app_id = ? and serial = ?", [date, appId, serial]);
+}
+
 export async function releaseDepends(appId: string, serial: number) {
   const [row] = await query<{ depends: string; depends_count: number }>(
     "select depends, depends_count from releases where app_id = ? and serial = ?",
@@ -410,7 +424,7 @@ export async function removeTestUser(userId: string): Promise<void> {
 
 // A release row only, with no zip: enough for the catalogue and the app page.
 export async function insertRelease(appId: string, serial: number, version: string): Promise<void> {
-  await query("insert into releases (app_id, serial, version, release_date) values (?, ?, ?, curdate())", [
+  await query("insert into releases (app_id, serial, version, release_date) values (?, ?, ?, utc_timestamp())", [
     appId,
     serial,
     version,
@@ -497,7 +511,7 @@ export async function publicAppIdsIn(categoryId: number): Promise<string[]> {
      join app_categories ac on ac.app_id = a.id
      join categories c on c.id = ac.category_id
      where c.deleted_at is null and ? in (c.id, c.parent_id) and a.deleted_at is null
-       and exists (select 1 from releases r where r.app_id = a.id and r.deleted_at is null)`,
+       and exists (select 1 from releases r where r.app_id = a.id and r.deleted_at is null and r.release_date <= utc_timestamp())`,
     [categoryId],
   );
   return rows.map((row) => row.id);

@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { parseAppId } from "@/lib/apps";
 import { coreMoveText, dotMoveText } from "@/lib/messages";
+import { databaseUtcNow } from "@/lib/released";
 import { ownReleaseView } from "@/lib/releases";
 import { formatDay, parseSerial } from "@/lib/rules";
 import { requirePublisher } from "@/lib/session";
 import { Breadcrumbs } from "../../../../../Breadcrumbs";
+import { ReleaseDate } from "../../../../../ReleaseDate";
 import { ChangelogForm } from "./ChangelogForm";
 import { DeleteRelease } from "./DeleteRelease";
 
@@ -51,8 +53,14 @@ export default async function ReleasePage({
           <dl className="row mb-0">
             <dt className="col-sm-3">Version</dt>
             <dd className="col-sm-9" data-testid="release-version">{release.version}</dd>
-            <dt className="col-sm-3">Original release date</dt>
-            <dd className="col-sm-9" data-testid="release-date">{formatDay(release.releaseDate)}</dd>
+            <dt className="col-sm-3">Release date</dt>
+            <dd className="col-sm-9" data-testid="release-date">
+              {release.deletedDay ? (
+                formatDay(release.releaseDate)
+              ) : (
+                <ReleaseDate {...release} now={await databaseUtcNow()} />
+              )}
+            </dd>
             <dt className="col-sm-3">Dependencies</dt>
             <dd className="col-sm-9" data-testid="release-depends">
               {release.depends.length === 0 ? "None" : <code>{release.depends.join(" ")}</code>}

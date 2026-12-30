@@ -520,29 +520,39 @@ export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-export type DateCheck = { ok: true; day: string } | { ok: false; error: Problem };
+// The form the API takes and gives: UTC, to the second.
+export function isoTime(date: Date): string {
+  return `${date.toISOString().slice(0, 19)}Z`;
+}
 
-export function checkReleaseDate(input: string, uploadDate: Date): DateCheck {
-  const today = isoDay(uploadDate);
+// A release's day and time, as the API and MCP give them.
+export function releaseTimes(date: Date): { releaseDate: string; releasedAt: string } {
+  return { releaseDate: isoDay(date), releasedAt: isoTime(date) };
+}
+
+// releasedAt null: now, by the database's clock, which decides when a release is out.
+export type DateCheck = { ok: true; releasedAt: Date | null } | { ok: false; error: Problem };
+
+// A day alone is its 00:00 UTC.
+export function checkReleaseDate(input: string): DateCheck {
   if (input === "") {
-    return { ok: true, day: today };
+    return { ok: true, releasedAt: null };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(input) ? `${input}T00:00:00Z` : input;
+  const releasedAt = new Date(time);
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(time) ||
+    Number.isNaN(releasedAt.getTime()) ||
+    isoTime(releasedAt) !== time
+  ) {
     return { ok: false, error: { code: "releaseDate.invalid" } };
   }
-  const parsed = new Date(`${input}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime()) || isoDay(parsed) !== input) {
-    return { ok: false, error: { code: "releaseDate.invalid" } };
-  }
-  if (input > today) {
-    return { ok: false, error: { code: "releaseDate.future" } };
-  }
-  return { ok: true, day: input };
+  return { ok: true, releasedAt };
 }
 
 // The checks of a release upload's text fields, in the order checkUpload makes them.
-export function checkReleaseText(version: string, releaseDate: string, changelog: string, now: Date): Problem | null {
-  const date = checkReleaseDate(releaseDate, now);
+export function checkReleaseText(version: string, releaseDate: string, changelog: string): Problem | null {
+  const date = checkReleaseDate(releaseDate);
   const log = checkChangelog(changelog);
   return checkVersion(version) ?? (date.ok ? null : date.error) ?? (log.ok ? null : log.error);
 }

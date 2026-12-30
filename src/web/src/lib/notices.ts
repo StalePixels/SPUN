@@ -16,7 +16,7 @@ export type Notice =
       appId: AppId;
       serial: number;
       version: string;
-      releaseDate: string;
+      releasedAt: Date;
       changelog: string | null;
       files: string[];
       dotMoves: DotMove[];
@@ -99,6 +99,10 @@ function block(title: string, lines: string[]): string[] {
   return [title, ...(lines.length === 0 ? ["  (none)"] : lines.map((line) => `  ${line}`)), ""];
 }
 
+export function mailTime(date: Date): string {
+  return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
 function indented(text: string | null): string[] {
   return text === null || text === "" ? [] : text.split("\n");
 }
@@ -125,7 +129,7 @@ function details(notice: Notice, app: NoticeApp | null): string[] {
       return [`Deleted: the app ${app?.title} (${notice.appId}), with its releases and screenshots.`, ""];
     case "releaseUploaded":
       return [
-        `Release date: ${notice.releaseDate}`,
+        `Release date: ${mailTime(notice.releasedAt)}`,
         "",
         ...block("Changelog:", indented(notice.changelog)),
         ...block("Files:", notice.files),

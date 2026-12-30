@@ -2,9 +2,11 @@ import { notFound } from "next/navigation";
 import Button from "react-bootstrap/Button";
 import { adminGetApp, adminGetRelease, requireAdmin } from "@/lib/admin";
 import { parseAppId } from "@/lib/apps";
-import { formatDay, isoDay, parseSerial, releaseFileName } from "@/lib/rules";
+import { databaseUtcNow } from "@/lib/released";
+import { formatDay, isoDay, isoTime, parseSerial, releaseFileName, releaseTimes } from "@/lib/rules";
 import { DeleteRelease } from "../../../../../publish/apps/[id]/releases/[serial]/DeleteRelease";
 import { Breadcrumbs } from "../../../../../Breadcrumbs";
+import { ReleaseDate } from "../../../../../ReleaseDate";
 import { deleteAdminRelease, restoreAdminRelease } from "../../../../actions";
 import { ReleaseForm } from "./ReleaseForm";
 
@@ -50,6 +52,14 @@ export default async function AdminReleasePage({
       <div className="card mb-4">
         <div className="card-body">
           <dl className="row mb-0">
+            <dt className="col-sm-3">Release date</dt>
+            <dd className="col-sm-9" data-testid="release-date">
+              {release.deletedAt ? (
+                formatDay(isoDay(release.releaseDate))
+              ) : (
+                <ReleaseDate {...releaseTimes(release.releaseDate)} now={await databaseUtcNow()} />
+              )}
+            </dd>
             <dt className="col-sm-3">File</dt>
             <dd className="col-sm-9 mb-0" data-testid="release-file">
               <code>
@@ -70,7 +80,7 @@ export default async function AdminReleasePage({
             appId={app.id}
             serial={serial}
             version={release.version}
-            releaseDate={release.releaseDate}
+            releasedAt={isoTime(release.releaseDate)}
             changelog={release.changelog ?? ""}
           />
         </div>

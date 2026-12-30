@@ -8,7 +8,9 @@ import {
   insertUser,
   liveCategorySlugs,
   removeTestUser,
+  releaseTime,
   setReleaseCreatedAt,
+  setReleaseDate,
 } from "../support/db";
 import { formatDay, pathname, releaseFile, todayUtc } from "../support/pages";
 import { catalogueRow, expect, test } from "../support/publisher";
@@ -245,7 +247,8 @@ test("releases on the same day list newest upload first, not in title order", as
     const newer = await insertApp(userId, `ZZZ order ${randomBytes(3).toString("hex")}`);
     await insertRelease(older, 1, "1.0");
     await insertRelease(newer, 1, "1.0");
-    // Later than any real upload today, so the two are the first rows of today's releases.
+    // One date, now, so the two are the first rows and their upload times decide.
+    await setReleaseDate(older, 1, await releaseTime(newer, 1));
     await setReleaseCreatedAt(older, 1, "2037-01-01 00:00:01");
     await setReleaseCreatedAt(newer, 1, "2037-01-01 00:00:02");
 

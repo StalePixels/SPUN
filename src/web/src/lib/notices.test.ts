@@ -81,7 +81,7 @@ describe("noticeMail", () => {
       appId,
       serial: 3,
       version: "1.2",
-      releaseDate: "2026-10-05",
+      releasedAt: new Date("2026-10-05T17:30:20Z"),
       changelog: "Fixed the border.\nAdded sound.",
       files: ["README.TXT", "mygame.dot", "MyCore.CORE/core.bit"],
       dotMoves: [{ file: "mygame.dot", to: "C:/dot/mygame" }],
@@ -91,6 +91,7 @@ describe("noticeMail", () => {
     expect(mail.subject).toBe("SPUN: New release: My Game (abc123)");
     const lines = mail.text.split("\n");
     expect(lines[0]).toBe("New release: My Game (abc123), version 1.2, release 3, by Owner.");
+    expect(lines).toContain("Release date: 2026-10-05 17:30 UTC");
     for (const line of [
       "  Fixed the border.",
       "  Added sound.",

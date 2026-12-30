@@ -104,6 +104,11 @@ class Writer {
     this.field(tag, Buffer.from(value, "ascii"));
   }
 
+  // The day alone: released clients have an 11-byte buffer for a date.
+  day(tag: number, value: string): void {
+    this.text(tag, value.slice(0, 10));
+  }
+
   group(tag: number, fill: (inner: Writer) => void): void {
     const inner = new Writer();
     fill(inner);
@@ -151,7 +156,7 @@ export function encodeFind(page: FindPage): Uint8Array {
       entry.u16(Tag.serial, app.latest.serial);
       entry.text(Tag.version, app.latest.version);
       entry.u32(Tag.downloads, app.downloads);
-      entry.text(Tag.date, app.latest.date);
+      entry.day(Tag.date, app.latest.date);
     });
   }
   return out.reply();
@@ -211,7 +216,7 @@ export function encodeInfo(page: InfoPage): Uint8Array {
     out.group(Tag.release, (entry) => {
       entry.u16(Tag.serial, release.serial);
       entry.text(Tag.version, release.version);
-      entry.text(Tag.date, release.date);
+      entry.day(Tag.date, release.date);
     });
   }
   return out.reply();
@@ -221,7 +226,7 @@ export function encodeChangelog(release: Changelog): Uint8Array {
   const out = new Writer();
   out.u16(Tag.serial, release.serial);
   out.text(Tag.version, release.version);
-  out.text(Tag.date, release.date);
+  out.day(Tag.date, release.date);
   if (release.changelog !== null) {
     out.text(Tag.changelog, release.changelog);
   }

@@ -11,6 +11,8 @@
 - Publishers can give an app tags. Search finds them, also several at once:
   `#2 #rts`. Tags are also in the API and MCP.
 - Categories can have sub-categories.
+- A release date has a time and can be in the future. The release, or a new
+  app, comes out at that moment.
 - A link to an app shows its screenshot and title on other sites.
 - The text of the featured app goes around its screenshot.
 - The SPUN theme has two modes, Smooth and Crunchy. Crunchy has the pixel

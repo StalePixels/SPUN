@@ -10,7 +10,6 @@ import {
   releaseFile,
   skipBrowserChecks,
   test,
-  waitForHydration,
   todayUtc,
   uploadRelease,
 } from "../support/pages";
@@ -27,10 +26,6 @@ test.beforeEach(() => {
 test.afterEach(() => {
   files.remove();
 });
-
-function daysFromToday(days: number): string {
-  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-}
 
 // The server answered with this error code, the page stays, and no release exists.
 async function expectRefused(page: Page, appId: string, code: string) {
@@ -65,24 +60,16 @@ test("a valid zip becomes Release 1, on disk and in the database", async ({ page
   expect(await releaseRow(id, 1)).toMatchObject({ version: "1.0-beta", release_date: todayUtc(), deleted_at: null });
 });
 
-test("a historic release keeps its past date; the date is off until ticked", async ({ page, apps }) => {
+test("a release keeps the past date it is given", async ({ page, apps }) => {
   const id = await apps.create("Historic");
-  const date = page.getByTestId("upload-date");
-  await expect(date).toBeDisabled();
-  await waitForHydration(page.getByTestId("upload-historic"));
-  await page.getByTestId("upload-historic").check();
-  await expect(date).toBeEnabled();
-  await page.getByTestId("upload-historic").uncheck();
-  await expect(date).toBeDisabled();
-
   await uploadRelease(page, {
     version: "0.9",
-    historicDate: "2020-05-17",
+    releaseDate: "1984-05-17T12:00",
     file: files.write("old.zip", makeZip(sampleEntries())),
   });
   await expect(page).toHaveURL(new RegExp(`/publish/apps/${id}/releases/1$`));
-  await expect(page.getByTestId("release-date")).toHaveText(formatDay("2020-05-17"));
-  expect((await releaseRow(id, 1))?.release_date).toBe("2020-05-17");
+  await expect(page.getByTestId("release-date")).toHaveText(formatDay("1984-05-17"));
+  expect((await releaseRow(id, 1))?.release_date).toBe("1984-05-17");
 });
 
 test("a version with a space: the browser blocks it, and so does the server", async ({ page, apps }) => {
@@ -105,16 +92,6 @@ test("no file chosen: the browser blocks it, and so does the server", async ({ p
   await skipBrowserChecks(page);
   await page.getByTestId("upload-submit").click();
   await expectRefused(page, id, "file.missing");
-});
-
-test("a historic date in the future is refused", async ({ page, apps }) => {
-  const id = await apps.create("Future");
-  await uploadRelease(page, {
-    version: "1.0",
-    historicDate: daysFromToday(2),
-    file: files.write("game.zip", makeZip(sampleEntries())),
-  });
-  await expectRefused(page, id, "releaseDate.future");
 });
 
 test("a file that is not a zip is refused", async ({ page, apps }) => {

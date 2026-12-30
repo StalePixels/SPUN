@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionForm } from "../../../../../ActionForm";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
@@ -10,25 +10,34 @@ import type { FormState } from "../../../../../actions";
 import { ChangelogField } from "../../../../../ChangelogField";
 import { Field, FieldRow, RequiredNote } from "../../../../../Field";
 import { FormError } from "../../../../../FormError";
+import { LocalTimeInput } from "../../../../../LocalTimeInput";
 import { saveAdminRelease } from "../../../../actions";
 
+// A save with no date stores the time of the save. The field then takes that stored time, so
+// the next save does not move it.
 export function ReleaseForm({
   appId,
   serial,
   version,
-  releaseDate,
+  releasedAt,
   changelog,
 }: {
   appId: string;
   serial: number;
   version: string;
-  releaseDate: string;
+  releasedAt: string;
   changelog: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     saveAdminRelease.bind(null, appId, serial),
     {},
   );
+  const [utc, setUtc] = useState(releasedAt);
+  const [stored, setStored] = useState(releasedAt);
+  if (stored !== releasedAt) {
+    setStored(releasedAt);
+    setUtc(releasedAt);
+  }
   return (
     <ActionForm action={formAction} state={state}>
       <FormError problem={state.error} />
@@ -43,15 +52,8 @@ export function ReleaseForm({
           defaultValue={version}
         />
       </Field>
-      <Field controlId="releaseDate" label="Original release date" required>
-        <Form.Control
-          data-testid="release-edit-date"
-          type="date"
-          name="releaseDate"
-          required
-          defaultValue={releaseDate}
-          className="w-auto"
-        />
+      <Field controlId="releaseDate" label="Release date" help="In your time zone. Empty means now.">
+        <LocalTimeInput name="releaseDate" utc={utc} onChange={setUtc} testId="release-edit-date" />
       </Field>
       <ChangelogField testId="release-edit-changelog" defaultValue={changelog} />
       <FieldRow>

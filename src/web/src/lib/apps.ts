@@ -21,6 +21,7 @@ import {
   checkTitle,
   checkVisibility,
   isoDay,
+  releaseTimes,
   suggestInstallDir,
   type Visibility,
 } from "./rules";
@@ -160,6 +161,7 @@ export type OwnRelease = {
   serial: number;
   version: string;
   releaseDate: string;
+  releasedAt: string;
   deletedDay: string | null;
 };
 
@@ -333,7 +335,7 @@ export async function ownAppView(userId: string, appId: AppId): Promise<OwnAppVi
     releases: rows.map((row) => ({
       serial: row.serial,
       version: row.version,
-      releaseDate: row.releaseDate,
+      ...releaseTimes(row.releaseDate),
       deletedDay: row.deletedAt ? isoDay(row.deletedAt) : null,
     })),
     screenshots: await appScreenshots(appId),

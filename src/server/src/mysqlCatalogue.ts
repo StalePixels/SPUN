@@ -1,4 +1,4 @@
-import mysql, { type RowDataPacket } from "mysql2/promise";
+import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import {
   dependsList,
   FEATURED,
@@ -13,8 +13,13 @@ import {
   type Screenshot,
 } from "./catalogue.js";
 
+// The CMS has the same rule (src/web/src/lib/released.ts). release_date is UTC.
+const isOut = (table: string): string => `${table}.deleted_at IS NULL AND ${table}.release_date <= UTC_TIMESTAMP()`;
+
 const PUBLIC = `a.deleted_at IS NULL
-  AND EXISTS (SELECT 1 FROM releases WHERE app_id = a.id AND deleted_at IS NULL)`;
+  AND EXISTS (SELECT 1 FROM releases o WHERE o.app_id = a.id AND ${isOut("o")})`;
+
+const LATEST = `(SELECT MAX(o.serial) FROM releases o WHERE o.app_id = a.id AND ${isOut("o")})`;
 
 // Lists and SPFIND show listed apps only; SPINFO and downloads work in every visibility.
 const LISTED = `${PUBLIC}
@@ -23,8 +28,7 @@ const LISTED = `${PUBLIC}
 const FOUND = `SELECT a.id, u.username, a.title, r.serial, r.version, r.release_date AS date, a.downloads
   FROM apps a
   JOIN users u ON u.id = a.user_id
-  JOIN releases r ON r.app_id = a.id AND r.serial = (
-    SELECT MAX(serial) FROM releases WHERE app_id = a.id AND deleted_at IS NULL)`;
+  JOIN releases r ON r.app_id = a.id AND r.serial = ${LATEST}`;
 
 const IN_CATEGORY = `AND EXISTS (
   SELECT 1 FROM app_categories ac
@@ -53,8 +57,11 @@ const foundApp = (row: RowDataPacket): FoundApp => ({
 });
 
 export function mysqlCatalogue(uri: string): Catalogue {
-  const pool = mysql.createPool({ uri, dateStrings: true });
+  return poolCatalogue(mysql.createPool({ uri, dateStrings: true }));
+}
 
+// The pool must give dates as strings.
+export function poolCatalogue(pool: Pick<Pool, "query" | "getConnection">): Catalogue {
   return {
     async resolve(name: AppName) {
       if (name === FEATURED) {
@@ -153,9 +160,9 @@ export function mysqlCatalogue(uri: string): Catalogue {
     async app(id) {
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT u.username, a.title, a.description, a.tags, a.downloads, a.install_dir, a.min_core,
-           (SELECT depends_count FROM releases
-            WHERE app_id = a.id AND deleted_at IS NULL
-            ORDER BY serial DESC LIMIT 1) AS depends_count
+           (SELECT r.depends_count FROM releases r
+            WHERE r.app_id = a.id AND ${isOut("r")}
+            ORDER BY r.serial DESC LIMIT 1) AS depends_count
          FROM apps a
          JOIN users u ON u.id = a.user_id
          WHERE a.id = ? AND ${PUBLIC}`,
@@ -194,14 +201,14 @@ export function mysqlCatalogue(uri: string): Catalogue {
 
     async releases(id, offset, limit) {
       const [[count]] = await pool.query<RowDataPacket[]>(
-        "SELECT COUNT(*) AS total FROM releases WHERE app_id = ? AND deleted_at IS NULL",
+        `SELECT COUNT(*) AS total FROM releases r WHERE r.app_id = ? AND ${isOut("r")}`,
         [id],
       );
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT serial, version, release_date AS date
-         FROM releases
-         WHERE app_id = ? AND deleted_at IS NULL
-         ORDER BY serial DESC
+        `SELECT r.serial, r.version, r.release_date AS date
+         FROM releases r
+         WHERE r.app_id = ? AND ${isOut("r")}
+         ORDER BY r.serial DESC
          LIMIT ? OFFSET ?`,
         [id, limit, offset],
       );
@@ -210,9 +217,9 @@ export function mysqlCatalogue(uri: string): Catalogue {
 
     async changelog(id, serial) {
       const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT serial, version, release_date AS date, changelog
-         FROM releases
-         WHERE app_id = ? AND serial = ? AND deleted_at IS NULL`,
+        `SELECT r.serial, r.version, r.release_date AS date, r.changelog
+         FROM releases r
+         WHERE r.app_id = ? AND r.serial = ? AND ${isOut("r")}`,
         [id, serial],
       );
       return rows.length === 0 ? null : (rows[0] as Changelog);
@@ -223,7 +230,7 @@ export function mysqlCatalogue(uri: string): Catalogue {
         `SELECT r.depends
          FROM releases r
          JOIN apps a ON a.id = r.app_id
-         WHERE r.app_id = ? AND r.serial = ? AND r.deleted_at IS NULL AND a.deleted_at IS NULL`,
+         WHERE r.app_id = ? AND r.serial = ? AND ${isOut("r")} AND a.deleted_at IS NULL`,
         [id, serial],
       );
       return rows.length === 0 ? null : dependsList(rows[0].depends as string);
@@ -289,8 +296,7 @@ export function mysqlCatalogue(uri: string): Catalogue {
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT a.id, r.depends
          FROM apps a
-         JOIN releases r ON r.app_id = a.id AND r.serial = (
-           SELECT MAX(serial) FROM releases WHERE app_id = a.id AND deleted_at IS NULL)
+         JOIN releases r ON r.app_id = a.id AND r.serial = ${LATEST}
          WHERE a.id IN (?) AND a.deleted_at IS NULL`,
         [ids],
       );

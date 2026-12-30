@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, max } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, max } from "drizzle-orm";
 import { appDepends, apps, coreOverrides, dotOverrides, releases, reservedNames, users } from "@/db/schema";
 import { ownedApp, type AppBinStore, type AppId } from "./apps";
 import { db } from "./db";
@@ -8,6 +8,7 @@ import { checkDotMoves, dotMoves, type DotMove } from "./dotcommands";
 import { installDirEmpty } from "./installdir";
 import type { Problem } from "./problems";
 import type { NameLists } from "./reservednames";
+import { utcNow } from "./released";
 import {
   checkChangelog,
   checkReleaseDate,
@@ -15,6 +16,7 @@ import {
   checkVersionUnused,
   isoDay,
   releaseFileName,
+  releaseTimes,
   SERIAL_MAX,
 } from "./rules";
 import { binScreenshots, unbinScreenshots } from "./screenshots";
@@ -29,7 +31,8 @@ import { checkZip } from "./zip";
 
 export type Upload = {
   version: string;
-  day: string;
+  // null: now.
+  releasedAt: Date | null;
   changelog: string | null;
   data: Buffer;
   files: string[];
@@ -44,6 +47,7 @@ export type OwnReleaseView = {
   serial: number;
   version: string;
   releaseDate: string;
+  releasedAt: string;
   changelog: string | null;
   deletedDay: string | null;
   path: string;
@@ -69,7 +73,7 @@ export async function checkUpload(
   if (versionError) {
     return { ok: false, error: versionError };
   }
-  const date = checkReleaseDate(releaseDate, new Date());
+  const date = checkReleaseDate(releaseDate);
   if (!date.ok) {
     return { ok: false, error: date.error };
   }
@@ -104,7 +108,7 @@ export async function checkUpload(
     ok: true,
     upload: {
       version,
-      day: date.day,
+      releasedAt: date.releasedAt,
       changelog: log.changelog,
       data: file.data,
       files: zip.entries,
@@ -185,7 +189,8 @@ export async function uploadOwnRelease(
   return { serial: result.serial, dotMoves: checked.upload.dotMoves, coreMoves: checked.upload.coreMoves };
 }
 
-// A new release from the zip of the latest live release, with today's date. It is checked as an upload is.
+// A new release from the zip of the latest live release, dated now, so
+// addRelease refuses it while a release waits. It is checked as an upload is.
 export async function republishOwnRelease(
   userId: string,
   appId: AppId,
@@ -237,7 +242,7 @@ export function notifyRelease(actorId: string, appId: AppId, serial: number, upl
     appId,
     serial,
     version: upload.version,
-    releaseDate: upload.day,
+    releasedAt: upload.releasedAt ?? new Date(),
     changelog: upload.changelog,
     files: upload.files,
     dotMoves: upload.dotMoves,
@@ -291,6 +296,23 @@ export async function addRelease(
     if (taken) {
       return { error: taken };
     }
+    // SPUN offers the highest serial that is out, so a release that waits would never be offered after this one.
+    const [waiting] = await tx
+      .select({ version: releases.version })
+      .from(releases)
+      .where(
+        and(
+          eq(releases.appId, appId),
+          isNull(releases.deletedAt),
+          gt(releases.releaseDate, utcNow),
+          upload.releasedAt === null ? undefined : gt(releases.releaseDate, upload.releasedAt),
+        ),
+      )
+      .orderBy(desc(releases.releaseDate))
+      .limit(1);
+    if (waiting) {
+      return { error: { code: "release.waiting", names: [waiting.version] } };
+    }
     const [last] = await tx
       .select({ serial: max(releases.serial) })
       .from(releases)
@@ -311,7 +333,7 @@ export async function addRelease(
         appId,
         serial,
         version: upload.version,
-        releaseDate: upload.day,
+        releaseDate: upload.releasedAt ?? utcNow,
         changelog: upload.changelog,
         depends: depends.map((row) => row.id).join(" "),
         dependsCount: depends.length,
@@ -405,7 +427,7 @@ export async function ownReleaseView(
       appTitle: app.title,
       serial,
       version: release.version,
-      releaseDate: release.releaseDate,
+      ...releaseTimes(release.releaseDate),
       changelog: release.changelog,
       deletedDay: release.deletedAt ? isoDay(release.deletedAt) : null,
       path: `/${user.username}/${releaseFileName(appId, serial)}`,

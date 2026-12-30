@@ -454,7 +454,7 @@ export async function saveAdminRelease(
   if (versionError) {
     return { error: versionError };
   }
-  const date = checkReleaseDate(text(formData, "releaseDate"), new Date());
+  const date = checkReleaseDate(text(formData, "releaseDate"));
   if (!date.ok) {
     return { error: date.error };
   }
@@ -464,7 +464,7 @@ export async function saveAdminRelease(
   }
   const result = await adminUpdateRelease(appId, serial, {
     version,
-    releaseDate: date.day,
+    releasedAt: date.releasedAt,
     changelog: log.changelog,
   });
   if (result.error) {

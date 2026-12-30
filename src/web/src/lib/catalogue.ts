@@ -7,7 +7,8 @@ import { parseAppId, type AppId } from "./apps";
 import { appCategoryList, appCategoryMap, liveCategories, liveCategory, type Category, type LiveCategory } from "./categories";
 import { db } from "./db";
 import { liveFeature } from "./featured";
-import { CATALOGUE_PAGE_SIZE, FEATURED, searchTerms, type Visibility } from "./rules";
+import { isOut } from "./released";
+import { CATALOGUE_PAGE_SIZE, FEATURED, isoDay, releaseTimes, searchTerms, type Visibility } from "./rules";
 import { appScreenshots, mainScreenshots, type Screenshot } from "./screenshots";
 
 export type CatalogueRow = {
@@ -16,6 +17,7 @@ export type CatalogueRow = {
   username: string | null;
   version: string;
   releaseDate: string;
+  releasedAt: string;
   downloads: number;
   categories: Category[];
   screenshot: Screenshot | null;
@@ -33,7 +35,7 @@ export type PublicApp = {
 export type PublicRelease = { serial: number; version: string; releaseDate: string; changelog: string | null };
 
 // The rule SPUNServer uses (src/server/src/mysqlCatalogue.ts): not deleted, and
-// at least one live release.
+// at least one release that is out.
 export function isPublic() {
   const live = alias(releases, "live");
   return and(
@@ -42,7 +44,7 @@ export function isPublic() {
       db()
         .select({ one: sql`1` })
         .from(live)
-        .where(and(eq(live.appId, apps.id), isNull(live.deletedAt))),
+        .where(and(eq(live.appId, apps.id), isOut(live))),
     ),
   );
 }
@@ -52,7 +54,7 @@ function latestSerial() {
   return sql`(${db()
     .select({ serial: max(latest.serial) })
     .from(latest)
-    .where(and(eq(latest.appId, apps.id), isNull(latest.deletedAt)))})`;
+    .where(and(eq(latest.appId, apps.id), isOut(latest)))})`;
 }
 
 // The category itself or one of its live sub-categories.
@@ -132,12 +134,15 @@ export function matches(query: string) {
   );
 }
 
-async function withDetails(rows: Omit<CatalogueRow, "categories" | "screenshot">[]): Promise<CatalogueRow[]> {
+type PlainRow = Omit<CatalogueRow, "releaseDate" | "releasedAt" | "categories" | "screenshot"> & { releaseDate: Date };
+
+async function withDetails(rows: PlainRow[]): Promise<CatalogueRow[]> {
   const ids = rows.map((row) => row.id);
   const categories = await appCategoryMap(ids);
   const screenshots = await mainScreenshots(ids);
   return rows.map((row) => ({
     ...row,
+    ...releaseTimes(row.releaseDate),
     categories: categories.get(row.id) ?? [],
     screenshot: screenshots.get(row.id) ?? null,
   }));
@@ -249,9 +254,9 @@ export async function publicAppIdByAlias(name: string): Promise<AppId | null> {
   return row?.id ?? null;
 }
 
-// Latest first.
+// The releases that are out, latest first.
 export async function liveReleases(id: AppId): Promise<PublicRelease[]> {
-  return db()
+  const rows = await db()
     .select({
       serial: releases.serial,
       version: releases.version,
@@ -259,8 +264,9 @@ export async function liveReleases(id: AppId): Promise<PublicRelease[]> {
       changelog: releases.changelog,
     })
     .from(releases)
-    .where(and(eq(releases.appId, id), isNull(releases.deletedAt)))
+    .where(and(eq(releases.appId, id), isOut(releases)))
     .orderBy(desc(releases.serial));
+  return rows.map((row) => ({ ...row, releaseDate: isoDay(row.releaseDate) }));
 }
 
 export type CatalogueView = {

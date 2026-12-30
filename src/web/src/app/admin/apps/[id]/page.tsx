@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { adminListReleases } from "@/lib/admin";
 import { uploadLimit } from "@/lib/limits";
-import { formatDay, isoDay } from "@/lib/rules";
+import { databaseUtcNow } from "@/lib/released";
+import { formatDay, isoDay, releaseTimes } from "@/lib/rules";
 import { UploadForm } from "../../../publish/apps/[id]/UploadForm";
+import { ReleaseDate } from "../../../ReleaseDate";
 import { uploadAdminRelease } from "../../actions";
 import { AdminAppTabs, loadAdminApp } from "./AdminAppTabs";
 import { Revalidate } from "./Revalidate";
@@ -10,6 +12,7 @@ import { Revalidate } from "./Revalidate";
 export default async function AdminAppPage({ params }: { params: Promise<{ id: string }> }) {
   const app = await loadAdminApp(params);
   const rows = await adminListReleases(app.id);
+  const now = await databaseUtcNow();
   return (
     <>
       <AdminAppTabs app={app} active="releases" />
@@ -37,9 +40,11 @@ export default async function AdminAppPage({ params }: { params: Promise<{ id: s
                   <span className="text-body-secondary ms-2">Version {release.version}</span>
                 </span>
                 <span className="text-body-secondary">
-                  {release.deletedAt
-                    ? `Deleted ${formatDay(isoDay(release.deletedAt))}`
-                    : formatDay(release.releaseDate)}
+                  {release.deletedAt ? (
+                    `Deleted ${formatDay(isoDay(release.deletedAt))}`
+                  ) : (
+                    <ReleaseDate {...releaseTimes(release.releaseDate)} now={now} />
+                  )}
                 </span>
               </Link>
             ))}

@@ -29,6 +29,7 @@ import {
   expect,
   releaseFile,
   removeBinFiles,
+  todayUtc,
   uniqueTitle,
   uploadRelease,
   waitForHydration,
@@ -479,10 +480,23 @@ test("release edit: a version the app has is refused; delete and restore move th
   expect((await releaseRow(id, 2))?.version).toBe("1.1");
 
   await page.getByTestId("release-edit-version").fill("1.2");
-  await page.getByTestId("release-edit-date").fill("2001-02-03");
+  await page.getByTestId("release-edit-date").fill("2001-02-03T12:00");
   await clickHydrated(page.getByTestId("release-edit-submit"));
   await expect(page.getByTestId("form-saved")).toBeVisible();
   expect(await releaseRow(id, 2)).toMatchObject({ version: "1.2", release_date: "2001-02-03" });
+
+  // A future date takes the release back, and an empty date puts it out now.
+  await expect(page.getByTestId("release-scheduled")).toHaveCount(0);
+  await page.getByTestId("release-edit-date").fill("2090-02-03T12:00");
+  await clickHydrated(page.getByTestId("release-edit-submit"));
+  await expect(page.getByTestId("release-scheduled")).toBeVisible();
+  expect(await spun(`SPINFO ${id}`)).toMatchObject({ error: null, total: 1 });
+  await page.getByTestId("release-edit-date").fill("");
+  await clickHydrated(page.getByTestId("release-edit-submit"));
+  await expect(page.getByTestId("release-scheduled")).toHaveCount(0);
+  await expect(page.getByTestId("release-edit-date")).not.toHaveValue("");
+  expect((await releaseRow(id, 2))?.release_date).toBe(todayUtc());
+  expect(await spun(`SPINFO ${id}`)).toMatchObject({ error: null, total: 2 });
 
   const zip = releaseFile(owner.username, id, 2);
   await clickHydrated(page.getByTestId("delete-release"));

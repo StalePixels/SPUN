@@ -14,6 +14,7 @@ import { downloadsByApp, downloadsByVersion, type DownloadView } from "./downloa
 import { isLive, liveFeature, renderArticle } from "./featured";
 import type { Problem } from "./problems";
 import { appSnapshot, notify, releaseSnapshot } from "./notify";
+import { utcNow } from "./released";
 import { addRelease, appBinStore, notifyRelease, notifyReleaseEdit, reservedNameTable, type Upload } from "./releases";
 import { checkOverrideName, checkReservedName, type NameKind, type NameLists } from "./reservednames";
 import { revalidateApp, type AppRevalidation } from "./revalidate";
@@ -608,7 +609,7 @@ export async function adminClearScreenshot(appId: AppId, slot: number): Promise<
 export async function adminUpdateRelease(
   appId: AppId,
   serial: number,
-  changes: { version: string; releaseDate: string; changelog: string | null },
+  changes: { version: string; releasedAt: Date | null; changelog: string | null },
 ): Promise<{ error?: Problem }> {
   const admin = await requireAdmin();
   if (!(await adminGetRelease(appId, serial))) {
@@ -626,7 +627,7 @@ export async function adminUpdateRelease(
   try {
     await db()
       .update(releases)
-      .set(changes)
+      .set({ version: changes.version, releaseDate: changes.releasedAt ?? utcNow, changelog: changes.changelog })
       .where(and(eq(releases.appId, appId), eq(releases.serial, serial)));
   } catch (err) {
     if (isDuplicateEntry(err)) {
@@ -751,7 +752,7 @@ function appPublic() {
   return sql`${isPublic()}`.mapWith((value) => Number(value) === 1);
 }
 
-// Unlike the catalogue, it also finds apps with no live release; never deleted ones.
+// Unlike the catalogue, it also finds apps with no release that is out; never deleted ones.
 export async function adminSearchApps(query: string) {
   await requireAdmin();
   return db()

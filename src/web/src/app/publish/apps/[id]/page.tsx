@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { uploadLimit } from "@/lib/limits";
+import { databaseUtcNow } from "@/lib/released";
 import { formatDay } from "@/lib/rules";
+import { ReleaseDate } from "../../../ReleaseDate";
 import { AppTabs, loadOwnApp } from "./AppTabs";
 import { RepublishForm } from "./RepublishForm";
 import { UploadForm } from "./UploadForm";
 
 export default async function AppPage({ params }: { params: Promise<{ id: string }> }) {
   const { user, app } = await loadOwnApp(params);
+  const now = await databaseUtcNow();
   const latest = app.releases.find((release) => !release.deletedDay);
   return (
     <>
@@ -35,9 +38,7 @@ export default async function AppPage({ params }: { params: Promise<{ id: string
                   <span className="text-body-secondary ms-2">Version {release.version}</span>
                 </span>
                 <span className="text-body-secondary">
-                  {release.deletedDay
-                    ? `Deleted ${formatDay(release.deletedDay)}`
-                    : formatDay(release.releaseDate)}
+                  {release.deletedDay ? `Deleted ${formatDay(release.deletedDay)}` : <ReleaseDate {...release} now={now} />}
                 </span>
               </Link>
             ))}

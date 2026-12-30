@@ -2,7 +2,7 @@ import Link from "next/link";
 import { adminListFeatures, requireAdmin } from "@/lib/admin";
 import { Breadcrumbs } from "../../Breadcrumbs";
 import { AppState, FeatureStateBadge, featureState } from "./Badges";
-import { LocalTime } from "./LocalTime";
+import { LocalTime } from "../../LocalTime";
 
 export default async function AdminFeaturedPage() {
   await requireAdmin();

@@ -7,6 +7,7 @@ import {
   insertDotOverride,
   insertUser,
   releaseRow,
+  releaseTime,
   removeApps,
   removeTestUser,
   setUserUploadLimit,
@@ -64,6 +65,7 @@ test("upload, read, edit the changelog of and delete a release through the API",
         serial: 1,
         version: "1.0",
         releaseDate: todayUtc(),
+        releasedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
         changelog: "First.",
         deletedDay: null,
         path: `/${client.username}/${id}-0001.zip`,
@@ -78,9 +80,19 @@ test("upload, read, edit the changelog of and delete a release through the API",
     expect(historic).toEqual({ status: 201, body: { serial: 2, dotMoves: [], coreMoves: [] } });
     expect((await releaseRow(id, 2))?.release_date).toBe("2020-05-17");
 
+    const future = await upload(page, key, id, { version: "2.0", releaseDate: "2090-05-17T18:30:15Z" }, makeZip(sampleEntries()));
+    expect(future).toEqual({ status: 201, body: { serial: 3, dotMoves: [], coreMoves: [] } });
+    expect(await releaseTime(id, 3)).toBe("2090-05-17 18:30:15");
+    const view = await signedJson(page.request, key, "GET", `/api/apps/${id}`);
+    const times = (view.body.releases as Record<string, unknown>[]).map(({ serial, releaseDate, releasedAt }) => ({ serial, releaseDate, releasedAt }));
+    expect(times.slice(0, 2)).toEqual([
+      { serial: 3, releaseDate: "2090-05-17", releasedAt: "2090-05-17T18:30:15Z" },
+      { serial: 2, releaseDate: "2020-05-17", releasedAt: "2020-05-17T00:00:00Z" },
+    ]);
+
     const taken = await upload(page, key, id, { version: "1.0" }, makeZip(sampleEntries()));
     expect(taken).toEqual({ status: 400, body: { error: { code: "version.taken" } } });
-    expect(await releaseRow(id, 3)).toBeUndefined();
+    expect(await releaseRow(id, 4)).toBeUndefined();
 
     const changelog = `/api/apps/${id}/releases/1/changelog`;
     expect(await signedJson(page.request, key, "PUT", changelog, { changelog: "Fixed.\nMore." })).toEqual({

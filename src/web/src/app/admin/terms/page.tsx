@@ -2,7 +2,7 @@ import Link from "next/link";
 import { adminListTerms, requireAdmin } from "@/lib/admin";
 import { termsState } from "@/lib/rules";
 import { Breadcrumbs } from "../../Breadcrumbs";
-import { LocalTime } from "../featured/LocalTime";
+import { LocalTime } from "../../LocalTime";
 import { TermsStateBadge } from "./Badges";
 
 export default async function AdminTermsPage() {

@@ -56,6 +56,8 @@ import {
   checkVersion,
   checkVersionUnused,
   formatDay,
+  isoTime,
+  releaseTimes,
   isValidSlug,
   parseFeatureId,
   parsePage,
@@ -113,47 +115,68 @@ describe("file name from serial", () => {
 });
 
 describe("release date", () => {
-  const upload = new Date("2026-09-26T12:00:00Z");
-
-  it("defaults to the upload date", () => {
-    expect(checkReleaseDate("", upload)).toEqual({ ok: true, day: "2026-09-26" });
+  it("is now when it is empty", () => {
+    expect(checkReleaseDate("")).toEqual({ ok: true, releasedAt: null });
   });
 
-  it("accepts the upload date and earlier dates", () => {
-    expect(checkReleaseDate("2026-09-26", upload).ok).toBe(true);
-    expect(checkReleaseDate("1985-01-01", upload).ok).toBe(true);
+  it("takes a day as its 00:00 UTC, and a UTC time to the second, in the past and the future", () => {
+    for (const [input, iso] of [
+      ["2026-09-26", "2026-09-26T00:00:00.000Z"],
+      ["1965-01-01", "1965-01-01T00:00:00.000Z"],
+      ["2999-12-31", "2999-12-31T00:00:00.000Z"],
+      ["2024-02-29", "2024-02-29T00:00:00.000Z"],
+      ["2026-09-26T18:30:15Z", "2026-09-26T18:30:15.000Z"],
+      ["2999-01-01T23:59:59Z", "2999-01-01T23:59:59.000Z"],
+    ]) {
+      expect(checkReleaseDate(input), input).toEqual({ ok: true, releasedAt: new Date(iso) });
+    }
   });
 
-  it("rejects a date after the upload date", () => {
-    expect(checkReleaseDate("2026-09-27", upload)).toEqual({
-      ok: false,
-      error: { code: "releaseDate.future" },
+  it("rejects a date or time that does not exist, and every other form", () => {
+    for (const input of [
+      "2026-02-30",
+      "2026-13-01",
+      "2026-02-30T10:00:00Z",
+      "2026-09-26T24:00:00Z",
+      "2026-09-26T10:60:00Z",
+      "26-09-01",
+      "2026-09-26T10:00Z",
+      "2026-09-26T10:00:00",
+      "2026-09-26T10:00:00.000Z",
+      "2026-09-26T10:00:00+01:00",
+      "2026-09-26 10:00:00",
+      "+010000-01-01T00:00:00Z",
+      " 2026-09-26",
+      "today",
+    ]) {
+      expect(checkReleaseDate(input), input).toEqual({ ok: false, error: { code: "releaseDate.invalid" } });
+    }
+  });
+
+  it("goes out as the UTC day, and as the time in the form the API takes", () => {
+    expect(releaseTimes(new Date("2026-09-26T23:30:15.678Z"))).toEqual({
+      releaseDate: "2026-09-26",
+      releasedAt: "2026-09-26T23:30:15Z",
     });
-  });
-
-  it("rejects a date that does not exist", () => {
-    expect(checkReleaseDate("2026-02-30", upload)).toEqual({
-      ok: false,
-      error: { code: "releaseDate.invalid" },
+    expect(checkReleaseDate(isoTime(new Date("2026-09-26T23:30:15Z")))).toEqual({
+      ok: true,
+      releasedAt: new Date("2026-09-26T23:30:15Z"),
     });
   });
 });
 
 describe("checkReleaseText", () => {
-  const now = new Date("2026-09-26T12:00:00Z");
-
   it("accepts a version with no date and no changelog, and a full set", () => {
-    expect(checkReleaseText("1.0", "", "", now)).toBeNull();
-    expect(checkReleaseText("1.0", "2026-09-26", "Fixes.\r\nMore.", now)).toBeNull();
+    expect(checkReleaseText("1.0", "", "")).toBeNull();
+    expect(checkReleaseText("1.0", "2999-09-26T10:00:00Z", "Fixes.\r\nMore.")).toBeNull();
   });
 
   it("checks the version, then the date, then the changelog", () => {
-    expect(checkReleaseText("", "2026-09-27", "\u00e9", now)).toMatchObject({ code: "version.length" });
-    expect(checkReleaseText("1 0", "", "", now)).toMatchObject({ code: "version.invalidCharacters" });
-    expect(checkReleaseText("1.0", "2026-09-27", "\u00e9", now)).toEqual({ code: "releaseDate.future" });
-    expect(checkReleaseText("1.0", "26-09-01", "", now)).toEqual({ code: "releaseDate.invalid" });
-    expect(checkReleaseText("1.0", "", "\u00e9", now)).toMatchObject({ code: "changelog.invalidCharacters" });
-    expect(checkReleaseText("1.0", "", "x".repeat(CHANGELOG_MAX + 1), now)).toMatchObject({ code: "changelog.length" });
+    expect(checkReleaseText("", "2026-02-30", "\u00e9")).toMatchObject({ code: "version.length" });
+    expect(checkReleaseText("1 0", "", "")).toMatchObject({ code: "version.invalidCharacters" });
+    expect(checkReleaseText("1.0", "2026-02-30", "\u00e9")).toEqual({ code: "releaseDate.invalid" });
+    expect(checkReleaseText("1.0", "", "\u00e9")).toMatchObject({ code: "changelog.invalidCharacters" });
+    expect(checkReleaseText("1.0", "", "x".repeat(CHANGELOG_MAX + 1))).toMatchObject({ code: "changelog.length" });
   });
 });
 

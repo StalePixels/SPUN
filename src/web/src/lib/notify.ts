@@ -9,6 +9,7 @@ import { db } from "./db";
 import { formatMinCore } from "./mincore";
 import {
   mailConfig,
+  mailTime,
   noticeEvent,
   noticeMail,
   type MailConfig,
@@ -152,5 +153,5 @@ export async function releaseSnapshot(appId: AppId, serial: number): Promise<Rec
     .select({ version: releases.version, releaseDate: releases.releaseDate, changelog: releases.changelog })
     .from(releases)
     .where(and(eq(releases.appId, appId), eq(releases.serial, serial)));
-  return { Version: row?.version ?? "", "Release date": row?.releaseDate ?? "", Changelog: row?.changelog ?? "" };
+  return { Version: row?.version ?? "", "Release date": row ? mailTime(row.releaseDate) : "", Changelog: row?.changelog ?? "" };
 }

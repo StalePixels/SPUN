@@ -23,6 +23,7 @@ export type AppId = string & { readonly __brand: "AppId" };
 export interface Latest {
   serial: number;
   version: string;
+  // UTC, "YYYY-MM-DD hh:mm:ss". The replies send only the day.
   date: string;
 }
 

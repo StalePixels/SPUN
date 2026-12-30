@@ -36,7 +36,7 @@ Each user may publish a limited number of apps. The limit is on your account pag
 - Visibility: listed, unlisted or secret. A listed app is in the catalogue lists and search, on the web and on the Next. An unlisted app is in neither, but you find it in the web search, and other publishers find it in the dependency picker. Use it for the parts of a large app: the main app is listed, and its parts are unlisted apps that it depends on. A secret app is in neither, and only you find it in the web search and the dependency picker. Other publishers can pick it only if they know its exact id or alias.
 - In every state, a direct link works: the app's page, downloads, `.spun get` with its id or alias, and installs as a dependency.
 
-The catalogue lists an app only when it has at least one release that is not deleted.
+The catalogue lists an app only when it has at least one release that is out: its release date has passed, and it is not deleted.
 
 ## Releases
 
@@ -45,18 +45,20 @@ A release is one zip file with a version. Open your app in `/publish` and use "U
 - Version: 1 to 16 characters from letters, digits and `_ . , # -`. No spaces. For example `1.1-beta`.
 - Zip file: up to 4 MB, or up to your own limit when an admin has set one for your account. The form shows your limit. The files in the zip add up to at most 16 MB when unpacked.
 - Changelog: optional, up to 1024 characters of printable ASCII and line breaks.
-- Historic release: tick it if you upload an old version, and enter its original release date. Without it, the release date is the upload date. A release date cannot be in the future.
+- Release date: optional, a date and time in your own time zone. Leave it empty to release now. For an old version, enter its original date. With a date in the future, the release comes out at that moment.
 
 The site checks the zip on upload and refuses it if it breaks a rule. The error message names the file or the rule that failed. The guide at `/publish/docs` tells you how to make the zip: its layout, the macOS files to leave out, and dot commands. Log in to see it.
 
 What the site does with a release:
 
-- Each release gets a serial number, starting at 1. SPUN offers the release with the highest serial that is not deleted.
+- Each release gets a serial number, starting at 1. SPUN offers the release with the highest serial that is out.
+- Until its release date, a release shows only to you, in `/publish`, and to admins. If it is the first release of the app, the app is not public until then. If it is an update, everyone gets the release before it. The zip is in public storage from the upload, so someone who guesses its address can download it.
+- While a release waits for its date, a new release cannot come out before it. Give the new one the same date or a later one, or delete the one that waits. This includes "Republish".
 - A version can be used once per app, with letter case ignored. This includes the versions of deleted releases.
 - A release cannot be changed after the upload, except for its changelog. To fix a zip, upload a new release with a new version.
 - Deleting a release takes it out of the catalogue and out of the downloads. The site keeps the file, so an admin can restore the release. You cannot restore a release yourself; ask an admin.
 
-"Republish" makes a new release from the zip of the latest release that is not deleted. It asks for a new version and a changelog, and the release date is the day you republish. Use it to send out a change to the dependencies without a new zip.
+"Republish" makes a new release from the zip of the latest release that is not deleted. It asks for a new version and a changelog, and the release comes out at once. Use it to send out a change to the dependencies without a new zip.
 
 You can upload 20 files an hour, releases and screenshots together, or your own number when an admin has set one for your account. This includes uploads and republishes through the API.
 

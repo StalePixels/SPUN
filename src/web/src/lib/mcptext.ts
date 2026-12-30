@@ -93,7 +93,7 @@ export const MCP_FIELDS = {
   downloadsRange: `The number of days, up to today: ${STATS_RANGES.join(", ")}. Left out or any other value, it is ${DEFAULT_STATS_RANGE}.`,
   version: `The new release's version: 1 to ${VERSION_MAX} characters from A-Z, a-z, 0-9 and _ . , # -. It must differ from every earlier version of the app, deleted releases included; capitals do not count.`,
   changelog: `The changelog: up to ${CHANGELOG_MAX} characters of printable ASCII and line feeds. Left out or empty, there is none.`,
-  releaseDate: "The release date, YYYY-MM-DD, for a historic release. It cannot be after today. Left out or empty, it is the upload date.",
+  releaseDate: "The release date in UTC: YYYY-MM-DD, which is 00:00, or YYYY-MM-DDTHH:MM:SSZ. It can be in the past or the future. A release with a future date comes out at that time. Left out or empty, it is the time of the upload.",
 };
 
 const APP_FIELD_RULES = [
@@ -114,7 +114,7 @@ const CHANGELOG_RULES = `People read the changelog on the Next, an 8-bit machine
 const VERSION_RULES = `version is 1 to ${VERSION_MAX} characters (version.length) from A-Z, a-z, 0-9 and _ . , # - (version.invalidCharacters). It must differ from every earlier version of the app, deleted releases included, and capitals do not count: 1.0A and 1.0a are the same version (version.taken).`;
 
 const RELEASE_DATE_RULES =
-  "releaseDate is YYYY-MM-DD, for a historic release (releaseDate.invalid), and cannot be after today (releaseDate.future). Left out or empty, it is the upload date.";
+  "releaseDate is UTC: YYYY-MM-DD, which is 00:00, or YYYY-MM-DDTHH:MM:SSZ (releaseDate.invalid). It can be in the past or the future. A release with a future date comes out at that time, and until then only the user and the admins see it. Left out or empty, it is the time of the upload.";
 
 const TICKET_MINUTES = MCP_UPLOAD_TICKET_SECONDS / 60;
 
@@ -156,7 +156,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     "Gives one of the user's own apps.",
     "Input: id, the app id.",
     "Returns its id, title, description, tags (one text, each tag with its #, or empty), suggested install directory (installDir, null when there is none), minimum core version (minCore, as major.minor.sub, null when there is none), visibility (listed, unlisted or secret), category ids, dependencies (depends: the app ids that SPUN on the Next installs or updates first; set_depends changes them), all its releases, newest first, deleted ones too, and its screenshots.",
-    "Each release has serial, version, releaseDate (YYYY-MM-DD) and deletedDay, the day it was deleted or null. An app is public when it has a release that is not deleted.",
+    "Each release has serial, version, releaseDate (YYYY-MM-DD), releasedAt (the same date with its time, YYYY-MM-DDTHH:MM:SSZ, UTC) and deletedDay, the day it was deleted or null. A release is out when it is not deleted and its releasedAt has come. An app is public when it has a release that is out.",
     `Each screenshot has slot (1 to ${SCREENSHOT_SLOTS}; slot 1 is the main screenshot), width (256 or 320) and url, a path on the SPUN site.`,
     "installDir is where SPUN on the Next installs the app the first time. The user can change it on the Next, and it is not used after the first install.",
     "Error app.notFound: no such app, it is deleted, or it is another user's.",
@@ -164,7 +164,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
   getRelease: [
     "Gives one release of one of the user's own apps, deleted or not.",
     "Input: id, the app id, and serial, the release serial from get_app.",
-    "Returns appTitle, serial, version, releaseDate (YYYY-MM-DD), changelog, deletedDay (the day it was deleted, or null), path, files, dotMoves, coreMoves and depends.",
+    "Returns appTitle, serial, version, releaseDate (YYYY-MM-DD), releasedAt (the same date with its time, YYYY-MM-DDTHH:MM:SSZ, UTC), changelog, deletedDay (the day it was deleted, or null), path, files, dotMoves, coreMoves and depends.",
     "path is the zip's path on SPUNServer, the SPUN download server, not on the SPUN site. files lists the names in the zip; it is null for a deleted release, or when the zip cannot be read. depends lists the app's dependencies when the release was made; they never change after that.",
     "A file at the root of the zip whose name ends .dot, in any case, is a dot command. After SPUN on the Next installs or updates the app, it moves each one to C:/dot/ without the extension: wifi.dot goes to C:/dot/wifi. dotMoves lists each such move as { file, to }; it is empty when files is null.",
     "A folder at the root of the zip whose name ends .core, in any case, is a core. After SPUN on the Next installs or updates the app, it puts what is in that folder in /machines/ on the drive the app installs to, in a folder named without the extension: MyCore.core/core.bit goes to /machines/MyCore/core.bit. A file at the root with such a name is not a core. coreMoves lists each core as { folder, to }; to has no drive letter, as the drive is the one the app installs to. It is empty when files is null.",
@@ -187,10 +187,10 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
   listSaved: [
     "Lists the user's saved apps, newest save first: the apps the user saved, and the apps that .spun saved from the user's Next. Only public apps are listed; the user's own apps and other users' apps can both be saved.",
     "No input.",
-    "Each app has id, title, username (its publisher), version and releaseDate of its latest release, downloads (the download total), categories ({ id, slug, name }) and screenshot (the main screenshot, or null).",
+    "Each app has id, title, username (its publisher), version, releaseDate and releasedAt of its latest release that is out, downloads (the download total), categories ({ id, slug, name }) and screenshot (the main screenshot, or null).",
   ].join("\n\n"),
   createApp: [
-    "Makes a new app for the user, with no releases. An app is public only when it has a release that is not deleted.",
+    "Makes a new app for the user, with no releases. An app is public only when it has a release that is out: not deleted, and with a release date that has come.",
     "The order of the work: get the category ids with list_categories, check with list_apps that the app does not exist already, make the app here and keep the id it returns, then add a release with upload_release and screenshots with upload_screenshot.",
     "Input: title, description, installDir, minCore, categories, visibility and tags.",
     ...APP_FIELD_RULES,
@@ -219,13 +219,13 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     `Errors: depends.unknown (names lists the ids that are not apps on SPUN, or are deleted), depends.self, depends.tooMany (max gives the limit), and app.notFound.`,
   ].join("\n\n"),
   republishApp: [
-    "Makes a new release of one of the user's apps from the zip of its latest release that is not deleted, with the app's current dependencies. The release date is today. Use it after set_depends, to send new dependencies to the Next without a new zip.",
+    "Makes a new release of one of the user's apps from the zip of its latest release that is not deleted, with the app's current dependencies. A release that is not out yet counts too. The new release's date is now. Use it after set_depends, to send new dependencies to the Next without a new zip.",
     "Input: id, the app id, version, the new release's version, and changelog.",
     VERSION_RULES,
     CHANGELOG_RULES,
     "The zip is checked again as an upload is, so a zip that the rules now refuse is refused here too, with the file error code. It counts towards the user's upload limit for each hour, which releases and screenshots share across the SPUN site, the API and these tools.",
     'Returns { "serial": 2, "dotMoves": [], "coreMoves": [] }: the new release serial, each dot command that SPUN on the Next moves to C:/dot/ after install, as { file, to }, and each core folder that SPUN installs to /machines/, as { folder, to }. Tell the user about each move and each core.',
-    "Errors: version.length, version.invalidCharacters, version.taken, changelog.length, changelog.invalidCharacters, a file error code when the zip no longer passes the checks, app.releasesFull, upload.tooMany (max gives the limit and wait the seconds until uploads work again; tell the user, and do not try again before then), release.notFound (the app has no release that is not deleted) and app.notFound.",
+    "Errors: version.length, version.invalidCharacters, version.taken, release.waiting (a release with a later date waits, names gives its version: it must be deleted first), changelog.length, changelog.invalidCharacters, a file error code when the zip no longer passes the checks, app.releasesFull, upload.tooMany (max gives the limit and wait the seconds until uploads work again; tell the user, and do not try again before then), release.notFound (the app has no release that is not deleted) and app.notFound.",
   ].join("\n\n"),
   setChangelog: [
     "Changes the changelog of one release of one of the user's apps. An empty or missing changelog removes it.",
@@ -235,7 +235,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     "Errors: changelog.length, changelog.invalidCharacters, app.notFound, and release.notFound when the release does not exist or is deleted.",
   ].join("\n\n"),
   deleteRelease: [
-    "Deletes one release of one of the user's apps and takes its zip off the SPUN download server. It cannot be undone: its serial and version are never used again. When no release is left that is not deleted, the app is no longer public. Ask the user before you delete a release.",
+    "Deletes one release of one of the user's apps and takes its zip off the SPUN download server. It cannot be undone: its serial and version are never used again. When no release is left that is out, the app is no longer public. Ask the user before you delete a release.",
     "Input: id, the app id, and serial, the release serial from get_app.",
     "Returns {}.",
     "Errors: app.notFound, and release.notFound when the release does not exist or is already deleted.",
@@ -269,8 +269,8 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     `The zip: up to ${MAX_UPLOAD_TEXT}, or up to the user's own zip limit when an admin has set one (file.tooLarge, max gives the limit in bytes), and the Next must be able to unzip it (file.incompatible). Its files may add up to at most ${MAX_UNPACKED_TEXT} unpacked (file.unpackedTooLarge). Each name in it must be printable ASCII (space to }) without any of " * < > ? | ~, and no part of a name may end with a dot or a space (file.badNames). No entry may carry a second, Unicode name that differs from its own (file.twoNames). No macOS files: nothing in __MACOSX, no .DS_Store, no file whose name starts with ._ (file.macFiles). The files must be at the root of the zip, not all in one directory other than a .core folder (file.oneDirectory). For these errors, names lists what to fix.`,
     "A file at the root of the zip whose name ends .dot, in any case, is a dot command. After SPUN on the Next installs or updates the app, it moves each one to C:/dot/ without the extension: wifi.dot goes to C:/dot/wifi. Admins keep a list of reserved dot command names, such as ls and spun; such a name, in any case, is refused unless an admin has given the app an override for it (file.dotCommandTaken), and such a name may not end with a dot or a space (file.dotNameEnd).",
     "A folder at the root of the zip whose name ends .core, in any case, is a core. After SPUN on the Next installs or updates the app, it puts what is in that folder in /machines/ on the drive the app installs to, in a folder named without the extension: MyCore.core/core.bit goes to /machines/MyCore/core.bit. A file at the root with such a name is not a core. Admins keep a list of reserved core names, such as next; such a name, in any case, is refused unless an admin has given the app an override for it (file.coreNameTaken), and such a name may not end with a dot or a space (file.coreNameEnd). A zip that holds only dot commands and cores at its root is refused (file.installEmpty): SPUN moves all of them out, which leaves the app's own directory empty.",
-    'The URL answers as the API does: 201 and { "serial": 1, "dotMoves": [{ "file": "wifi.dot", "to": "C:/dot/wifi" }], "coreMoves": [{ "folder": "MyCore.core", "to": "/machines/MyCore" }] }, the new release serial, each dot command that SPUN on the Next moves to C:/dot/ after install, and each core folder that SPUN installs to /machines/ on the drive the app installs to. Tell the user about each move and each core. An error is a status from 400 up and { "error": { "code": ... } }: version.taken, file.missing, file.tooLarge, file.notZip and the file errors above, app.releasesFull, upload.tooMany (429; wait gives the seconds until uploads work again: tell the user, and do not try again before then), app.notFound, and upload.badTicket (404: the URL is unknown, used or expired, the user can no longer publish, or the user disconnected this client).',
-    "Errors of this tool: app.notFound (no such app, it is deleted, or it is another user's), version.length, version.invalidCharacters, releaseDate.invalid, releaseDate.future, changelog.length and changelog.invalidCharacters.",
+    'The URL answers as the API does: 201 and { "serial": 1, "dotMoves": [{ "file": "wifi.dot", "to": "C:/dot/wifi" }], "coreMoves": [{ "folder": "MyCore.core", "to": "/machines/MyCore" }] }, the new release serial, each dot command that SPUN on the Next moves to C:/dot/ after install, and each core folder that SPUN installs to /machines/ on the drive the app installs to. Tell the user about each move and each core. An error is a status from 400 up and { "error": { "code": ... } }: version.taken, release.waiting (a release with a later date waits, names gives its version: give this one the same date or a later one, or delete that one), file.missing, file.tooLarge, file.notZip and the file errors above, app.releasesFull, upload.tooMany (429; wait gives the seconds until uploads work again: tell the user, and do not try again before then), app.notFound, and upload.badTicket (404: the URL is unknown, used or expired, the user can no longer publish, or the user disconnected this client).',
+    "Errors of this tool: app.notFound (no such app, it is deleted, or it is another user's), version.length, version.invalidCharacters, releaseDate.invalid, changelog.length and changelog.invalidCharacters.",
   ].join("\n\n"),
   uploadScreenshot: [
     `Gives a one-time URL to upload a screenshot into one slot of one of the user's apps. Slots are 1 to ${SCREENSHOT_SLOTS}; slot 1 is the main screenshot. An upload replaces the screenshot that is in the slot. This tool does not take the file: send it to the URL as a multipart/form-data POST with one field, file, for example with the curl command it returns.`,

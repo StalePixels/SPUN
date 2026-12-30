@@ -83,14 +83,20 @@ export async function deleteAppInUi(page: Page, appId: string): Promise<void> {
   await page.waitForURL((url) => url.pathname === "/publish");
 }
 
-export type ReleaseInput = { version: string; file?: string; historicDate?: string; changelog?: string };
+// The value of a datetime-local field, in the time zone of this machine, which is the browser's too.
+export function localInput(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// releaseDate is YYYY-MM-DDTHH:MM in the browser's time zone.
+export type ReleaseInput = { version: string; file?: string; releaseDate?: string; changelog?: string };
 
 export async function fillUpload(page: Page, release: ReleaseInput): Promise<void> {
   await waitForHydration(uploadForm(page));
   await page.getByTestId("upload-version").fill(release.version);
-  if (release.historicDate !== undefined) {
-    await page.getByTestId("upload-historic").check();
-    await page.getByTestId("upload-date").fill(release.historicDate);
+  if (release.releaseDate !== undefined) {
+    await page.getByTestId("upload-date").fill(release.releaseDate);
   }
   if (release.changelog !== undefined) {
     await page.getByTestId("upload-changelog").fill(release.changelog);

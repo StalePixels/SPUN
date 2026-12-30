@@ -3,7 +3,7 @@ import { adminGetTerms, adminListTerms, requireAdmin } from "@/lib/admin";
 import { canChangeTerms, parseTermsId, termsState } from "@/lib/rules";
 import { Breadcrumbs } from "../../../Breadcrumbs";
 import { saveAdminTerms } from "../../actions";
-import { LocalTime } from "../../featured/LocalTime";
+import { LocalTime } from "../../../LocalTime";
 import { TermsStateBadge } from "../Badges";
 import { TermsForm } from "../TermsForm";
 import { DeleteTerms } from "./DeleteTerms";

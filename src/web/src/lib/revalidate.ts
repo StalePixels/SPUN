@@ -7,7 +7,7 @@ import { db } from "./db";
 import { formatMinCore } from "./mincore";
 import type { Problem } from "./problems";
 import { checkUpload, uploadNames } from "./releases";
-import { releaseFileName, uploadLimitBytes } from "./rules";
+import { isoTime, releaseFileName, uploadLimitBytes } from "./rules";
 import { readRelease, releasePath } from "./storage";
 
 export type ReleaseRevalidation = { serial: number; version: string; error: Problem | null };
@@ -43,7 +43,7 @@ export async function revalidateApp(appId: AppId): Promise<AppRevalidation | nul
     const data = await readRelease(releasePath(app.owner, appId, release.serial));
     const checked = await checkUpload(
       release.version,
-      release.releaseDate,
+      isoTime(release.releaseDate),
       release.changelog ?? "",
       data ? { name: releaseFileName(appId, release.serial), data } : null,
       names,

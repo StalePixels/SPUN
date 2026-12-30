@@ -47,6 +47,7 @@ export interface ReleaseRow {
   appId: string;
   serial: number;
   version: string;
+  // UTC, as the database column, or a day alone for its 00:00:00.
   releaseDate: string;
   // As the database column, "YYYY-MM-DD hh:mm:ss" in UTC. Unset: the value rows from before 0.9.3 have.
   createdAt?: string;
@@ -97,6 +98,9 @@ export interface Tables {
   downloads?: { id: string; serial: number }[];
 }
 
+// A time as a datetime column gives it.
+export const columnTime = (date: Date): string => date.toISOString().slice(0, 19).replace("T", " ");
+
 const slice = <T>(rows: T[], offset: number, limit: number): Slice<T> => ({
   total: rows.length,
   items: rows.slice(offset, offset + limit),
@@ -106,15 +110,18 @@ export function fakeCatalogue(tables: Tables): Catalogue {
   const username = (userId: string): string =>
     tables.users.find((user) => user.id === userId)?.username ?? "";
 
+  const releaseTime = (release: ReleaseRow): string => release.releaseDate.padEnd(19, " 00:00:00");
+
+  // As isOut in mysqlCatalogue.ts.
   const liveReleases = (appId: string): ReleaseRow[] =>
     tables.releases
-      .filter((release) => release.appId === appId && !release.deleted)
+      .filter((release) => release.appId === appId && !release.deleted && releaseTime(release) <= columnTime(new Date()))
       .sort((a, b) => b.serial - a.serial);
   // As ORDER BY r.release_date DESC, r.created_at DESC on each app's latest release.
   const newestFirst = (a: AppRow, b: AppRow): number => {
     const [ra, rb] = [liveReleases(a.id)[0], liveReleases(b.id)[0]];
     const created = (release: ReleaseRow): string => release.createdAt ?? "1970-01-01 00:00:01";
-    return rb.releaseDate.localeCompare(ra.releaseDate) || created(rb).localeCompare(created(ra));
+    return releaseTime(rb).localeCompare(releaseTime(ra)) || created(rb).localeCompare(created(ra));
   };
 
   const liveApp = (id: string): AppRow | undefined =>

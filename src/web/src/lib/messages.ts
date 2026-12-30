@@ -52,6 +52,8 @@ export function problemMessage(problem: Problem): string {
       return `A version cannot use: ${characters(problem.chars)}`;
     case "version.length":
       return `The version must be ${min} to ${max} characters.`;
+    case "release.waiting":
+      return `Version ${problem.names?.join(", ")} waits for its release date. Delete it first, or give this release the same date or a later one.`;
     case "version.taken":
       return "This app already has a release with this version, or had one that was deleted.";
     case "title.invalidCharacters":
@@ -119,9 +121,7 @@ export function problemMessage(problem: Problem): string {
     case "category.hasSubcategories":
       return "This category has sub-categories. Delete them or change their parent first.";
     case "releaseDate.invalid":
-      return "The release date is not a real date.";
-    case "releaseDate.future":
-      return "The release date cannot be after the upload date.";
+      return "The release date is not a real date and time.";
     case "feature.notFound":
       return "There is no such feature.";
     case "feature.articleLength":

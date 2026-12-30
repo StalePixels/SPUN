@@ -145,6 +145,15 @@ test("SPFIND decodes the agreed bytes", () => {
   assert.deepEqual(decodeFind(bytes(FIND_HEX)), FIND_PAGE);
 });
 
+test("every reply sends the day of a date with a time, and not the time", () => {
+  const timed = (date: string) => `${date} 23:59:58`;
+  const apps = FIND_PAGE.apps.map((app) => ({ ...app, latest: { ...app.latest, date: timed(app.latest.date) } }));
+  assert.equal(toHex(encodeFind({ ...FIND_PAGE, apps })), FIND_HEX);
+  const releases = INFO_PAGE.releases.map((release) => ({ ...release, date: timed(release.date) }));
+  assert.equal(toHex(encodeInfo({ ...INFO_PAGE, releases })), INFO_HEX);
+  assert.equal(toHex(encodeChangelog({ ...CHANGELOG, date: timed(CHANGELOG.date) })), CHANGELOG_HEX);
+});
+
 test("an empty SPFIND page holds only the counts", () => {
   const empty: FindPage = { total: 0, page: 1, pages: 0, apps: [] };
   const expected = reply(counts(0, 1, 0));

@@ -3,6 +3,7 @@ import {
   boolean,
   char,
   date,
+  datetime,
   index,
   int,
   mediumtext,
@@ -198,7 +199,8 @@ export const releases = mysqlTable(
       .references(() => apps.id),
     serial: smallint("serial", { unsigned: true }).notNull(),
     version: varchar("version", { length: 16 }).notNull(),
-    releaseDate: date("release_date", { mode: "string" }).notNull(),
+    // UTC, and it can be in the future. A timestamp cannot be before 1970.
+    releaseDate: datetime("release_date").notNull(),
     changelog: varchar("changelog", { length: 1024 }),
     // The app's dependencies when the release was made, as app ids with a space between them.
     // Never changed afterwards: a change to the app's list goes out with its next release.

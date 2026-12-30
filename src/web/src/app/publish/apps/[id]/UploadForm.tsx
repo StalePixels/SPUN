@@ -9,9 +9,8 @@ import { megabytesText, VERSION_MAX } from "@/lib/rules";
 import { uploadRelease, type UploadState } from "../../../actions";
 import { ChangelogField } from "../../../ChangelogField";
 import { Field, FieldRow, RequiredNote } from "../../../Field";
+import { LocalTimeInput } from "../../../LocalTimeInput";
 
-// The form resets after a successful upload. The box is uncontrolled, so it and historic go
-// back to unticked together.
 export function UploadForm({
   appId,
   maxBytes,
@@ -26,9 +25,9 @@ export function UploadForm({
     {},
   );
   const [tooLarge, setTooLarge] = useState(false);
-  const [historic, setHistoric] = useState(false);
+  const [utc, setUtc] = useState("");
   return (
-    <ActionForm action={formAction} state={state} onReset={() => setHistoric(false)}>
+    <ActionForm action={formAction} state={state} onReset={() => setUtc("")}>
       <FormError problem={state.error} />
       <RequiredNote />
       <Field
@@ -43,21 +42,9 @@ export function UploadForm({
       >
         <Form.Control data-testid="upload-version" name="version" required maxLength={VERSION_MAX} pattern="[A-Za-z0-9_.,#\-]+" />
       </Field>
-      <FieldRow>
-        <Form.Check data-testid="upload-historic"
-          type="checkbox"
-          id="historic"
-          label="Historic release"
-          onChange={(event) => setHistoric(event.target.checked)}
-        />
-        <fieldset disabled={!historic} className={`ms-4 mt-2${historic ? "" : " opacity-50"}`}>
-          <Form.Group controlId="releaseDate">
-            <Form.Label>Original release date</Form.Label>
-            <Form.Control data-testid="upload-date" type="date" name="releaseDate" className="w-auto" />
-            <Form.Text>Leave empty to use the upload date.</Form.Text>
-          </Form.Group>
-        </fieldset>
-      </FieldRow>
+      <Field controlId="releaseDate" label="Release date" help="In your time zone. Empty means now.">
+        <LocalTimeInput name="releaseDate" utc={utc} onChange={setUtc} testId="upload-date" />
+      </Field>
       <ChangelogField testId="upload-changelog" />
       <Field controlId="file" label="Zip file" required help={`Up to ${megabytesText(maxBytes)}.`}>
         <Form.Control data-testid="upload-file"
