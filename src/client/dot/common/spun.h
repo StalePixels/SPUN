@@ -62,6 +62,10 @@ extern unsigned char suggestDir[65];
 extern unsigned char zipPath[24];
 extern bool getInstalled;
 extern bool downloading;
+#ifdef __ZXNEXT
+// .spun was updated, so its exit starts the new one with the same command line
+extern bool restarting;
+#endif
 // The GUI's screen is not the ULA's, so .spun's lines of progress are not printed
 extern bool quiet;
 extern unsigned char *updateError;

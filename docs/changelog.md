@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.10
+
+### `.spun`
+
+- After `.spun` updates itself, the new one starts at once and does the
+  command you typed.
+
 ## 0.9.9 - 20261225
 
 ### CMS

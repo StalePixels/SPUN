@@ -6,10 +6,13 @@ put @SPUN@ /dot/SPUN
 autostart .spun get dir001
 autostart PRINT "SPUNDIRDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 35
-noreset 7.5
-key 16 y
-snap 15 20 34
-screen 34 Install to C:/apps/spundir/deep
-screen 34 Installed
-screen 34 SPUNDIRDONE
+steps
+wait basic 20
+noreset
+wait screen (y/n)
+check screen Install to C:/apps/spundir/deep
+type y
+wait screen SPUNDIRDONE
+check screen Installed
+check screen Install to C:/apps/spundir/deep
+wait basic 40

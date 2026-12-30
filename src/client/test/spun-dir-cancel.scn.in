@@ -8,9 +8,7 @@
 # report for a trapped error, so the message is checked in
 # spun-dir-update.scn.in, where .spun prints it itself. NextZXOS fetches $0000
 # once when a handler catches the error of a dot command, with BASIC at the
-# line of that command, and the harness logs it as a "reset" line, so this
-# scenario has no noreset; mame-dir.sh looks for a "machine reset" line in
-# mame.log instead.
+# line of that command, so only a machine reset fails the run.
 put @SPUN@ /dot/SPUN
 put @CAT@ /sys/spun.cat
 put @OLD@ /apps/spundir/deep/DIRTEST.TXT
@@ -18,10 +16,14 @@ put @OLD@ /dot/SPUNDIR
 autostart ON ERROR ERROR TO e,l:PRINT "SPUNERR ";e;" ";l:FOR i=0 TO 1 STEP 0: NEXT i
 autostart .spun get dir001
 autostart FOR i=0 TO 1 STEP 0: NEXT i
-seconds 35
-key 16 y
-key 20 c
-snap 15 19 23 34
-screen 34 Installed. Install again?
-screen 34 Overwrite C:/apps/spundir/deep/
-screen 34 SPUNERR 255 30
+steps
+wait basic 20
+noreset machine
+wait screen Installed. Install again? (y/n)
+type y
+wait screen Overwrite C:/apps/spundir/deep/
+wait screen (o)nce
+type c
+wait screen SPUNERR 255 30
+check screen Installed. Install again?
+check screen Overwrite C:/apps/spundir/deep/
