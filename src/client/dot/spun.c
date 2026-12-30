@@ -44,6 +44,7 @@ unsigned char *updateError;
 uint8_t dependsCount;
 uint32_t minCore;
 bool overwriteAll;
+bool keepGoing;
 unsigned char *depWarning;
 unsigned char parentDir[256];
 #ifdef SPUN_SELF_REPAIR
@@ -85,6 +86,11 @@ static void shutdown(void) {
         printf("Please restart " SPUN_DISPLAY " to resume\n");
     }
 #endif
+}
+
+unsigned char *fail(unsigned char *error) {
+    if(!keepGoing) NBN_Fail(error);
+    return error;
 }
 
 static void usage(unsigned char *error) __z88dk_fastcall {
@@ -130,15 +136,22 @@ static uint8_t driveChecked;
 
 // A +3DOS drive, such as the RAMdisk or a .P3D or .DSK image, has no directories, so nothing
 // can be installed there
-void check_install_drive(void) {
+unsigned char *drive_error(void) {
     uint8_t drive = path_drive(installDir);
     unsigned int p3dos;
 
-    if(drive == driveChecked) return;
+    if(drive == driveChecked) return NULL;
     p3dos = os_xdpb(drive);
-    if(p3dos == 0xffff) NBN_Fail(err_browser);
-    if(p3dos) NBN_Fail(err_no_directories);
+    if(p3dos == 0xffff) return err_browser;
+    if(p3dos) return err_no_directories;
     driveChecked = drive;
+    return NULL;
+}
+
+void check_install_drive(void) {
+    unsigned char *error = drive_error();
+
+    if(error) NBN_Fail(error);
 }
 
 // Before the GUI opens the ask needs no swap of the tile area. A drive that fails is only not kept

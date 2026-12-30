@@ -3,6 +3,8 @@
 //   remove ID...               the apps, and all that points at them
 //   alias ALIAS ID             ALIAS names ID
 //   version ID VERSION         the release's version
+//   depends ID ID...           the release depends on these apps, which need not exist
+//   core ID NUMBER             the app's minimum core, as in the column min_core
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -38,6 +40,11 @@ try {
     await db.query("insert into aliases (alias, app_id) values (?, ?)", values);
   } else if (what === "version") {
     await db.query("update releases set version = ? where app_id = ?", [values[1], values[0]]);
+  } else if (what === "depends") {
+    const [id, ...ids] = values;
+    await db.query("update releases set depends = ?, depends_count = ? where app_id = ?", [ids.join(" "), ids.length, id]);
+  } else if (what === "core") {
+    await db.query("update apps set min_core = ? where id = ?", [values[1], values[0]]);
   } else {
     throw new Error(`Unknown command ${what}`);
   }

@@ -19,6 +19,7 @@ extern unsigned char entryName[33];
 
 void net_open(void);
 void net_close(void);
+void net_again(void);
 unsigned char *spun_find(char *text);
 unsigned char *spun_info(char *id);
 unsigned char *send_info(char *id) __z88dk_fastcall;

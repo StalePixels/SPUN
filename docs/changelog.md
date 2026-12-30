@@ -6,6 +6,8 @@
 
 - After `.spun` updates itself, the new one starts at once and does the
   command you typed.
+- When `.spun` updates or repairs itself, the apps it depends on are
+  installed too. If one cannot be installed, `.spun` updates all the same.
 
 ## 0.9.9 - 20261225
 

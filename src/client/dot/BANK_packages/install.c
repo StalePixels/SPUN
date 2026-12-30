@@ -11,9 +11,11 @@
 
 static uint16_t updates;
 
+// The last is the error before the unzip, for NOT_UNZIPPED
+#define NOT_UNZIPPED (UNZIP_E_ABORT + 1)
 unsigned char *unzipErrors[] = {
     err_no_memory, err_unzip_read, err_unzip_format, err_unzip_unsupported, err_unzip_path,
-    err_unzip_create, err_unzip_write, err_unzip_data, err_unzip_check, err_unzip_abort
+    err_unzip_create, err_unzip_write, err_unzip_data, err_unzip_check, err_unzip_abort, NULL
 };
 
 #ifdef __ZXNEXT
@@ -101,6 +103,7 @@ unsigned char *dir_make(void) {
         if(!make_dir()) {
             code = errno ? errno : IO_ERROR;
             *at = chr;
+            if(keepGoing) return err_bad_directory;
             gui_end();
             print_error(err_bad_directory);
             exit(code);
@@ -130,13 +133,16 @@ unsigned char install(char *id, bool yes) {
     if(!guiOpen) SYSVAR_SCRCT = 255;
 #endif
     sprintf(zipPath, "C:/tmp/%s-%04x.zip", id, serial);
-    if((error = _farWithPointer(BANK_NET, (far_ptr_fn_t)download, id))) NBN_Fail(error);
+    if((error = _farWithPointer(BANK_NET, (far_ptr_fn_t)download, id))) {
+        unzipErrors[NOT_UNZIPPED - 1] = fail(error);
+        return NOT_UNZIPPED;
+    }
 
     if(!quiet) printf("Installing to %s\nUnzipping %s\n", installDir, title);
     result = unzip(zipPath, installDir, yes || overwriteAll ? UNZIP_YES : 0);
     progress_end();
-    if(result == UNZIP_E_NOMEM) NBN_Fail(err_no_memory);
-    if(result == UNZIP_E_READ || result == UNZIP_E_CREATE || result == UNZIP_E_WRITE) {
+    if(result == UNZIP_E_NOMEM) fail(err_no_memory);
+    if(!keepGoing && (result == UNZIP_E_READ || result == UNZIP_E_CREATE || result == UNZIP_E_WRITE)) {
         code = errno ? errno : IO_ERROR;
         gui_end();
         print_error(unzipErrors[result - 1]);
@@ -200,10 +206,10 @@ unsigned char *dep_install(char *id) {
     if(!installed) {
         if(*suggestDir) sprintf(installDir, "C:%s", suggestDir);
         else strcpy(installDir, parentDir);
-        dir_make();
+        if((error = dir_make())) return error;
     }
 
-    check_install_drive();
+    if((error = drive_error())) return fail(error);
     if((result = install(id, false))) return unzipErrors[result - 1];
     return NULL;
 }
@@ -309,6 +315,25 @@ unsigned char *spun_update(void) {
     return NULL;
 }
 
+// What the new .spun needs goes in before it, as in an update of any app, and files that exist are
+// overwritten. An error is only printed: a fault in a dependency must not keep a user on the old .spun
+static void self_deps(void) {
+    unsigned char *error;
+
+    if(!dependsCount) return;
+    install_start();
+    overwriteAll = true;
+    keepGoing = true;
+    if((error = deps_check()) || (error = deps_first())) {
+        progress_end();
+        printf("%s ", appid);
+        print_error(error);
+        if(downloading || error == err_wrong_version) _far(BANK_NET, (far_fn_t)net_again);
+    }
+    keepGoing = false;
+    overwriteAll = false;
+}
+
 static void restart(void) {
 #ifdef __ZXNEXT
     printf(SPUN_DISPLAY " was updated\n");
@@ -329,6 +354,7 @@ static void self_repair(char *name) {
     if(!quiet) printf("Repairing " SPUN_DISPLAY "...\n");
     sprintf(installDir, "C:%s", suggestDir);
     dir_make();
+    self_deps();
     check_install_drive();
     if((result = install(appid, true))) NBN_Fail(unzipErrors[result - 1]);
     if(!strcmp(version, SPUN_VERSION)) return;
@@ -349,12 +375,16 @@ void self_update(char *name) {
     if(error) NBN_Fail(error);
 
     check_catalogue(appid);
+    if(!installed) {
 #ifdef SPUN_SELF_REPAIR
-    if(!installed) self_repair(name);
+        self_repair(name);
 #endif
-    if(!installed || serial <= installedSerial) return;
+        return;
+    }
+    if(serial <= installedSerial) return;
 
     gui_end();
+    self_deps();
     check_install_drive();
     if((result = install(appid, true))) NBN_Fail(unzipErrors[result - 1]);
     restart();

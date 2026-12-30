@@ -94,7 +94,7 @@ static void missing(unsigned char *id) __z88dk_fastcall {
 }
 
 // Asks for the dependencies of app at, and adds each new one with its latest release
-static void list_deps(uint8_t at) __z88dk_fastcall {
+static unsigned char *list_deps(uint8_t at) __z88dk_fastcall {
     unsigned char *error;
     uint8_t count = 0;
     uint8_t item;
@@ -102,12 +102,12 @@ static void list_deps(uint8_t at) __z88dk_fastcall {
 
     edgeStart[at] = edgesUsed;
     edgeCount[at] = 0;
-    if(!counts[at]) return;
+    if(!counts[at]) return NULL;
 
     sprintf(nbnBuff, "SPDEPS %s %u\x0A", ids[at], serials[at]);
     if((error = _far(BANK_NET, (far_fn_t)reply_request))) {
-        if(error == err_no_app || error == err_no_release) return;
-        NBN_Fail(error);
+        if(error == err_no_app || error == err_no_release) return NULL;
+        return fail(error);
     }
     while(count < TREE_MAX && _farWithPointer(BANK_NET, (far_ptr_fn_t)deps_next, appid)) {
         strcpy(listed[count++], appid);
@@ -122,8 +122,8 @@ static void list_deps(uint8_t at) __z88dk_fastcall {
                 missing(listed[item]);
                 continue;
             }
-            if(error) NBN_Fail(error);
-            if(used == TREE_MAX) NBN_Fail(err_too_many_deps);
+            if(error) return fail(error);
+            if(used == TREE_MAX) return fail(err_too_many_deps);
             found = used++;
             strcpy(ids[found], listed[item]);
             serials[found] = serial;
@@ -131,10 +131,11 @@ static void list_deps(uint8_t at) __z88dk_fastcall {
             cores[found] = minCore;
             state[found] = NEW;
         }
-        if(edgesUsed == EDGES_MAX) NBN_Fail(err_too_many_deps);
+        if(edgesUsed == EDGES_MAX) return fail(err_too_many_deps);
         edges[edgesUsed++] = found;
         edgeCount[at]++;
     }
+    return NULL;
 }
 
 // The directory of app at: its own, or else that of the app that named it, up to the app itself
@@ -158,13 +159,16 @@ static unsigned char *install_tree(void) {
     uint8_t depth = 1;
     uint8_t at;
     uint8_t to;
+    uint8_t done;
 
     stack[0] = 0;
     next[0] = 0;
     state[0] = WALKING;
     while(depth) {
         at = stack[depth - 1];
-        if(next[depth - 1] < edgeCount[at]) {
+        // WORKAROUND(z88dk array-same-index-one-read): plain is next[depth - 1] < edgeCount[at], where zsdcc loses the read of next
+        done = next[depth - 1];
+        if(done < edgeCount[at]) {
             to = edges[edgeStart[at] + next[depth - 1]++];
             if(state[to] != NEW) continue;
             state[to] = WALKING;
@@ -197,7 +201,7 @@ unsigned char *deps_list(void) {
     strcpy(ids[0], appid);
     serials[0] = serial;
     counts[0] = dependsCount;
-    for(at = 0; at < used; at++) list_deps(at);
+    for(at = 0; at < used && !error; at++) error = list_deps(at);
 
     for(at = 1; at < used && !error; at++) {
         sprintf(name, "Dependency %s", ids[at]);
