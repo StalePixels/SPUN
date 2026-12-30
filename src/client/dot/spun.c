@@ -11,6 +11,12 @@
 unsigned char old_cpu_speed;
 static uint8_t startMmu2;
 static uint8_t startMmu3;
+bool restarting;
+static bool restarted;
+static unsigned char ownFile[] = "C:/dot/" SPUN_NAME;
+
+extern bool restart_arm(unsigned char *file) __z88dk_fastcall;
+extern bool restart_seen(void);
 
 extern unsigned char fileTypes[];
 extern unsigned char browserHelp[];
@@ -63,7 +69,8 @@ static uint8_t pageArg = 0;
 // An exit in the middle of a block read leaves another page over the screen and BASIC's
 // system variables at $4000, so the ULA's pages go back first; NextZXOS's own mapping goes back last.
 // An exit during a CLI progress line ends that line, so the error starts on a line of its own.
-// A download cut short, for example by a lost connection, leaves no part of its zip
+// A download cut short, for example by a lost connection, leaves no part of its zip.
+// A restarted .spun does not restart again, so an update that does not take cannot loop
 static void shutdown(void) {
 #ifdef __ZXNEXT
     NBN_PageOut();
@@ -81,6 +88,9 @@ static void shutdown(void) {
     ZXN_NEXTREGA(REG_TURBO_MODE, old_cpu_speed);
     ZXN_WRITE_MMU2(startMmu2);
     ZXN_WRITE_MMU3(startMmu3);
+    if(restarting && (restarted || !restart_arm(ownFile))) {
+        printf("Please restart " SPUN_DISPLAY " to resume\n");
+    }
 #endif
 }
 
@@ -230,6 +240,9 @@ static void own_file_close(void) {
 int main(int argc, char** argv) {
     unsigned char *error;
 
+#ifdef __ZXNEXT
+    restarted = restart_seen();
+#endif
     if(argc == 2 && stricmp(argv[1], "-v") == 0) {
         printf("." SPUN_NAME " " SPUN_VERSION "\n");
         exit(0);

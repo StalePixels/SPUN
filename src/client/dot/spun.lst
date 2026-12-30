@@ -2,6 +2,7 @@ spun.c
 common/memory.c
 common/file.c
 browser.asm
+restart.asm
 gui/isr.asm
 gui/im2_save.asm
 gui/im2_on.asm

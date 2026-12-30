@@ -216,8 +216,10 @@ $(TMP_DIR)/main.o: $(call lst_files,spun.lst) $(PAIR_ERRORS) $(addprefix $(TMP_D
 	$(CC) $(CCFLAGS) $(DEFINES) -c @spun.lst $(PAIR_ERRORS) $(TMP_DIR)/spun_messages.asm $(TMP_DIR)/help.asm -o$@
 
 # appmake names a dot command from the first 8 characters of -o, in capitals, so the link runs inside TMP_DIR
-$(BUILD_DIR)/$(NAME): $(TMP_DIR)/main.o $(BANK_OBJS) | dirs
+# restart.asm needs two addresses in the crt, which only the map has
+$(BUILD_DIR)/$(NAME): $(TMP_DIR)/main.o $(BANK_OBJS) restart_patch.py | dirs
 	$(call Z88DK_RUN,$(abspath $(TMP_DIR))) zcc $(CCFLAGS) $(LDFLAGS) $(DEFINES) main.o $(notdir $(BANK_OBJS)) -o$(NAME) -create-app -subtype=dotn $(CZFLAGS)
+	python3 restart_patch.py $(TMP_DIR)/$(NAME).map $(TMP_DIR)/$(NAME)
 	$(MV) $(TMP_DIR)/$(NAME) $@
 
 dotn: $(BUILD_DIR)/$(NAME)

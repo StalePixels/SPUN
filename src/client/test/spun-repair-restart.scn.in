@@ -1,10 +1,11 @@
 # As spun-repair.scn.in, but the release's version is not the running .spun's.
-# After the repair .spun asks for a restart and ends, and info does not run.
-# mame-repair.sh checks the commands sent, spun.cat and the files after the
-# run.
+# After the repair the new .spun starts with the same command line, and info
+# runs. -s goes to the new one too, as its default server is not the test
+# server. mame-repair.sh checks the commands sent, spun.cat and the files after
+# the run.
 put @SPUN@ /dot/SPUN
 put @CAT@ /sys/spun.cat
-autostart .spun -p @PORT@ info @APP@
+autostart .spun -s @HOST@ -p @PORT@ info @APP@
 autostart PRINT "SPUNREPAIRDONE"
 autostart FOR i=0 TO 1 STEP 0: NEXT i
 steps
@@ -13,5 +14,7 @@ noreset
 limit 60
 wait screen SPUNREPAIRDONE
 check screen Repairing SPUN...
-check screen SPUN was updated, please restart
+check screen SPUN was updated
+check not screen Please restart
+check screen Next Test
 wait basic 40

@@ -337,7 +337,12 @@ unsigned char *spun_update(void) {
 }
 
 static void restart(void) {
+#ifdef __ZXNEXT
+    printf(SPUN_DISPLAY " was updated\n");
+    restarting = true;
+#else
     printf(SPUN_DISPLAY " was updated, please restart " SPUN_DISPLAY " to resume\n");
+#endif
     exit(0);
 }
 

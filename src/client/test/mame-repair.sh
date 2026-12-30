@@ -6,7 +6,7 @@
 #                               app's line in spun.cat and none of its own:
 #                               info repairs it first, then goes on
 #   spun-repair-restart.scn.in  the same, with a release of another version:
-#                               the repair ends .spun with the restart message
+#                               the repaired .spun starts again and goes on
 #   spun-repair-get.scn.in      get spun with no spun.cat, the first install:
 #                               no repair, a normal get
 #   spun-repair-zip.scn.in      the zip's spun.bas, built here, with no
@@ -52,7 +52,7 @@ lines "$other" > "$work/other.cat"
 # start NAME: a run with its own proxy
 start() {
     serve "$1" python3 "$here/gui-test.py" proxy "$SPUN_TEST_SERVER" "$SPUN_TEST_PORT" "$work/$1.log"
-    expand "$1" -e "s|@PORT@|$port|" -e "s|@CAT@|$work/other.cat|" -e "s|@BAS@|$bas|" -e "s|@APP@|$SPUN_TEST_APP|" > "$work/$1.scn"
+    expand "$1" -e "s|@HOST@|127.0.0.1|" -e "s|@PORT@|$port|" -e "s|@CAT@|$work/other.cat|" -e "s|@BAS@|$bas|" -e "s|@APP@|$SPUN_TEST_APP|" > "$work/$1.scn"
     run_start "$1"
 }
 commands() { sed -En 's/^[0-9.]* (SP.*|GET .*)/\1/p' "$work/$1.log"; }
@@ -83,7 +83,7 @@ card spun-repair-zip $dir/README.txt "$readme"
 apps version $app 0.0.1
 start spun-repair-restart
 runs_end
-check "commands  restart" "$(lines "$info_self" "$get_self")" "$(commands spun-repair-restart)"
+check "commands  restart" "$(lines "$info_self" "$get_self" "$info_self" "$info_app")" "$(commands spun-repair-restart)"
 check "spun.cat  restart" "$(lines "$other" "$app 0001 0.0.1 C:$dir")" "$(on_card spun-repair-restart /sys/spun.cat)"
 card spun-repair-restart /dot/spun "$new"
 card spun-repair-restart $dir/README.txt "$readme"

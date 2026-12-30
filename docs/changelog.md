@@ -52,6 +52,8 @@
   in progress. It says so at once, while you hold the key. The apps that are
   left stay in the queue.
 - Cancel in the question for the install directory.
+- After `.spun` updates itself, the new one starts at once and does the
+  command you typed.
 - `.spun update` with many installed apps is much faster.
 - Fixed updates and reinstalls that stopped with an error when the app's
   install directory was missing. The directory is made again.
