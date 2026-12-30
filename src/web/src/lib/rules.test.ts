@@ -19,6 +19,7 @@ import {
   searchTerms,
   TAGS_MAX,
   CHANGELOG_MAX,
+  categoriesToLink,
   checkCategoryChoice,
   checkCategoryName,
   checkCategorySlug,
@@ -956,6 +957,14 @@ describe("sub-categories", () => {
   });
   const gone = new Date(0);
   const ids = (rows: { id: number }[]) => rows.map(({ id }) => id);
+
+  it("links the sub-categories only of the category that is open", () => {
+    const all = [row(1), row(3, 1), row(4, 1), row(2), row(5, 2)];
+    expect(ids(categoriesToLink(all, null))).toEqual([1, 2]);
+    expect(ids(categoriesToLink(all, 1))).toEqual([1, 3, 4, 2]);
+    expect(ids(categoriesToLink(all, 4))).toEqual([1, 3, 4, 2]);
+    expect(ids(categoriesToLink(all, 2))).toEqual([1, 2, 5]);
+  });
 
   it("suggests the parent's directory for a sub-category with none", () => {
     const games = { id: 1, parentId: null, installDir: "/games", specificity: 5 };

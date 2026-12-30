@@ -10,7 +10,8 @@
   download count.
 - Publishers can give an app tags. Search finds them, also several at once:
   `#2 #rts`. Tags are also in the API and MCP.
-- Categories can have sub-categories.
+- Categories can have sub-categories. The catalogue links to them when you
+  open the category.
 - A release date has a time and can be in the future. The release, or a new
   app, comes out at that moment. Until then, no other release of the app can
   come out before it.
@@ -27,7 +28,8 @@
 - New commands for My Apps: `SPHAVE`, `SPSYNC`, `SPADD` and `SPSTOP`.
 - `SPFIND` and `SPCAT` search the tags too, so every released `.spun` can
   search for tags.
-- `SPINFO` sends the tags, and `SPCATS` the parent of a sub-category.
+- `SPINFO` sends the tags, and `SPCATS` the parent of a sub-category. A
+  sub-category with no apps is not in the list.
 - New commands for the message of the day: `SPVARS` and `SPMOTD`.
 
 ### `.spun`

@@ -75,18 +75,28 @@ test("SPCAT gives an error for an unknown, deleted or malformed slug and for a b
   }
 });
 
-test("SPCATS gives a sub-category its parent, and SPCAT of the parent includes its apps", async ({ data }) => {
+test("SPCATS lists a sub-category with its parent only when it has an app, and SPCAT of the parent includes its apps", async ({ data }) => {
   const slug = `${data.one.slug.slice(0, 14)}-s`;
   const sub = await insertCategory(slug, "E2E Sub", undefined, 0, data.one.id);
-  try {
-    await linkCategory(data.inOne.id, sub);
-    await linkCategory(data.inTwo.id, sub);
+  const everything = async () => {
     const listed = [];
     for (let page = 1, pages = 1; page <= pages; page++) {
       const reply = ok(await spun(`SPCATS ${page}`));
       pages = reply.pages;
       listed.push(...reply.categories);
+      expect(reply.total).toBeGreaterThanOrEqual(listed.length);
     }
+    return listed;
+  };
+  try {
+    // With no app it is not in the list, and its parent is.
+    const without = await everything();
+    expect(without).toEqual((await liveCategoriesInOrder()).filter((category) => category.slug !== slug));
+    expect(without.map((category) => category.slug)).toContain(data.one.slug);
+
+    await linkCategory(data.inOne.id, sub);
+    await linkCategory(data.inTwo.id, sub);
+    const listed = await everything();
     expect(listed).toEqual(await liveCategoriesInOrder());
     expect(listed).toContainEqual({ slug, name: "E2E Sub", parent: data.one.slug });
 

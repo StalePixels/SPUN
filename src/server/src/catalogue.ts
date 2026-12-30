@@ -108,7 +108,8 @@ export interface Slice<T> {
 // resolve() gives the id that an app id or an alias names, deleted or not; an alias
 // can move to another app at any time, so the server resolves on every request.
 // find() needs every one of searchTerms() in the title, the description or the tags.
-// categories() lists the live top-level ones by name, each followed by its live sub-categories by name.
+// categories() lists the live top-level ones by name, each followed by its live sub-categories by name,
+// without the sub-categories that have no listed app.
 // inCategory() gives null for a slug that is not live, else find() (text) or list() (no text)
 // limited to the apps of the category and of its live sub-categories.
 // featured gives the app of the live feature: the latest published one whose time

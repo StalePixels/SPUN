@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { catalogueView, type CatalogueRow } from "@/lib/catalogue";
-import { catalogueHref, categoryLabel, formatDay } from "@/lib/rules";
+import { catalogueHref, categoriesToLink, categoryLabel, formatDay } from "@/lib/rules";
 import { savedIds } from "@/lib/saved";
 import { currentUser } from "@/lib/session";
 import { SaveButton } from "./SaveButton";
@@ -46,7 +46,7 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
           className="gap-2 mb-3"
           sections={[
             { href: "/catalogue", key: "", label: "All", testId: "category-all" },
-            ...categories.map((item) => ({ href: `/catalogue/${item.slug}`, key: item.slug, label: categoryLabel(item, categories) })),
+            ...categoriesToLink(categories, category?.id ?? null).map((item) => ({ href: `/catalogue/${item.slug}`, key: item.slug, label: categoryLabel(item, categories) })),
           ]}
           active={category?.slug ?? ""}
         />

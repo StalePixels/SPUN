@@ -26,6 +26,10 @@ const LATEST = `(SELECT MAX(o.serial) FROM releases o WHERE o.app_id = a.id AND 
 const LISTED = `${PUBLIC}
   AND a.visibility = 'listed'`;
 
+// A sub-category with no app to list is left out. A top-level category always shows.
+const SHOWN_CATEGORY = `c.deleted_at IS NULL AND (c.parent_id IS NULL OR EXISTS (
+  SELECT 1 FROM app_categories ac JOIN apps a ON a.id = ac.app_id WHERE ac.category_id = c.id AND ${LISTED}))`;
+
 const FOUND = `SELECT a.id, u.username, a.title, r.serial, r.version, r.release_date AS date, a.downloads
   FROM apps a
   JOIN users u ON u.id = a.user_id
@@ -117,13 +121,13 @@ export function poolCatalogue(pool: Pick<Pool, "query" | "getConnection">): Cata
 
     async categories(offset, limit) {
       const [[count]] = await pool.query<RowDataPacket[]>(
-        "SELECT COUNT(*) AS total FROM categories WHERE deleted_at IS NULL",
+        `SELECT COUNT(*) AS total FROM categories c WHERE ${SHOWN_CATEGORY}`,
       );
       const [rows] = await pool.query<RowDataPacket[]>(
         `SELECT c.slug, c.name, p.slug AS parent
          FROM categories c
          LEFT JOIN categories p ON p.id = c.parent_id
-         WHERE c.deleted_at IS NULL
+         WHERE ${SHOWN_CATEGORY}
          ORDER BY COALESCE(p.name, c.name), COALESCE(p.id, c.id), p.id IS NOT NULL, c.name, c.id
          LIMIT ? OFFSET ?`,
         [limit, offset],

@@ -217,7 +217,10 @@ export function fakeCatalogue(tables: Tables): Catalogue {
 
     async categories(offset, limit) {
       const rows = liveCategories();
-      const live: Category[] = rows.map(({ slug, name, parentId }) => ({
+      const listed = new Set(publicApps().map((app) => app.id));
+      const used = new Set((tables.appCategories ?? []).filter((row) => listed.has(row.appId)).map((row) => row.categoryId));
+      const shown = rows.filter((row) => row.parentId == null || used.has(row.id));
+      const live: Category[] = shown.map(({ slug, name, parentId }) => ({
         slug,
         name,
         parent: rows.find((row) => row.id === parentId)?.slug ?? null,

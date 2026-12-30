@@ -133,10 +133,18 @@ test("a category also shows the apps of its live sub-categories, each app once",
     expect((await listedAppIds(page, `/catalogue/${sub.slug}`)).sort()).toEqual(both);
     expect(await listedAppIds(page, "/catalogue/apps")).not.toContain(inSub);
 
-    const order = await page
-      .getByTestId(/^category-link-/)
-      .evaluateAll((links) => links.map((link) => (link.getAttribute("data-testid") ?? "").replace("category-link-", "")));
-    expect(order.indexOf(sub.slug)).toBe(order.indexOf(setup.own.slug) + 1);
+    // Its link shows only in its parent and in itself, after the parent's.
+    const links = async (url: string) => {
+      await page.goto(url);
+      return page
+        .getByTestId(/^category-link-/)
+        .evaluateAll((all) => all.map((link) => (link.getAttribute("data-testid") ?? "").replace("category-link-", "")));
+    };
+    for (const url of ["/catalogue", "/catalogue/apps"]) expect(await links(url), url).not.toContain(sub.slug);
+    for (const slug of [setup.own.slug, sub.slug]) {
+      const order = await links(`/catalogue/${slug}`);
+      expect(order.indexOf(sub.slug), slug).toBe(order.indexOf(setup.own.slug) + 1);
+    }
 
     await unlinkCategory(setup.appId, sub.id);
     expect(await listedAppIds(page, `/catalogue/${sub.slug}`)).toEqual([inSub]);

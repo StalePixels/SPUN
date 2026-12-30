@@ -418,6 +418,13 @@ export function categoryLabel(category: CategoryLink & { name: string }, all: (C
   return parent ? `${parent.name} / ${category.name}` : category.name;
 }
 
+// The links of the catalogue: the top-level categories, and the sub-categories of the one that is open,
+// itself or through a sub-category of it. openId null: none is open.
+export function categoriesToLink<T extends CategoryLink>(all: T[], openId: number | null): T[] {
+  const top = all.find((category) => category.id === openId)?.parentId ?? openId;
+  return all.filter((category) => category.parentId === null || category.parentId === top);
+}
+
 export type CategoryState = CategoryLink & { deletedAt: Date | null };
 
 export function hasLiveSubcategories(id: number | null, rows: CategoryState[]): boolean {

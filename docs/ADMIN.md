@@ -104,7 +104,7 @@ Each release keeps its own `deleted_at`. An app restore brings back only the rel
 - A name, up to 32 characters.
 - An install directory, which SPUN suggests to an app in this category, with the app's title under it. It can be `/`: the suggestion is then the title at the root of the card. A sub-category can leave it empty. SPUN then uses the directory and the specificity of its parent.
 - A specificity, a whole number from 0 to 65535. When an app has several categories, SPUN suggests the directory of the category with the highest specificity. On a tie, it suggests the longest directory.
-- A parent, optional. It makes the category a sub-category of the parent. The parent in the catalogue also shows the apps of its sub-categories. There is one level: a sub-category cannot be a parent.
+- A parent, optional. It makes the category a sub-category of the parent. The parent in the catalogue also shows the apps of its sub-categories. There is one level: a sub-category cannot be a parent. `.spun` does not show a sub-category until it has an app in the catalogue.
 
 A category with sub-categories cannot be deleted and cannot get a parent. Delete or move its sub-categories first.
 

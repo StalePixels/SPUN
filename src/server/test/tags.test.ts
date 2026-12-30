@@ -28,6 +28,7 @@ const tables: Tables = {
     { id: 3, slug: "zoo", name: "Zoo" },
     { id: 4, slug: "rts", name: "RTS", parentId: 2 },
     { id: 5, slug: "arcade", name: "Arcade", parentId: 2 },
+    { id: 7, slug: "bare", name: "Bare", parentId: 2 },
     { id: 6, slug: "old", name: "Old", parentId: 2, deleted: true },
     ...Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, slug: `puzzle-${i + 1}`, name: "Puzzle", parentId: 2 })),
   ],
@@ -37,6 +38,9 @@ const tables: Tables = {
     { appId: "solo01", categoryId: 4 },
     { appId: "tank01", categoryId: 2 },
     { appId: "text01", categoryId: 6 },
+    { appId: "text01", categoryId: 1 },
+    { appId: "tank01", categoryId: 5 },
+    ...Array.from({ length: 20 }, (_, i) => ({ appId: "tank01", categoryId: 100 + i })),
   ],
 };
 
@@ -115,7 +119,7 @@ describe("tags", () => {
 });
 
 describe("sub-categories", () => {
-  test("SPCATS lists each top-level category, then its live sub-categories, across pages", async () => {
+  test("SPCATS lists each top-level category, then its live sub-categories that have an app, across pages", async () => {
     client.send("SPCATS 1\n");
     const first = await client.reply(decodeCategories);
     client.send("SPCATS 2\n");
@@ -138,6 +142,7 @@ describe("sub-categories", () => {
 
   test("SPCAT of a sub-category gives only its own apps", async () => {
     assert.deepEqual(await found("SPCAT rts 1"), { total: 2, ids: ["solo01", "both01"] });
-    assert.deepEqual(await found("SPCAT arcade 1"), { total: 0, ids: [] });
+    assert.deepEqual(await found("SPCAT arcade 1"), { total: 1, ids: ["tank01"] });
+    assert.deepEqual(await found("SPCAT bare 1"), { total: 0, ids: [] });
   });
 });
