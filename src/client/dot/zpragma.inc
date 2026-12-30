@@ -5,6 +5,7 @@
 // The top page of the highest bank, BANK_PACKAGES (common/memory.h). The page tables and the extra pages must fit in 224
 #pragma output DOTN_LAST_PAGE = 93
 // WORKAROUND(z88dk bank-array-integer-range): plain has no origin here. The default one carries the bank's page in
-// bits 16 to 23, and z80asm warns at each array of the pairing and its crypto
+// bits 16 to 23, and z80asm warns at each array of the pairing and its crypto, and of the message of the day
 #pragma output CRT_ORG_BANK_40 = 0xC000
+#pragma output CRT_ORG_BANK_41 = 0xC000
 #pragma printf = "%lu %s %u %x %c"

@@ -17,7 +17,7 @@ play spun-gui
 
 # The self-update's SPINFO comes first. Every page came from the server when it
 # was shown, and the search with no text sent no SPFIND
-want=$(printf '%s\n' "SPINFO spun 1" "SPLIST 1" "SPLIST 2" "SPLIST 1" "SPFIND 1 zebra" "SPLIST 1" "SPLIST 1")
+want=$(printf '%s\n' "SPINFO spun 1" SPVARS "SPLIST 1" "SPLIST 2" "SPLIST 1" "SPFIND 1 zebra" "SPLIST 1" "SPLIST 1")
 got=$(sed -n 's/^[0-9.]* \(SP.*\)/\1/p' "$work/commands.log")
 check "commands" "$want" "$got"
 suite_end

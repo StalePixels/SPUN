@@ -13,12 +13,18 @@ const Tag = {
   pages: 0x03,
   app: 0x10,
   appId: 0x11,
+  serial: 0x14,
+  date: 0x17,
   category: 0x19,
   categoryEntry: 0x20,
   slug: 0x21,
   dependsCount: 0x22,
   minCore: 0x23,
   parent: 0x27,
+  previous: 0x28,
+  next: 0x29,
+  motd: 0x83,
+  vars: 0x84,
 };
 
 type Field = { tag: number; value: Buffer };
@@ -94,6 +100,38 @@ export async function spun(command: string): Promise<SpunReply> {
     if (tag === Tag.app) apps.push(fields(value).find((f) => f.tag === Tag.appId)?.value.toString("latin1") ?? "");
   }
   return { error: null, ...counts, categories, apps, ids, dependsCount, minCore };
+}
+
+// The fields of a reply by tag, or the error line.
+async function reply(command: string): Promise<Map<number, Buffer> | string> {
+  const raw = await exchange(command);
+  if (raw[0] !== 2) return raw.toString("latin1").trim();
+  return new Map(fields(raw.subarray(4, 4 + raw.readUInt16LE(2))).map(({ tag, value }) => [tag, value]));
+}
+
+export async function spunVars(): Promise<string> {
+  const got = await reply("SPVARS");
+  if (typeof got === "string") throw new Error(`Server said ${got}`);
+  return got.get(Tag.vars)?.toString("latin1") ?? "";
+}
+
+// text has one character for each byte, not converted to Unicode.
+export type SpunMotd = { serial: number; date: string; previous: number | null; next: number | null; text: string };
+
+export async function spunMotd(serial?: number): Promise<SpunMotd | string> {
+  const got = await reply(serial === undefined ? "SPMOTD" : `SPMOTD ${serial}`);
+  if (typeof got === "string") return got;
+  const optional = (tag: number) => {
+    const value = got.get(tag);
+    return value ? number(value) : null;
+  };
+  return {
+    serial: optional(Tag.serial) ?? 0,
+    date: got.get(Tag.date)?.toString("latin1") ?? "",
+    previous: optional(Tag.previous),
+    next: optional(Tag.next),
+    text: got.get(Tag.motd)?.toString("latin1") ?? "",
+  };
 }
 
 const HEADER = 11;

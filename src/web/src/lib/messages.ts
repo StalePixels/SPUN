@@ -142,6 +142,12 @@ export function problemMessage(problem: Problem): string {
       return "You must accept the terms and conditions.";
     case "terms.notCurrent":
       return "A newer version of the terms and conditions is live. Read it, then accept it.";
+    case "motd.notFound":
+      return "There is no such message.";
+    case "motd.invalidCharacters":
+      return `The message cannot use: ${characters(problem.chars)}`;
+    case "motd.length":
+      return `The message must be ${min} to ${max} characters.`;
     case "file.missing":
       return "Choose a zip file to upload.";
     case "file.tooLarge":

@@ -18,7 +18,7 @@ import socket
 import sys
 import threading
 
-NEW = ('SPAUTH', 'SPSIGN', 'SPHAVE', 'SPSYNC', 'SPADD', 'SPSTOP')
+NEW = ('SPAUTH', 'SPSIGN', 'SPHAVE', 'SPSYNC', 'SPADD', 'SPSTOP', 'SPVARS', 'SPMOTD')
 
 
 def main(host, port, mode, log_path):

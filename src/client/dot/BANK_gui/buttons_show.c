@@ -22,6 +22,7 @@ void buttons_show(void) {
 #ifdef SPUN_PAIR
     if(!loggedIn && !categoriesShown) buttonsLive |= 1 << ACTION_LOGIN;
 #endif
+    if(motdLatest && !categoriesShown) buttonsLive |= 1 << ACTION_MOTD;
     login_draw(!categoriesShown);
     tm_blank(0, BUTTON_ROW, GUI_COLUMNS, ATTR_TEXT);
     for(index = 0; index != pageButtonCount; index++) {
@@ -35,17 +36,13 @@ void buttons_show(void) {
 uint8_t buttons_key(unsigned char key) __z88dk_fastcall {
     uint8_t action = button_key(pageButtons, pageButtonCount, key);
 
-#ifdef SPUN_PAIR
-    if(action == ACTION_NONE) action = button_key(&loginButton, 1, key);
-#endif
+    if(action == ACTION_NONE) action = button_key(titleButtons, titleButtonCount, key);
     return action != ACTION_NONE && (buttonsLive & (1 << action)) ? action : ACTION_NONE;
 }
 
 uint8_t buttons_click(void) {
     uint8_t action = button_at(pageButtons, pageButtonCount);
 
-#ifdef SPUN_PAIR
-    if(action == ACTION_NONE) action = button_at(&loginButton, 1);
-#endif
+    if(action == ACTION_NONE) action = button_at(titleButtons, titleButtonCount);
     return action != ACTION_NONE && (buttonsLive & (1 << action)) ? action : ACTION_NONE;
 }

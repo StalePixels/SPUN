@@ -14,6 +14,7 @@ import {
   adminAddReservedName,
   adminClearScreenshot,
   adminCreateFeature,
+  adminCreateMotd,
   adminCreateTerms,
   adminDeleteApp,
   adminDeleteCategory,
@@ -28,6 +29,7 @@ import {
   adminGetUser,
   adminMoveAlias,
   adminMoveApp,
+  adminPublishMotd,
   adminPutScreenshot,
   adminRemoveAlias,
   adminRemoveCoreOverride,
@@ -40,10 +42,12 @@ import {
   adminRevalidateApp,
   adminSetAppLimit,
   adminUnpublishFeature,
+  adminUnpublishMotd,
   adminUnpublishTerms,
   adminUpdateApp,
   adminUpdateCategory,
   adminUpdateFeature,
+  adminUpdateMotd,
   adminUpdateTerms,
   adminUpdateRelease,
   adminUpdateUser,
@@ -58,6 +62,7 @@ import { liveCategories } from "@/lib/categories";
 import type { DependsApp } from "@/lib/depends";
 import { appUploadLimit } from "@/lib/limits";
 import { parseMinCore } from "@/lib/mincore";
+import { checkMotd } from "@/lib/motd";
 import { parseNameKind } from "@/lib/reservednames";
 import { checkUpload, formFile, uploadNames } from "@/lib/releases";
 import { checkScreenshot } from "@/lib/screenshots";
@@ -774,4 +779,48 @@ export async function deleteAdminTerms(id: number): Promise<FormState> {
   }
   revalidatePath(TERMS_PATH);
   redirect(TERMS_PATH);
+}
+
+const MOTD_PATH = "/admin/motd";
+
+export async function createAdminMotd(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const checked = checkMotd(text(formData, "text"));
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  const id = await adminCreateMotd(checked.text);
+  if (text(formData, "intent") === "publish") {
+    const result = await adminPublishMotd(id, checked.text);
+    if (result.error) {
+      return { error: result.error };
+    }
+  }
+  revalidatePath(MOTD_PATH);
+  redirect(MOTD_PATH);
+}
+
+export async function saveAdminMotd(id: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const checked = checkMotd(text(formData, "text"));
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  const save = text(formData, "intent") === "publish" ? adminPublishMotd : adminUpdateMotd;
+  const result = await save(id, checked.text);
+  if (result.error) {
+    return { error: result.error };
+  }
+  revalidatePath(MOTD_PATH);
+  redirect(MOTD_PATH);
+}
+
+export async function unpublishAdminMotd(id: number): Promise<FormState> {
+  await requireAdmin();
+  const result = await adminUnpublishMotd(id);
+  if (result.error) {
+    return { error: result.error };
+  }
+  revalidatePath(MOTD_PATH);
+  redirect(MOTD_PATH);
 }

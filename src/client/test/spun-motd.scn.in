@@ -1,0 +1,85 @@
+# The message of the day, through gui-test.py's proxy (@PORT@). mame-motd.sh starts it with serial 1 public,
+# 2 not public and 3 the latest, and /sys/spun.ini with MOTD=1 between other lines. gui-test.py expands @MOTD
+# and @MOTDBUTTON (see its header). In the box, the buttons are in tilemap row 25.
+put @SPUN@ /dot/SPUN
+put @INI@ /sys/spun.ini
+autostart .spun -p @PORT@
+autostart .spun -p @PORT@
+autostart PRINT "SPUNMOTDDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+steps
+wait basic 20
+noreset
+mouse move 128 128
+
+# At the start: serial 3, before the list. Its serial is saved now. Next is dim, and its key does nothing
+@MOTD 3
+type n
+@MOTD 3
+snap 1-start
+type c
+@ROWS SPLIST 1
+@MOTDBUTTON live
+@NOULA
+
+# Key M: the latest again. Prev goes over serial 2, and is dim at serial 1
+type m
+@MOTD 3
+type p
+@MOTD 1
+type p
+@MOTD 1
+type {DOWN}
+@MOTD 1
+snap 2-first
+type n
+@MOTD 3
+type {EDIT}
+@ROWS SPLIST 1
+@NOULA
+
+# The same with the mouse: MOTD in the title bar, Prev, Next and Close
+@GOTO 264 12
+click
+@MOTD 3
+@GOTO 60 204
+click
+@MOTD 1
+@GOTO 116 204
+click
+@MOTD 3
+@GOTO 172 204
+click
+@ROWS SPLIST 1
+@NOULA
+
+# BREAK closes it too. The list's reply is still there, so ENTER opens its first app
+type m
+@MOTD 3
+type {BREAK}
+@ROWS SPLIST 1
+type {ENTER}
+@APPROW 0 SPLIST 1
+@MOTDBUTTON dim
+type b
+@ROWS SPLIST 1
+@MOTDBUTTON live
+
+# In the category picker the button is dim, and M does nothing
+type c
+@CATS 0
+@MOTDBUTTON dim
+type m
+@CATS 0
+type b
+@ROWS SPLIST 1
+
+# The second start: no message
+type q
+wait basic 30
+@ROWS SPLIST 1
+@MOTDBUTTON live
+@NOULA
+type q
+wait screen SPUNMOTDDONE
+wait basic 50

@@ -55,6 +55,9 @@ void gui_run(void) {
             case ACTION_OPEN:
                 if(app_open()) action = ACTION_QUIT;
                 break;
+            case ACTION_MOTD:
+                motd_open();
+                break;
             case ACTION_QUEUE:
                 queue_open(false);
                 break;

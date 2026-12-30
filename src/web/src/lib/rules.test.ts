@@ -66,6 +66,8 @@ import {
   releaseFileName,
   RESERVED_PATHS,
   usernameKey,
+  MOTD_COLUMNS,
+  wrapText,
 } from "./rules";
 
 describe("slug rules", () => {
@@ -1001,5 +1003,33 @@ describe("sub-categories", () => {
     expect(checkCategoryParent(1, 2, deleted)).toBeNull();
     expect(hasLiveSubcategories(1, deleted)).toBe(false);
     expect(hasLiveSubcategories(null, deleted)).toBe(false);
+  });
+});
+
+describe("wrapText", () => {
+  const wrap = (text: string) => wrapText(text, 5);
+
+  it("breaks at the last space that fits, and that space goes", () => {
+    expect(wrap("ab cd ef")).toEqual(["ab cd", "ef"]);
+    expect(wrap("ab cdef")).toEqual(["ab", "cdef"]);
+    expect(wrap("abcde fg")).toEqual(["abcde", "fg"]);
+    expect(wrap("abcde  fg")).toEqual(["abcde", " fg"]);
+  });
+
+  it("cuts a word that is longer than a line, also after a space at the start of the line", () => {
+    expect(wrap("abcdefgh")).toEqual(["abcde", "fgh"]);
+    expect(wrap(" abcdefgh")).toEqual([" abcd", "efgh"]);
+  });
+
+  it("a line feed ends a line, and only an empty line in between shows", () => {
+    expect(wrap("ab\n\ncd\n")).toEqual(["ab", "", "cd"]);
+    expect(wrap("abcde\nfg")).toEqual(["abcde", "fg"]);
+    expect(wrap("abcde \nfg")).toEqual(["abcde", "", "fg"]);
+    expect(wrap("\n\n")).toEqual(["", ""]);
+    expect(wrap("")).toEqual([]);
+  });
+
+  it("counts a box character as one column", () => {
+    expect(wrapText("═".repeat(MOTD_COLUMNS + 1), MOTD_COLUMNS)).toEqual(["═".repeat(MOTD_COLUMNS), "═"]);
   });
 });

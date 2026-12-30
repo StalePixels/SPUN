@@ -130,7 +130,8 @@ for name in $ran; do
         check "approve my apps" "$(lines "mym001 saved" "myo001 saved" "myr001 removed")" "$(data show)"
         ;;
     old)
-        check "old commands" "$(lines "$opened" SPAUTH "< BadCommand_ERROR" "$opened" SPAUTH "< BadCommand_ERROR" "$get_missing")" "$(commands old)"
+        # The second error of each connection is the answer to SPVARS
+        check "old commands" "$(lines "$opened" SPAUTH "< BadCommand_ERROR" "< BadCommand_ERROR" "$opened" SPAUTH "< BadCommand_ERROR" "< BadCommand_ERROR" "$get_missing")" "$(commands old)"
         check "old key file" "$(node "$here/pair.mjs" key "$work/old-pairing.served")" "$(on_card old /sys/nbnid.key)"
         ;;
     lost)

@@ -1,0 +1,8 @@
+motd_new.c
+motd_show.c
+motd_load.c
+motd_wrap.c
+motd_draw.c
+vars_byte.c
+ini_load.c
+ini_save.c

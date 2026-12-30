@@ -29,6 +29,7 @@
 #define ACTION_BACK     7
 #define ACTION_QUEUE    8
 #define ACTION_LOGIN    9
+#define ACTION_MOTD     10
 
 extern const struct gui_button listButtons[];
 extern const uint8_t listButtonCount;
@@ -58,6 +59,7 @@ bool app_open(void);
 void updates_offer(void);
 void offers_run(void);
 void login_open(void);
+void motd_open(void);
 void queue_open(bool install);
 bool quit_ask(void);
 

@@ -130,6 +130,16 @@ A feature is a short article about a public app. The home page shows the live fe
 - You cannot unpublish, delete or reschedule the only live feature. The site refuses with `feature.lastLive`. Publish another feature first.
 - The site has no restore for a deleted feature.
 
+## Message of the day
+
+`/admin/motd` has the messages of the day (MOTD). The `.spun` browser shows the latest public message once on each Next. The MOTD button in the browser shows it again, and the earlier ones.
+
+- A message has 1 to 4000 characters. Besides plain text it can use the box and block characters, and `↑ £ © Ç ü é ½ ¼ ¡ « »`. The font on the Next has no `^` and no backquote, so the site refuses them.
+- The preview shows the lines as the Next does, with 56 characters to a line.
+- A message gets its number when you publish it the first time. The number never changes.
+- An edit of a published message does not show it again to people who have seen it. To tell everyone, publish a new message.
+- A message that is not public keeps its number. The browser goes past it to the next one.
+
 ## Terms and conditions
 
 `/admin/terms` has the versions of the terms and conditions, in Markdown up to 16000 characters.

@@ -1,0 +1,53 @@
+# A message of 4000 characters, longer than the window, through gui-test.py's proxy (@PORT@). There is no
+# /sys/spun.ini, and /sys/spun.cat has an app with an update: that question comes after the message. The
+# scrollbar's arrows are at column 68, rows 6 and 23.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+autostart .spun -p @PORT@
+autostart PRINT "SPUNMOTDDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+steps
+wait basic 20
+noreset
+mouse move 128 128
+
+@MOTD 3
+type {UP}
+@MOTD 3
+type {DOWN}
+@MOTD 3 1
+type {DOWN}
+@MOTD 3 2
+type {UP}
+@MOTD 3 1
+
+# DOWN stays down, and repeats to the last line
+press {DOWN}
+@MOTDEND 3
+release {DOWN}
+@MOTD 3 last
+snap 1-last
+type {DOWN}
+@MOTD 3 last
+type {UP}
+@MOTD 3 last-1
+
+# A click on the arrows
+@GOTO 274 52
+click
+@MOTD 3 last-2
+@GOTO 274 188
+click
+@MOTD 3 last-1
+
+type c
+@MODAL 1 Updates Update:u:4 Ignore:i:2
+@TEXT 15 12 11 1 installed app has an update.
+type i
+@INSTALLED @APP@
+@ROWS SPLIST 1
+@MOTDBUTTON live
+@NOULA
+type q
+wait screen SPUNMOTDDONE
+wait basic 40

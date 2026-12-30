@@ -1,0 +1,27 @@
+@font-face {
+  font-family: motd-preview;
+  src: url("../../../themes/spun/specp437.woff2") format("woff2");
+}
+
+/* The theme's rem and colours do not apply: a font pixel is 1x2 CSS pixels at 16px, and 56 columns are 448px. */
+.preview {
+  box-sizing: content-box;
+  max-width: 448px;
+  min-height: 16px;
+  padding: 16px;
+  overflow-x: auto;
+  border: 2px solid #000;
+  background: #fff;
+  color: #000;
+  font: 400 16px/16px motd-preview, monospace;
+  font-synthesis: none;
+  letter-spacing: 0;
+  /* Sharp font pixels, also when the page puts the box at a fraction of a pixel. */
+  text-rendering: geometricPrecision;
+  will-change: transform;
+}
+
+.line {
+  height: 16px;
+  white-space: pre;
+}

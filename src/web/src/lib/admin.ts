@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
-import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
+import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, motds, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
 import { ADMIN_APPS_PAGE_SIZE, type AppFilter } from "./appfilter";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
 import { filteredBy, isPublic, matches } from "./catalogue";
@@ -12,6 +12,7 @@ import { db } from "./db";
 import { isDuplicateEntry } from "./dberrors";
 import { downloadsByApp, downloadsByVersion, type DownloadView } from "./downloads";
 import { isLive, liveFeature, renderArticle } from "./featured";
+import { serialToPublish } from "./motd";
 import type { Problem } from "./problems";
 import { appSnapshot, notify, releaseSnapshot } from "./notify";
 import { utcNow } from "./released";
@@ -1038,4 +1039,76 @@ export async function adminDownloads(name: string, range: StatsRange): Promise<D
   return id !== null && all.some((app) => app.id === id)
     ? { apps: all, app: id, range, stats: await downloadsByVersion(id, range) }
     : null;
+}
+
+const motdColumns = {
+  id: motds.id,
+  serial: motds.serial,
+  text: motds.text,
+  published: motds.published,
+  publishedAt: motds.publishedAt,
+};
+
+// The drafts, then the others by serial, each newest first.
+export async function adminListMotds() {
+  await requireAdmin();
+  return db()
+    .select(motdColumns)
+    .from(motds)
+    .orderBy(desc(isNull(motds.serial)), desc(motds.serial), desc(motds.id));
+}
+
+export async function adminGetMotd(id: number) {
+  await requireAdmin();
+  const [motd] = await db().select(motdColumns).from(motds).where(eq(motds.id, id));
+  return motd;
+}
+
+export async function adminCreateMotd(text: string): Promise<number> {
+  await requireAdmin();
+  const [created] = await db().insert(motds).values({ text }).$returningId();
+  return created.id;
+}
+
+export async function adminUpdateMotd(id: number, text: string): Promise<{ error?: Problem }> {
+  await requireAdmin();
+  if (!(await adminGetMotd(id))) {
+    return { error: { code: "motd.notFound" } };
+  }
+  await db().update(motds).set({ text }).where(eq(motds.id, id));
+  return {};
+}
+
+// The select locks every message, in one order, so a second publish waits and then reads this one's serial.
+export async function adminPublishMotd(id: number, text: string): Promise<{ error?: Problem }> {
+  await requireAdmin();
+  return db().transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: motds.id, serial: motds.serial })
+      .from(motds)
+      .orderBy(asc(motds.id))
+      .for("update");
+    if (!rows.some((row) => row.id === id)) {
+      return { error: { code: "motd.notFound" } };
+    }
+    await tx
+      .update(motds)
+      .set({
+        text,
+        published: true,
+        serial: serialToPublish(id, rows),
+        publishedAt: sql`coalesce(${motds.publishedAt}, now())`,
+      })
+      .where(eq(motds.id, id));
+    return {};
+  });
+}
+
+export async function adminUnpublishMotd(id: number): Promise<{ error?: Problem }> {
+  await requireAdmin();
+  if (!(await adminGetMotd(id))) {
+    return { error: { code: "motd.notFound" } };
+  }
+  await db().update(motds).set({ published: false }).where(eq(motds.id, id));
+  return {};
 }

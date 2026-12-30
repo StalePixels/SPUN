@@ -27,6 +27,7 @@ PUBLIC _err_dep_missing
 PUBLIC _err_too_many_deps
 PUBLIC _err_not_logged_in
 PUBLIC _err_login_refused
+PUBLIC _err_no_motd
 
 _err_no_release:
    defm "App has no releas", 'e' + 0x80
@@ -82,3 +83,5 @@ _err_not_logged_in:
    defm "Not logged i", 'n' + 0x80
 _err_login_refused:
    defm "Session expired - please run .nbnid pair to log in agai", 'n' + 0x80
+_err_no_motd:
+   defm "No MOT", 'D' + 0x80

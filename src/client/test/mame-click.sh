@@ -21,7 +21,7 @@ play spun-click
 # A click in the search field with the pointer hidden, and the clicks that close
 # the field, send no search. The app page asks for the app (SPINFO) and the list
 # again after it, and each picker is one SPCATS. The click on Quit sends nothing.
-want=$(printf '%s\n' "SPINFO spun 1" "SPLIST 1" "SPINFO $app 1" "SPLIST 1" \
+want=$(printf '%s\n' "SPINFO spun 1" SPVARS "SPLIST 1" "SPINFO $app 1" "SPLIST 1" \
     "SPCATS 1" "SPCAT games 1" "SPCATS 1" "SPCAT games 1" "SPCATS 1" "SPLIST 1")
 got=$(sed -n 's/^[0-9.]* \(SP.*\)/\1/p' "$work/commands.log")
 check "commands" "$want" "$got"

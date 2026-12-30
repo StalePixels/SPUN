@@ -124,7 +124,7 @@ app_zip=$storage/public/$APP_USER/$SPUN_TEST_APP-$APP_SERIAL.zip
 now_gui="gui024 $GUI_SERIAL $GUI_VERSION C:/APPS/"
 
 # Install: the app page, install_check, the page after the browser, gui_install, the page after it
-check "commands  install" "$(lines "$info_self" "SPLIST 1" "$info_gui" "$info_gui" "$info_gui" "$info_gui" "$get_gui" "$info_gui")" "$(commands spun-install)"
+check "commands  install" "$(lines "$info_self" SPVARS "SPLIST 1" "$info_gui" "$info_gui" "$info_gui" "$info_gui" "$get_gui" "$info_gui")" "$(commands spun-install)"
 check "spun.cat  install" "$now_gui" "$(catalogue spun-install)"
 installed spun-install "$gui_zip"
 basic_screen spun-install 3
@@ -133,14 +133,14 @@ echo "screen    BANKM (bit 3: the shadow screen) at start $(xxd -p "$run/dump-ba
 echo "screen    NextRegs at start: $(cat "$run/dump-start-regs.txt"); at the end: $(cat "$run/dump-end-regs.txt")"
 
 # Install from page 2: every SPINFO asks for page 1, and the list comes back to page 2
-check "commands  page 2" "$(lines "$info_self" "SPLIST 1" "SPLIST 2" "$info_page2" "$info_page2" "$info_page2" "$info_page2" \
+check "commands  page 2" "$(lines "$info_self" SPVARS "SPLIST 1" "SPLIST 2" "$info_page2" "$info_page2" "$info_page2" "$info_page2" \
     "GET $PAGE2_USER/$PAGE2_ID-$PAGE2_SERIAL.zip" "$info_page2" "SPLIST 2")" "$(commands spun-install-page2)"
 check "spun.cat  page 2" "$PAGE2_ID $PAGE2_SERIAL $PAGE2_VERSION C:/APPS/" "$(catalogue spun-install-page2)"
 installed spun-install-page2 "$page2_zip"
 
 # Update: the check at start, Ignore sends nothing more than SPLIST; the second
 # start checks again, and Update installs both
-check "commands  update" "$(lines "$info_self" "$info_app" "$info_gui" "SPLIST 1" "$info_self" "$info_app" "$info_gui" \
+check "commands  update" "$(lines "$info_self" "$info_app" "$info_gui" SPVARS "SPLIST 1" "$info_self" "$info_app" "$info_gui" SPVARS \
     "$info_app" "$get_app" "$info_gui" "$get_gui" "SPLIST 1")" "$(commands spun-update)"
 check "spun.cat  update" "$(lines "$SPUN_TEST_APP $APP_SERIAL $APP_VERSION C:/APPS/" "$now_gui")" "$(catalogue spun-update)"
 installed spun-update "$app_zip"

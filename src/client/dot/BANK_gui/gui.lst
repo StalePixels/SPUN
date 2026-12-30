@@ -15,4 +15,5 @@ app_open.c
 updates_offer.c
 offers_run.c
 login_open.c
+motd_open.c
 queue_open.c

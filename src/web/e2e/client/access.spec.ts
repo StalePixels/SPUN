@@ -32,6 +32,8 @@ test("admin pages give 404 to a user who is not an admin", async ({ page }) => {
     "/admin/featured/new",
     `/admin/featured/new?app=${settings.testApp}`,
     `/admin/featured/${feature.id}`,
+    "/admin/motd",
+    "/admin/motd/new",
   ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);

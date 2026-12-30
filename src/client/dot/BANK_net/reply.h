@@ -1,8 +1,8 @@
 #ifndef SPUN_REPLY_H
 #define SPUN_REPLY_H
 
-// The tagged fields of SPFIND, SPLIST, SPCAT, SPCATS, SPINFO, SPCLOG, SPDEPS, SPAUTH and SPSYNC replies. Tags from
-// REPLY_LONG_TAG have a u16 length, the others a u8 length.
+// The tagged fields of SPFIND, SPLIST, SPCAT, SPCATS, SPINFO, SPCLOG, SPDEPS, SPAUTH, SPSYNC, SPVARS and SPMOTD
+// replies. Tags from REPLY_LONG_TAG have a u16 length, the others a u8 length.
 #define SPUN_FORMAT_VERSION 1
 
 #define REPLY_LONG_TAG      0x80
@@ -33,8 +33,12 @@
 #define TAG_NONCE           0x24
 #define TAG_REMOVED         0x25
 #define TAG_MISSING         0x26
+#define TAG_PREVIOUS        0x28
+#define TAG_NEXT            0x29
 #define TAG_DESCRIPTION     0x80
 #define TAG_CHANGELOG       0x81
+#define TAG_MOTD            0x83
+#define TAG_VARS            0x84
 
 #define NONCE_LENGTH        32
 

@@ -30,6 +30,7 @@ rows   copies the scenario and expands its "@" lines into steps of
          @LOGIN STATE           the right-hand end of the title bar: "live" or
                                 "dim" for the Log In button, "in" for the text
                                 Logged In, "none" for nothing
+         @MOTDBUTTON STATE      the MOTD button beside it: "live" or "dim"
          @APP APPID [SEL [TOP]] the app page: release SEL selected, release TOP
                                 at the top of the column
          @APPROW INDEX COMMAND  the app page of entry INDEX of COMMAND's reply
@@ -38,7 +39,12 @@ rows   copies the scenario and expands its "@" lines into steps of
                                 the whole ULA screen: the box of BANK_ui with
                                 LINES lines of text, and nothing else. INK is the
                                 Spectrum colour number of the shortcut letter.
-                                "_" is a space in TITLE. "after" checks it
+                                "_" is a space in TITLE, and INK "dim" a button
+                                that does nothing. "after" checks it
+         @MOTD SERIAL [TOP]     the message of the day SERIAL, with its line TOP (0,
+                                the first, when it is left out) at the top: "last"
+                                is the lowest TOP, and "last-N" is N lines above
+                                it. All cells of the box, and, by "after", the ULA
        These look at the state that the step before them left, with no "ready":
          @TEXT ROW COL ATTR TEXT  the cells of TEXT, with attribute ATTR
          @BLANK ROW             ROW is empty
@@ -47,6 +53,7 @@ rows   copies the scenario and expands its "@" lines into steps of
          @LAYER2 NAME WHAT...   a dump of Layer 2 for "layer2"
        These wait or act:
          @WAIT ROW COL ATTR TEXT  until the cells of TEXT are there
+         @MOTDEND SERIAL        until the last line of that message is there
          @OPEN APPID COMMAND    moves down to APPID in the list of COMMAND, whose
                                 first entry is selected, and presses ENTER
          @PICK SLUG             the same in the category picker
@@ -125,7 +132,8 @@ TAG_APP_ID, TAG_USERNAME, TAG_TITLE, TAG_VERSION, TAG_DOWNLOADS = 0x11, 0x12, 0x
 TAG_SERIAL, TAG_DATE, TAG_RELEASE, TAG_CATEGORY = 0x14, 0x17, 0x18, 0x19
 TAG_SCREENSHOT, TAG_SLOT, TAG_WIDTH = 0x1A, 0x1B, 0x1C
 TAG_CATEGORY_ENTRY, TAG_SLUG = 0x20, 0x21
-TAG_DESCRIPTION, TAG_CHANGELOG = 0x80, 0x81
+TAG_PREVIOUS, TAG_NEXT = 0x28, 0x29
+TAG_DESCRIPTION, TAG_CHANGELOG, TAG_MOTD = 0x80, 0x81, 0x83
 LONG_TAG = 0x80
 
 TITLE_ROW, BUTTON_ROW = 1, 30
@@ -429,6 +437,52 @@ def login_cells(state):
     return cells
 
 
+def motd_button(state):
+    """The MOTD button, columns 64 to 69 of the title bar (gui/title_draw.c)."""
+    if state not in ('live', 'dim'):
+        raise SystemExit(f'@MOTDBUTTON {state}?')
+    cells = [(ord(c), ATTR_BAR if state == 'live' else ATTR_BAR_DIM) for c in ' MOTD ']
+    if state == 'live':
+        cells[1] = (ord('M'), ATTR_BAR_KEY)
+    return cells
+
+
+# The box of the message (BANK_motd): tilemap columns 10 to 69 and rows 4 to 26, with the text from row 6, column 12.
+# Attribute 0x0B is black on white under the ULA, 0x0A the same over it
+MOTD_ROWS, MOTD_WIDTH = 18, 56
+MOTD_BOX_COL, MOTD_BOX_ROW = 10, 4
+ATTR_MODAL, ATTR_MODAL_UNDER = 0x0A, 0x0B
+
+
+def motd(host, port, serial):
+    """SPMOTD SERIAL: its date, whether it has a previous and a next one, and its lines."""
+    reply = {tag: value for tag, value in fields(reply_block(host, port, f'SPMOTD {serial}'))}
+    if number(reply[TAG_SERIAL]) != int(serial):
+        raise SystemExit(f'SPMOTD {serial}: serial {number(reply[TAG_SERIAL])}')
+    return text(reply[TAG_DATE]), TAG_PREVIOUS in reply, TAG_NEXT in reply, wrap(text(reply[TAG_MOTD]), MOTD_WIDTH, 1 << 16)
+
+
+def motd_box(host, port, serial, where, name):
+    date, before, after_it, lines = motd(host, port, serial)
+    last = max(0, len(lines) - MOTD_ROWS)
+    top = last - int(where[5:] or 0) if where.startswith('last') else int(where)
+    out = [f'# message {serial}, {len(lines)} lines, line {top} at the top'] + settled()
+    for row in range(MOTD_ROWS + 5):
+        cells = [(0x20, ATTR_MODAL_UNDER)] * 60
+        at = row - 2
+        if 0 <= at < MOTD_ROWS:
+            for i, ch in enumerate(lines[top + at] if top + at < len(lines) else ''):
+                cells[2 + i] = (ord(ch), ATTR_MODAL_UNDER)
+            if last:
+                thumb = 1 + (top * (MOTD_ROWS - 3) + last // 2) // last
+                glyph = (REL_SCROLL_UP if at == 0 else REL_SCROLL_DOWN if at == MOTD_ROWS - 1
+                         else REL_SCROLL_THUMB if at == thumb else REL_SCROLL_TRACK)
+                cells[58] = (ord(glyph), ATTR_MODAL)
+        out.append(cells_line(MOTD_BOX_ROW + row, cells, MOTD_BOX_COL))
+    return out + [f'dump 5:0 8192 {name}', f'#ula {name} {MOTD_ROWS} MOTD_{date} Prev:p:{5 if before else "dim"} '
+                  f'Next:n:{5 if after_it else "dim"} Close:c:2']
+
+
 def row_cells(texts, attr=ATTR_TEXT):
     cells = [(0x20, ATTR_TEXT)] * COLUMNS
     for col, text in texts:
@@ -617,6 +671,14 @@ def expand(host, port):
             out = [f'# buttons live: {rest}'] + list_buttons(args[0], 'picker' in args)
         elif word == '@LOGIN':
             out = [f'# title bar: {rest}'] + settled() + [cells_line(TITLE_ROW, login_cells(rest), 70)]
+        elif word == '@MOTDBUTTON':
+            out = [f'# title bar: MOTD {rest}'] + settled() + [cells_line(TITLE_ROW, motd_button(rest), 64)]
+        elif word == '@MOTD':
+            dumps += 1
+            out = motd_box(host, port, args[0], args[1] if len(args) > 1 else '0', f'motd-{dumps}')
+        elif word == '@MOTDEND':
+            line = motd(host, port, rest)[3][-1]
+            out = text_line(MOTD_BOX_ROW + 2 + MOTD_ROWS - 1, MOTD_BOX_COL + 2, ATTR_MODAL_UNDER, line, 'wait')
         elif word == '@GOTO':
             out = [f'# pointer to {rest}'] + goto(int(args[0]), int(args[1]))
         elif word == '@GOTOCAT':
@@ -834,7 +896,7 @@ def layer2(scenario, rundir, host, port, datadir):
 # The box of BANK_ui (ui.h): ULA cells 1-30, the title bar, a blank row, the
 # lines, a blank row, the buttons and the bottom row
 BOX_LEFT, BOX_RIGHT = 1, 30
-ULA_BAR, ULA_BRIGHT, ULA_FRAME = 0x47, 0x40, 0x78
+ULA_BAR, ULA_BRIGHT, ULA_FRAME, ULA_DIM = 0x47, 0x40, 0x78, 0x41
 STRIPES = (0x42, 0x56, 0x74, 0x65, 0x68)
 
 
@@ -868,10 +930,10 @@ def modal_screen(lines, title, buttons, font):
     x = BOX_LEFT + 1
     for label, key, ink in buttons:
         for i in range(len(label) + 2):
-            screen[6144 + (bottom - 1) * 32 + x + i] = ULA_BAR
+            screen[6144 + (bottom - 1) * 32 + x + i] = ULA_DIM if ink == 'dim' else ULA_BAR
         text(x + 1, bottom - 1, label)
         at = label.lower().find(key)
-        if at >= 0:
+        if at >= 0 and ink != 'dim':
             screen[6144 + (bottom - 1) * 32 + x + 1 + at] = ULA_BRIGHT | int(ink)
         x += len(label) + 3
     return bytes(screen)

@@ -13,6 +13,7 @@
 - Categories can have sub-categories.
 - A release date has a time and can be in the future. The release, or a new
   app, comes out at that moment.
+- Admins can publish a message of the day for the `.spun` browser.
 - A link to an app shows its screenshot and title on other sites.
 - The text of the featured app goes around its screenshot.
 - The SPUN theme has two modes, Smooth and Crunchy. Crunchy has the pixel
@@ -26,6 +27,7 @@
 - `SPFIND` and `SPCAT` search the tags too, so every released `.spun` can
   search for tags.
 - `SPINFO` sends the tags, and `SPCATS` the parent of a sub-category.
+- New commands for the message of the day: `SPVARS` and `SPMOTD`.
 
 ### `.spun`
 
@@ -36,6 +38,8 @@
 - Asks to install the apps in My Apps that are not on this Next: Yes
   with the questions of each app, No, or Auto for all without questions.
 - Stops updates of an app: Stop, in Advanced on its page.
+- Shows a new message of the day once, when the browser starts. MOTD on the
+  title bar shows it again, and the earlier ones.
 - Install queue: Queue on an app's page adds it, Unqueue takes it out, and
   Queue on the list installs all of them.
 - BREAK stops the installs of the saved apps and of the queue, after the app

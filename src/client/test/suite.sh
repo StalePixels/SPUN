@@ -57,11 +57,14 @@ server_up() {
     [ -z "${SPUN_TEST_SERVER_UP:-}" ] || eval "$SPUN_TEST_SERVER_UP" > "$work/up.log" 2>&1 || { cat "$work/up.log"; exit 1; }
     apps remove als001 als002 bomb01 dir001 drop01 many01 rep001 self01
     data remove
+    motds clear
     (cd "$web" && node e2e/gui-catalogue.mts remove) > /dev/null
 }
 # The apps of apps.mjs, and mame-myapps.sh's of myapps.mjs, in the e2e database
 apps() { (cd "$web" && node "$here/apps.mjs" "$@"); }
 data() { (cd "$web" && node "$here/myapps.mjs" "$@"); }
+# The messages of the day of motd.mjs. A public one opens over the screen of every browser
+motds() { (cd "$web" && node "$here/motd.mjs" "$1"); }
 gui_test() { python3 "$here/gui-test.py" "$@"; }
 
 # serve NAME COMMAND...: a server in the background, that takes a free port itself and says

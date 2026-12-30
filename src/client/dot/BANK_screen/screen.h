@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 struct l2_target;
+struct modal;
 
 #define SCREEN_REGS 17
 #define SAVED_15    0
@@ -28,6 +29,8 @@ void layer2_clear(void);
 void tilemap_on(void);
 void tilemap_off(void);
 void placeholder_draw(struct l2_target *rect);
+void cells_keep(struct modal *modal);
+void cells_put(struct modal *modal);
 void splash(void);
 void splash_dma(uint16_t from) __z88dk_fastcall;
 void splash_row(uint8_t *row) __z88dk_fastcall;

@@ -28,5 +28,6 @@ extern unsigned char err_old_core[];
 extern unsigned char err_no_layer_ram[];
 extern unsigned char err_not_logged_in[];
 extern unsigned char err_login_refused[];
+extern unsigned char err_no_motd[];
 
 #endif

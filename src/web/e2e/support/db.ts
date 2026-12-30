@@ -9,7 +9,7 @@ import { settings } from "./settings";
 // tests make for themselves (so no real account is renamed or disabled), the
 // app row and the feature of the setup's test app, the T&C versions that the
 // terms tests add and the acceptances they change, the client_log rows of the client statistics tests,
-// the dependency rows of the admin's dependency tests, and the download_days rows of the download
+// the messages of the day, the dependency rows of the admin's dependency tests, and the download_days rows of the download
 // statistics tests.
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -746,4 +746,20 @@ export async function liveCategoriesInOrder(): Promise<{ slug: string; name: str
      where c.deleted_at is null
      order by coalesce(p.name, c.name), coalesce(p.id, c.id), p.id is not null, c.name, c.id`,
   );
+}
+
+export type MotdRow = {
+  id: number;
+  serial: number | null;
+  text: string;
+  published: number;
+  published_at: Date | null;
+};
+
+export async function motdRows(): Promise<MotdRow[]> {
+  return query<MotdRow>("select id, serial, text, published, published_at from motds order by id");
+}
+
+export async function removeMotds(): Promise<void> {
+  await query("delete from motds");
 }

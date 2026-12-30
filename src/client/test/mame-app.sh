@@ -63,7 +63,7 @@ PY
 # clicks on gui022's scrollbar send nothing
 thumbs=$(printf 'GET <user>/thumb/gui024/%s\n' 1 2 3 5)
 all=$(printf 'GET <user>/thumb/gui022/%s\n' 1 2 3 4 5)
-want=$(printf '%s\n' "SPINFO spun 1" "SPLIST 1" "SPINFO gui024 1" "$thumbs" "SPCLOG gui024 3" "SPINFO gui024 1" \
+want=$(printf '%s\n' "SPINFO spun 1" SPVARS "SPLIST 1" "SPINFO gui024 1" "$thumbs" "SPCLOG gui024 3" "SPINFO gui024 1" \
     "GET <user>/nxi/gui024/1" "SPINFO gui024 1" "$thumbs" "GET <user>/nxi/gui024/2" "SPINFO gui024 1" "$thumbs" \
     "SPCLOG gui024 2" "SPINFO gui024 1" "SPLIST 1" "SPINFO gui023 1" "SPLIST 1" "SPINFO gui022 1" "$all" \
     "SPCLOG gui022 10" "SPINFO gui022 1" "SPLIST 1")

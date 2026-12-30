@@ -1,4 +1,5 @@
-import type { AppId, AppInfo, Category, Changelog, FoundApp, Release, Screenshot } from "./catalogue.js";
+import type { AppId, AppInfo, Category, Changelog, FoundApp, Motd, Release, Screenshot } from "./catalogue.js";
+import { clientBytes, clientText } from "./charset.js";
 
 export const PROTOCOL_VERSION = 2;
 export const FORMAT_VERSION = 1;
@@ -36,9 +37,13 @@ export const Tag = {
   removedId: 0x25,
   missingId: 0x26,
   parent: 0x27,
+  previous: 0x28,
+  next: 0x29,
   description: 0x80,
   changelog: 0x81,
   tags: 0x82,
+  motd: 0x83,
+  vars: 0x84,
 } as const;
 
 export interface FindPage {
@@ -265,6 +270,27 @@ export function encodeSync(page: SyncPage): Uint8Array {
   return out.reply();
 }
 
+// SPVARS: one "KEY=value" line for each entry, each ended by a line feed.
+export function encodeVars(vars: Readonly<Record<string, string>>): Uint8Array {
+  const out = new Writer();
+  out.text(Tag.vars, Object.entries(vars).map(([key, value]) => `${key}=${value}\n`).join(""));
+  return out.reply();
+}
+
+export function encodeMotd(motd: Motd): Uint8Array {
+  const out = new Writer();
+  out.u16(Tag.serial, motd.serial);
+  out.text(Tag.date, motd.date);
+  if (motd.previous !== null) {
+    out.u16(Tag.previous, motd.previous);
+  }
+  if (motd.next !== null) {
+    out.u16(Tag.next, motd.next);
+  }
+  out.field(Tag.motd, clientBytes(motd.text));
+  return out.reply();
+}
+
 export function encodeError(code: string): Uint8Array {
   return Uint8Array.from([...Buffer.from(code, "ascii"), 13, 10]);
 }
@@ -457,4 +483,24 @@ export function decodeChangelog(bytes: Uint8Array): Changelog {
     if (tag === Tag.changelog) release.changelog = fieldText(value);
   }
   return release;
+}
+
+export function decodeVars(bytes: Uint8Array): Record<string, string> {
+  const field = readReply(bytes).find(({ tag }) => tag === Tag.vars);
+  const lines = field ? fieldText(field.value).split("\n").filter((line) => line !== "") : [];
+  return Object.fromEntries(
+    lines.map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+  );
+}
+
+export function decodeMotd(bytes: Uint8Array): Motd {
+  const motd: Motd = { serial: 0, date: "", previous: null, next: null, text: "" };
+  for (const { tag, value } of readReply(bytes)) {
+    if (tag === Tag.serial) motd.serial = fieldNumber(value);
+    if (tag === Tag.date) motd.date = fieldText(value);
+    if (tag === Tag.previous) motd.previous = fieldNumber(value);
+    if (tag === Tag.next) motd.next = fieldNumber(value);
+    if (tag === Tag.motd) motd.text = clientText(value);
+  }
+  return motd;
 }

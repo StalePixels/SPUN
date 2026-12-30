@@ -139,12 +139,12 @@ $(TMP_DIR)/BANK_gui.o: $(call lst_files,BANK_gui/gui.lst) $(call lst_files,BANK_
 		--datasegBANK_44 --bsssegBANK_44   \
 		@BANK_gui/gui.lst @BANK_ui/ui.lst -o$@
 
-# BANK_SCREEN: the screen set-up (layers, font, NextZXOS's back) and the splash
-$(TMP_DIR)/BANK_screen.o: $(call lst_files,BANK_screen/screen.lst) BANK_screen/specp437_128-255.bin $(DEPS) | dirs
+# BANK_SCREEN: the screen set-up (layers, font, NextZXOS's back), the splash, and the message of the day with its text
+$(TMP_DIR)/BANK_screen.o: $(call lst_files,BANK_screen/screen.lst) $(call lst_files,BANK_motd/motd.lst) BANK_screen/specp437_128-255.bin $(DEPS) | dirs
 	$(CC) $(CCFLAGS) -c \
 		--codesegBANK_41 --constsegBANK_41 \
 		--datasegBANK_41 --bsssegBANK_41   \
-		@BANK_screen/screen.lst -o$@
+		@BANK_screen/screen.lst @BANK_motd/motd.lst -o$@
 
 # BANK_LOGIN: the login, the pairing and their crypto
 $(TMP_DIR)/BANK_login.o: $(call lst_files,BANK_login/login.lst) $(if $(PAIR_LST),$(call lst_files,$(PAIR_LST))) $(DEPS) | dirs pairing

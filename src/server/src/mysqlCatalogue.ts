@@ -9,6 +9,7 @@ import {
   type Category,
   type Changelog,
   type FoundApp,
+  type Motd,
   type Release,
   type Screenshot,
 } from "./catalogue.js";
@@ -329,6 +330,23 @@ export function poolCatalogue(pool: Pick<Pool, "query" | "getConnection">): Cata
          ON DUPLICATE KEY UPDATE removed_at = COALESCE(removed_at, NOW())`,
         [userId, id],
       );
+    },
+
+    async latestMotd() {
+      const [[row]] = await pool.query<RowDataPacket[]>("SELECT MAX(serial) AS serial FROM motds WHERE published");
+      return row.serial;
+    },
+
+    async motd(serial) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT m.serial, DATE_FORMAT(m.published_at, '%Y-%m-%d') AS date, m.text,
+           (SELECT MAX(serial) FROM motds WHERE published AND serial < m.serial) AS previous,
+           (SELECT MIN(serial) FROM motds WHERE published AND serial > m.serial) AS next
+         FROM motds m
+         WHERE m.published AND m.serial = ?`,
+        [serial],
+      );
+      return rows.length === 0 ? null : (rows[0] as Motd);
     },
   };
 }

@@ -16,3 +16,5 @@ uint8_t queueCount;
 bool offered;
 bool stopped;
 unsigned char cardError[33];
+struct motd_reply motdReply;
+uint16_t motdLatest;

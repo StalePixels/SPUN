@@ -37,8 +37,10 @@ import {
   encodeError,
   encodeFind,
   encodeInfo,
+  encodeMotd,
   encodeNonce,
   encodeSync,
+  encodeVars,
 } from "./codec.js";
 import { LoginLimit } from "./loginlimit.js";
 import { syncMyApps, type SyncResult } from "./myapps.js";
@@ -102,6 +104,10 @@ export class SPUNServer extends Server {
         return { bytes: await this.saveApp(params) };
       case "SPSTOP":
         return { bytes: await this.stopApp(params) };
+      case "SPVARS":
+        return { bytes: await this.vars() };
+      case "SPMOTD":
+        return { bytes: await this.motd(params) };
       case "LOG":
         await this.clientLog(params);
         return { bytes: new Uint8Array() };
@@ -306,6 +312,20 @@ export class SPUNServer extends Server {
     }
     this.lastGot = { id, serial, depends: ids };
     return encodeDepends(ids);
+  }
+
+  private async vars(): Promise<Uint8Array> {
+    const latest = await this.catalogue.latestMotd();
+    return encodeVars(latest === null ? {} : { MOTD: String(latest) });
+  }
+
+  private async motd(params: readonly string[]): Promise<Uint8Array> {
+    const serial = params[0] === undefined ? await this.catalogue.latestMotd() : parseSerial(params[0]);
+    if (serial === null && params[0] !== undefined) {
+      return encodeError("BadQuery_ERROR");
+    }
+    const motd = serial === null ? null : await this.catalogue.motd(serial);
+    return motd === null ? encodeError("No MOTD") : encodeMotd(motd);
   }
 
   private challengeKey(params: readonly string[]): Uint8Array {

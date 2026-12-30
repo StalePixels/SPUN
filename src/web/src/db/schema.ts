@@ -151,6 +151,16 @@ export const terms = mysqlTable("terms", {
   deletedAt: timestamp("deleted_at"),
 });
 
+// The messages of the day of `.spun`. serial is null for a draft, set at the first publish, and never changes.
+export const motds = mysqlTable("motds", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  serial: smallint("serial", { unsigned: true }).unique(),
+  text: text("text").notNull(),
+  published: boolean("published").notNull().default(false),
+  publishedAt: timestamp("published_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 // A dot command or core name that no release may install, unless its app has an override. Admins keep the list.
 export const reservedNames = mysqlTable(
   "reserved_names",

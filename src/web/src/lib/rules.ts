@@ -648,6 +648,30 @@ export function parseTermsId(value: string): number | null {
   return parseFeatureId(value);
 }
 
+export function parseMotdId(value: string): number | null {
+  return parseFeatureId(value);
+}
+
+export const MOTD_COLUMNS = 56;
+
+// The same lines as text_wrap() in the client (src/client/dot/BANK_app/text_wrap.c).
+export function wrapText(text: string, width: number): string[] {
+  const chars = Array.from(text);
+  const lines: string[] = [];
+  let start = 0;
+  while (start < chars.length) {
+    let end = start;
+    while (end < chars.length && chars[end] !== "\n" && end - start < width) end++;
+    if (end - start === width && end < chars.length && chars[end] !== " " && chars[end] !== "\n") {
+      const space = chars.lastIndexOf(" ", end);
+      if (space > start) end = space;
+    }
+    lines.push(chars.slice(start, end).join(""));
+    start = chars[end] === " " || chars[end] === "\n" ? end + 1 : end;
+  }
+  return lines;
+}
+
 const dayFormat = new Intl.DateTimeFormat("en", {
   day: "numeric",
   month: "short",

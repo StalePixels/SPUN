@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+struct motd_reply;
+
 // Where gui_get puts a file in Layer 2: a thumbnail of width x height at x, y of 320x256 Layer 2,
 // or with width 0 an NXI, whose palette goes to the Layer 2 palette and its pixels from the start of Layer 2
 struct l2_target {
@@ -35,6 +37,7 @@ unsigned char *gui_info(void);
 unsigned char *gui_next_release(void);
 unsigned char *gui_release_at(uint16_t index);
 unsigned char *gui_clog(void);
+unsigned char *gui_motd(struct motd_reply *reply);
 unsigned char *gui_get(struct l2_target *target);
 unsigned char *gui_categories(unsigned char *text);
 unsigned char *gui_next_category(void);

@@ -83,6 +83,13 @@ export interface AppCategoryRow {
   categoryId: number;
 }
 
+export interface MotdRow {
+  serial: number | null;
+  text: string;
+  published: boolean;
+  publishedAt: string | null;
+}
+
 export interface Tables {
   users: UserRow[];
   apps: AppRow[];
@@ -96,6 +103,7 @@ export interface Tables {
   savedApps?: SavedRow[];
   // Each countDownload() call, in order.
   downloads?: { id: string; serial: number }[];
+  motds?: MotdRow[];
 }
 
 // A time as a datetime column gives it.
@@ -169,6 +177,13 @@ export function fakeCatalogue(tables: Tables): Catalogue {
       downloads: app.downloads ?? 0,
     };
   };
+
+  const publicMotds = () =>
+    (tables.motds ?? [])
+      .flatMap(({ serial, text, published, publishedAt }) =>
+        published && serial !== null ? [{ serial, text, date: publishedAt ?? "" }] : [],
+      )
+      .sort((a, b) => a.serial - b.serial);
 
   const saved = (): SavedRow[] => (tables.savedApps ??= []);
   const savedRow = (userId: string, appId: string): SavedRow | undefined =>
@@ -327,6 +342,18 @@ export function fakeCatalogue(tables: Tables): Catalogue {
       } else {
         saved().unshift({ userId, appId: id, removed: true });
       }
+    },
+
+    async latestMotd() {
+      return publicMotds().at(-1)?.serial ?? null;
+    },
+
+    async motd(serial) {
+      const rows = publicMotds();
+      const at = rows.findIndex((row) => row.serial === serial);
+      return at === -1
+        ? null
+        : { ...rows[at], previous: rows[at - 1]?.serial ?? null, next: rows[at + 1]?.serial ?? null };
     },
   };
 }

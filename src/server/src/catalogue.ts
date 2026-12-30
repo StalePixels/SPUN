@@ -70,6 +70,15 @@ export interface Changelog extends Release {
   changelog: string | null;
 }
 
+// previous and next are the nearest public serials, null at the ends.
+export interface Motd {
+  serial: number;
+  date: string;
+  previous: number | null;
+  next: number | null;
+  text: string;
+}
+
 export interface ClientLog {
   connectionId: string;
   address: string | null;
@@ -128,6 +137,10 @@ export interface Catalogue {
   // The same rule as saveApp in the CMS (src/web/src/lib/saved.ts). False when the app is not public.
   saveApp(userId: string, id: AppId): Promise<boolean>;
   stopApp(userId: string, id: AppId): Promise<void>;
+  // The highest public serial; null when no message is public.
+  latestMotd(): Promise<number | null>;
+  // Null when the message is not public.
+  motd(serial: number): Promise<Motd | null>;
 }
 
 const APP_ID_RE = /^[0-9a-z]{6}$/;

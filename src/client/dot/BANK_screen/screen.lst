@@ -11,3 +11,4 @@ tilemap_off.c
 placeholder_draw.c
 splash.c
 splash_dma.asm
+cells_keep.c

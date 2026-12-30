@@ -50,6 +50,8 @@
 #define MODAL_TEXT      56
 #define MODAL_BUTTONS   3
 #define MODAL_LABEL     11
+// An ink of struct modal: the button does nothing
+#define BUTTON_DIM      0xFF
 
 #define ULA_AREAS       5
 #define TILE_AREAS      2
@@ -91,6 +93,20 @@ struct modal {
     uint8_t inks[MODAL_BUTTONS];
     uint8_t lineCount;
     uint8_t count;
+    // The rows for text; more than lineCount when the caller of modal_open draws the text itself
+    uint8_t height;
+    uint8_t top;
+    uint8_t left[MODAL_BUTTONS];
+    unsigned char event;
+};
+
+// What gui_motd found. text is in the NBN block. A serial of 0 is none
+struct motd_reply {
+    uint16_t serial;
+    uint16_t previous;
+    uint16_t next;
+    unsigned char *text;
+    uint16_t length;
 };
 
 extern volatile uint16_t ptr_x;
@@ -117,7 +133,12 @@ extern bool offered;
 extern bool stopped;
 // NextZXOS's text of a card error, for message_show
 extern unsigned char cardError[33];
-extern const struct gui_button loginButton;
+extern struct modal modal;
+extern struct motd_reply motdReply;
+// The highest public serial; 0 when there is no message
+extern uint16_t motdLatest;
+extern const struct gui_button titleButtons[];
+extern const uint8_t titleButtonCount;
 
 void im2_save(void);
 void im2_on(void);
