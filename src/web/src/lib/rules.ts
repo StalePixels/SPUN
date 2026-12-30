@@ -519,7 +519,14 @@ export function searchOf(params: Record<string, string | string[] | undefined>):
   return text === "" ? "" : `?${text}`;
 }
 
-export function catalogueHref(base: string, query: string, page: number): string {
+// The slugs of ?without=enhancers,rts that are in known, in its order.
+export function parseWithout(value: string | string[] | undefined, known: string[]): string[] {
+  const slugs = parseQuery(value).split(",");
+  return known.filter((slug) => slugs.includes(slug));
+}
+
+// without: slugs of sub-categories to leave out. They need no encoding.
+export function catalogueHref(base: string, query: string, page: number, without: string[] = []): string {
   const params = new URLSearchParams();
   if (query !== "") {
     params.set("q", query);
@@ -527,7 +534,7 @@ export function catalogueHref(base: string, query: string, page: number): string
   if (page > 1) {
     params.set("page", String(page));
   }
-  const search = params.toString();
+  const search = [params.toString(), without.length > 0 ? `without=${without.join(",")}` : ""].filter((part) => part !== "").join("&");
   return search === "" ? base : `${base}?${search}`;
 }
 

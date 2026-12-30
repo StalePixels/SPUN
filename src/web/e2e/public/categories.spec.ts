@@ -1,5 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import {
+  appRow,
   categoryBySlug,
   insertApp,
   insertCategory,
@@ -157,7 +158,7 @@ test("a category also shows the apps of its live sub-categories, each app once",
       expect(await links(`/catalogue/${slug}`), slug).toContain(sub.slug);
       const [main, below] = [await rowOf("category-links"), await rowOf("subcategory-links")];
       expect(below.y, "a row of its own").toBeGreaterThanOrEqual(main.y + main.height);
-      await expect(page.getByTestId("subcategory-links").getByRole("link")).toHaveText(["E2E Sub"]);
+      await expect(page.getByTestId("subcategory-links").getByTestId(/^category-link-/)).toHaveText(["E2E Sub"]);
       await expect(page.locator('[data-testid^="category-link-"][aria-current="page"]')).toHaveAttribute(
         "data-testid",
         `category-link-${slug}`,
@@ -167,6 +168,27 @@ test("a category also shows the apps of its live sub-categories, each app once",
 
     await unlinkCategory(setup.appId, sub.id);
     expect(await listedAppIds(page, `/catalogue/${sub.slug}`)).toEqual([inSub]);
+
+    // Hidden in its parent: the parent's own apps stay, also in a search and in the Markdown copy.
+    const parent = `/catalogue/${setup.own.slug}`;
+    const without = `${parent}?without=${sub.slug}`;
+    await page.goto(`/catalogue/${sub.slug}`);
+    await expect(page.getByTestId(`category-hide-${sub.slug}`)).toHaveCount(0);
+    await page.goto(`${parent}?q=e2e`);
+    await page.getByTestId(`category-hide-${sub.slug}`).click();
+    await expect(page).toHaveURL((url) => url.pathname === parent && url.search === `?q=e2e&without=${sub.slug}`);
+    expect(await listedAppIds(page, without)).toEqual([setup.appId]);
+    expect((await listedAppIds(page, `${parent}?without=no-such-one`)).sort()).toEqual(both);
+    expect(await (await page.request.get(`${parent}.md?without=${sub.slug}`)).text()).not.toContain(inSub);
+    expect(await (await page.request.get(`${parent}.md`)).text()).toContain(inSub);
+
+    await page.goto(without);
+    await page.getByTestId("catalogue-search-input").fill((await appRow(inSub)).title);
+    await page.getByTestId("catalogue-search-submit").click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("without") === sub.slug && url.searchParams.get("q") !== null);
+    await expect(page.getByTestId("catalogue-empty")).toBeVisible();
+    await page.getByTestId(`category-show-${sub.slug}`).click();
+    await expect(page.getByTestId(`catalogue-app-${inSub}`)).toBeVisible();
 
     await markCategoryDeleted(sub.id);
     expect(await listedAppIds(page, `/catalogue/${setup.own.slug}`)).toEqual([setup.appId]);

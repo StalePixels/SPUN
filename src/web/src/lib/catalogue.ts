@@ -8,7 +8,7 @@ import { appCategoryList, appCategoryMap, liveCategories, liveCategory, type Cat
 import { db } from "./db";
 import { liveFeature } from "./featured";
 import { isOut } from "./released";
-import { CATALOGUE_PAGE_SIZE, categoriesToLink, FEATURED, isoDay, releaseTimes, searchTerms, type Visibility } from "./rules";
+import { CATALOGUE_PAGE_SIZE, categoriesToLink, FEATURED, isoDay, parseWithout, releaseTimes, searchTerms, type Visibility } from "./rules";
 import { appScreenshots, mainScreenshots, type Screenshot } from "./screenshots";
 
 export type CatalogueRow = {
@@ -156,6 +156,7 @@ export async function cataloguePage(
   categoryId: number | null,
   query: string,
   viewerId: string | null,
+  withoutIds: number[] = [],
 ): Promise<{ rows: CatalogueRow[]; more: boolean }> {
   const rows = await db()
     .select({
@@ -173,6 +174,7 @@ export async function cataloguePage(
       and(
         isPublic(),
         categoryId === null ? undefined : inCategory(categoryId),
+        ...withoutIds.map((id) => not(inCategory(id))),
         query === "" ? eq(apps.visibility, "listed") : and(shownIn(["listed"], viewerId), matches(query)),
       ),
     )
@@ -288,6 +290,8 @@ export type CatalogueView = {
   category: (Category & { parentId: number | null }) | null;
   // The ones the page links to.
   links: LiveCategory[];
+  // The slugs of the sub-categories of category that are left out.
+  without: string[];
   categories: LiveCategory[];
   rows: CatalogueRow[];
   more: boolean;
@@ -299,6 +303,7 @@ export async function catalogueView(
   page: number,
   query: string,
   viewerId: string | null,
+  without?: string | string[],
 ): Promise<CatalogueView | null> {
   const category = slug === null ? null : await liveCategory(slug);
   if (slug !== null && !category) {
@@ -307,8 +312,11 @@ export async function catalogueView(
   const live = await liveCategories();
   const categories = await withApps(live);
   const links = categoriesToLink(live, category?.id ?? null).filter((link) => categories.includes(link));
-  const { rows, more } = await cataloguePage(page, category?.id ?? null, query, viewerId);
-  return { category, categories, links, rows, more };
+  const below = links.filter((link) => category !== null && link.parentId === category.id);
+  const hidden = parseWithout(without, below.map((link) => link.slug));
+  const hiddenIds = below.filter((link) => hidden.includes(link.slug)).map((link) => link.id);
+  const { rows, more } = await cataloguePage(page, category?.id ?? null, query, viewerId, hiddenIds);
+  return { category, categories, links, without: hidden, rows, more };
 }
 
 export type AppView = { app: PublicApp; releases: PublicRelease[]; categories: Category[]; screenshots: Screenshot[] };

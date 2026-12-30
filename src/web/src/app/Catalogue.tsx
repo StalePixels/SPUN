@@ -9,18 +9,28 @@ import { SectionMenu } from "./SectionMenu";
 import { Screenshot } from "./Screenshot";
 
 // The same page for / (slug null) and for each category URL.
-export async function Catalogue({ slug, page, query }: { slug: string | null; page: number; query: string }) {
+export async function Catalogue({
+  slug,
+  page,
+  query,
+  without: asked,
+}: {
+  slug: string | null;
+  page: number;
+  query: string;
+  without?: string | string[];
+}) {
   const user = await currentUser();
-  const view = await catalogueView(slug, page, query, user?.id ?? null);
+  const view = await catalogueView(slug, page, query, user?.id ?? null, asked);
   if (!view) {
     notFound();
   }
-  const { category, categories, links, rows, more } = view;
+  const { category, categories, links, without, rows, more } = view;
   const below = links.filter((item) => item.parentId !== null);
   const above = categories.find((item) => item.id === category?.parentId);
   const section = (item: { slug: string; name: string }) => ({ href: `/catalogue/${item.slug}`, key: item.slug, label: item.name });
   const base = category ? `/catalogue/${category.slug}` : "/catalogue";
-  const markdown = catalogueHref(`${base}.md`, query, page);
+  const markdown = catalogueHref(`${base}.md`, query, page, without);
   return (
     <>
       <link rel="alternate" type="text/markdown" href={markdown} />
@@ -35,6 +45,7 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
           placeholder="e.g. tetris"
           data-testid="catalogue-search-input"
         />
+        {without.length > 0 && <input type="hidden" name="without" value={without.join(",")} />}
         <button type="submit" className="btn btn-primary text-nowrap" aria-label="Search" data-testid="catalogue-search-submit">
           <i className="bi bi-search me-sm-1" />
           <span className="d-none d-sm-inline">Search</span>
@@ -56,15 +67,37 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
         />
       )}
       {below.length > 0 && (
-        <SectionMenu
-          id="subcategory-links"
-          item="category-link"
-          label="Sub-categories"
-          variant="pills"
-          className="gap-2 mb-3"
-          sections={below.map(section)}
-          active={category?.slug ?? null}
-        />
+        <nav className="nav nav-pills gap-2 mb-3" aria-label="Sub-categories" data-testid="subcategory-links">
+          {below.map((item) => {
+            const open = item.slug === category?.slug;
+            const hidden = without.includes(item.slug);
+            const others = hidden ? without.filter((slug) => slug !== item.slug) : [...without, item.slug];
+            const action = `${hidden ? "Show" : "Hide"} ${item.name}`;
+            return (
+              <span key={item.id} className="d-inline-flex">
+                <Link
+                  href={`/catalogue/${item.slug}`}
+                  data-testid={`category-link-${item.slug}`}
+                  className={`nav-link${open ? " active" : ""}${hidden ? " text-decoration-line-through" : ""}`}
+                  aria-current={open ? "page" : undefined}
+                >
+                  {item.name}
+                </Link>
+                {item.parentId === category?.id && (
+                  <Link
+                    href={catalogueHref(base, query, 1, others)}
+                    data-testid={`category-${hidden ? "show" : "hide"}-${item.slug}`}
+                    className="nav-link px-2"
+                    title={action}
+                    aria-label={action}
+                  >
+                    <i className={`bi ${hidden ? "bi-eye" : "bi-eye-slash"}`} />
+                  </Link>
+                )}
+              </span>
+            );
+          })}
+        </nav>
       )}
       {rows.length === 0 ? (
         <p className="text-body-secondary mb-4" data-testid="catalogue-empty">
@@ -77,7 +110,7 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
         <nav className="d-flex justify-content-between mb-4" aria-label="Pages">
           {page > 1 ? (
             <Link
-              href={catalogueHref(base, query, page - 1)}
+              href={catalogueHref(base, query, page - 1, without)}
               className="btn btn-outline-primary"
               data-testid="catalogue-previous"
             >
@@ -88,7 +121,7 @@ export async function Catalogue({ slug, page, query }: { slug: string | null; pa
             <span />
           )}
           {more && (
-            <Link href={catalogueHref(base, query, page + 1)} className="btn btn-outline-primary" data-testid="catalogue-next">
+            <Link href={catalogueHref(base, query, page + 1, without)} className="btn btn-outline-primary" data-testid="catalogue-next">
               Next
               <i className="bi bi-chevron-right ms-1" />
             </Link>

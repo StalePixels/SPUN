@@ -30,7 +30,7 @@ export default async function CatalogueEntry({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; q?: string | string[]; without?: string | string[] }>;
 }) {
   await requireRegistration();
   const { slug } = await params;
@@ -44,6 +44,6 @@ export default async function CatalogueEntry({
   if (parseAppId(slug)) {
     return <AppPage id={slug} />;
   }
-  const { page, q } = await searchParams;
-  return <Catalogue slug={slug} page={parsePage(page)} query={parseQuery(q)} />;
+  const { page, q, without } = await searchParams;
+  return <Catalogue slug={slug} page={parsePage(page)} query={parseQuery(q)} without={without} />;
 }

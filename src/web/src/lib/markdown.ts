@@ -94,10 +94,10 @@ function catalogueMarkdown(view: CatalogueView, page: number, query: string): st
   }
   const pages = [];
   if (page > 1) {
-    pages.push(link("Previous page", catalogueHref(base, query, page - 1)));
+    pages.push(link("Previous page", catalogueHref(base, query, page - 1, view.without)));
   }
   if (view.more) {
-    pages.push(link("Next page", catalogueHref(base, query, page + 1)));
+    pages.push(link("Next page", catalogueHref(base, query, page + 1, view.without)));
   }
   if (pages.length > 0) {
     lines.push(pages.join(" | "), "");
@@ -189,7 +189,7 @@ function llmsText(categories: LiveCategory[]): string {
     "",
     "## Search",
     "",
-    "- `/catalogue.md?q={text}`: the listed apps whose title, description or tags contain the text, in any case. Each `#tag` in the text is a separate term, and an app must match every term: `?q=%232-player+%23rts` finds the apps with both tags. Write `#` as `%23`. `/catalogue/{category}.md?q={text}` searches in one category. `?page=N` works here too.",
+    "- `/catalogue.md?q={text}`: the listed apps whose title, description or tags contain the text, in any case. Each `#tag` in the text is a separate term, and an app must match every term: `?q=%232-player+%23rts` finds the apps with both tags. Write `#` as `%23`. `/catalogue/{category}.md?q={text}` searches in one category. `/catalogue/{category}.md?without={sub-category},{sub-category}` leaves out the apps of those sub-categories. `?page=N` works here too.",
     "",
     "## App pages",
     "",
@@ -589,7 +589,7 @@ export async function catalogueResponse(slug: string | null, request: Request): 
   const page = parsePage(value("page"));
   const query = parseQuery(value("q"));
   const user = await currentUser();
-  const view = await catalogueView(slug, page, query, user?.id ?? null);
+  const view = await catalogueView(slug, page, query, user?.id ?? null, value("without"));
   return markdownResponse(view ? catalogueMarkdown(view, page, query) : null);
 }
 

@@ -106,7 +106,7 @@ SPUN ignores empty lines and lines that start with `#` or `;`. If a line is bad,
 
 The catalogue is also on the web site, at `/catalogue`. You can read it without an account.
 
-- Search with the search box, and filter by category. A category also shows the apps in its sub-categories. The links to its sub-categories show when you open it.
+- Search with the search box, and filter by category. A category also shows the apps in its sub-categories. The links to its sub-categories show when you open it. The eye beside a sub-category hides its apps from the list and the search, and brings them back.
 - To search for tags, put a `#` before each one. `#2 #rts` finds the apps that have both, in any order. You can add other words: `tank #rts`. A tag also finds longer tags that start with it, so `#2` finds `#2-player`. The app's page shows its tags, and each one is a link to a search for it.
 - The app id, for `.spun get`, is on each app in the list and on the app's page.
 - Open an app to see its details, and to download the latest release as a zip.

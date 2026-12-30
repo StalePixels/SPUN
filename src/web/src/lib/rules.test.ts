@@ -8,6 +8,7 @@ import {
   DEPENDS_MAX,
   appLimitFor,
   catalogueHref,
+  parseWithout,
   searchOf,
   invalidCharacters,
   canCreateApp,
@@ -242,6 +243,14 @@ describe("catalogueHref", () => {
     expect(catalogueHref("/", "", 2)).toBe("/?page=2");
     expect(catalogueHref("/games", "a&b c", 1)).toBe("/games?q=a%26b+c");
     expect(catalogueHref("/index.md", "zx", 3)).toBe("/index.md?q=zx&page=3");
+  });
+
+  it("keeps the sub-categories that are left out", () => {
+    expect(catalogueHref("/catalogue/games", "", 1, ["rts"])).toBe("/catalogue/games?without=rts");
+    expect(catalogueHref("/catalogue/games", "zx", 2, ["enhancers", "rts"])).toBe("/catalogue/games?q=zx&page=2&without=enhancers,rts");
+    expect(parseWithout("rts,nope,enhancers,rts", ["enhancers", "puzzle", "rts"])).toEqual(["enhancers", "rts"]);
+    expect(parseWithout(undefined, ["rts"])).toEqual([]);
+    expect(parseWithout(["rts", "rts"], ["rts"])).toEqual([]);
   });
 
   it("encodes the # of a tag, so it is not the URL's fragment", () => {
