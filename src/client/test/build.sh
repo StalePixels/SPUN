@@ -7,7 +7,7 @@
 #   dot/BUILD-test-s/spun: the Makefile's default server, for the test of -s and -p. It has no "Log In".
 #   dot/BUILD-test-repair/spun: as BUILD-test, with the self-repair, for mame-repair.sh.
 #     The others have no self-repair, as a build of any NAME but spun.
-# ZOPT is empty: the release build's --max-allocs-per-node takes hours.
+# ZOPT is empty, for a faster build than the release's --max-allocs-per-node200000.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
