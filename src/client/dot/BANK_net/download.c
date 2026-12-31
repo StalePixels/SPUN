@@ -19,22 +19,26 @@ static void net_string(unsigned char *dest, uint16_t length) {
     dest[at] = 0;
 }
 
-static void receive_block(uint16_t length) __z88dk_fastcall {
+static unsigned char *receive_block(uint16_t length) __z88dk_fastcall {
     uint8_t retries = 3;
 
     while(!NBN_GetBlock(length)) {
         retries--;
-        if(!retries) NBN_Fail(err_transfer_error);
+        if(!retries) return fail(err_transfer_error);
 
         NET_PutCh(NBN_BLOCK_FAIL);
         NET_Send("\x0D\x0A", 2);
     }
 
-    if(!NBN_WriteBlock(file_out, length)) exit(errno);
+    if(NBN_WriteBlock(file_out, length)) return NULL;
+    if(!keepGoing) exit(errno);
+    return err_unzip_write;
 }
 
+// An error with downloading set comes from the middle of the file: net_again must follow it
 unsigned char *download(char *id) {
     unsigned char *error;
+    uint16_t blockSize;
 
     sprintf(nbnBuff, "GET %s/%s-%04x.zip\x0A", username, id, serial);
     NET_Send(nbnBuff, strlen(nbnBuff));
@@ -45,6 +49,7 @@ unsigned char *download(char *id) {
     NET_GetUInt16((uint8_t *)&remainder);
     net_string(filename, sizeof(filename));
 
+    downloading = true;
     errno = 0;
     file_out = esxdos_f_open(zipPath, ESXDOS_MODE_W | ESXDOS_MODE_CT);
     if (errno)
@@ -53,25 +58,26 @@ unsigned char *download(char *id) {
         gui_end();
         printf("Could not create:\n %s\n", zipPath);
 
-        exit(errno);
+        if(!keepGoing) exit(errno);
+        return err_unzip_create;
     }
-    downloading = true;
 
     if(!quiet) printf("File: %s\nSize: %lu bytes\n", filename, (unsigned long)size);
 
+    blockSize = block_size(size, blocks);
     done = 0;
     total = blocks + 1;
     for(;blocks>0;blocks--) {
         NET_PutCh(NBN_BLOCK_SUCCESS);
         NET_Send("\x0D\x0A", 2);
 
-        receive_block(nbnFileBlockSize);
+        if((error = receive_block(blockSize))) return error;
         progress(PROGRESS_DOWNLOAD, ++done, total, filename);
     }
     NET_Send("!", 1);
     NET_Send("\x0D\x0A", 2);
 
-    receive_block(remainder);
+    if((error = receive_block(remainder))) return error;
     progress(PROGRESS_DOWNLOAD, ++done, total, filename);
     NET_PutCh(NBN_BLOCK_SUCCESS);
     NET_Send("\x0D\x0A", 2);

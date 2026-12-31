@@ -1084,6 +1084,11 @@ def proxy(host, port, log_path, held=None, release=None):
             line = b''
             try:
                 while data := client.recv(4096):
+                    # As a connection that the ESP opened again after an idle time: .spun has asked for
+                    # 16K blocks, and the server has not heard it
+                    if os.environ.get('SPUN_TEST_SMALL_BLOCKS') and b'BLOCKSIZE ' in data:
+                        data = re.sub(rb'BLOCKSIZE \d+\n', b'', data)
+                        client.sendall(b'!\r\n')
                     line += data
                     while b'\n' in line:
                         command, line = line.split(b'\n', 1)

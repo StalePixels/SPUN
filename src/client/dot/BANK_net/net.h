@@ -21,6 +21,7 @@ extern unsigned char entryName[33];
 
 void net_open(void);
 void net_close(void);
+void net_again(void);
 unsigned char *spun_find(char *text);
 unsigned char *spun_info(char *id);
 unsigned char *send_info(char *id) __z88dk_fastcall;
@@ -38,6 +39,7 @@ unsigned char *gui_next_release(void);
 unsigned char *gui_release_at(uint16_t index);
 unsigned char *gui_clog(void);
 unsigned char *gui_motd(struct motd_reply *reply);
+uint16_t block_size(uint32_t size, uint32_t blocks);
 unsigned char *gui_get(struct l2_target *target);
 unsigned char *gui_categories(unsigned char *text);
 unsigned char *gui_next_category(void);

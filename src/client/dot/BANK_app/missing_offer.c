@@ -36,16 +36,17 @@ void offers_end(void) {
     tm_blank(0, TITLE_ROW + 1, GUI_COLUMNS * (BUTTON_ROW - TITLE_ROW - 1), ATTR_TEXT);
 }
 
-// The page of appid, as app_offer, and its install with no question when it has a suggested directory
-static void app_auto(void) {
+// The page of appid, as app_offer, and its install with no question, but for the directory of a new app that suggests none.
+// An installed app stays where it is
+void app_auto(void) {
     unsigned char *error;
 
     if(!page_offer()) return;
     error = os_call(BANK_PACKAGES, (far_ptr_fn_t)install_check, appid);
-    if(!error && !*suggestDir) {
+    if(!error && installCase == INSTALL_NEW && !*suggestDir) {
         error = app_install();
     } else if(!error) {
-        sprintf(installDir, "C:%s", suggestDir);
+        if(installCase == INSTALL_NEW) sprintf(installDir, "C:%s", suggestDir);
         error = os_call(BANK_PACKAGES, (far_ptr_fn_t)gui_install, appid);
         if(!error) error = depWarning;
     }

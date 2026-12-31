@@ -5,16 +5,14 @@
 # Line 20 traps every dot command error: it saves an empty file named
 # /zt/err and the line number, then goes to the next line (CONTINUE would run
 # the dot command again). Of the .spunzip lines, 40 (q at the prompt) and 180
-# (a zip whose method is implode) must fail, and no other. The stock .unzip
-# fails on SFIRST at line 240.
+# (a zip whose method is implode) must fail, and no other.
 # Line 30 answers
 # y, n and a for P1 to P3 (P4 and P5 then go without asking), line 40
 # answers q for P1. Every file of ASK.ZIP is already in both directories.
 # Line 90 (-o) and line 100 (--quiet) write over files that are there, with
 # no prompt; a prompt would wait for a key and stop the run.
 # Paths that name the drive are quoted: a bare colon would end the statement.
-# The stock .unzip runs last, DFIRST first: on SFIRST it writes 233 bytes of
-# the first file and resets the machine.
+# The stock .unzip runs last. It does not get SFIRST: it hangs on it.
 put @SPUNZIP@ /dot/SPUNZIP
 put @WORK@/ASK.ZIP /zt/a/ASK.ZIP
 put @WORK@/old/P1.TXT /zt/a/P1.TXT
@@ -47,7 +45,6 @@ put @WORK@/DFIRST.ZIP /zt/c/DFIRST.ZIP
 put @WORK@/IMPL.ZIP /zt/i/IMPL.ZIP
 put @WORK@/MAC.ZIP /zt/mu/MAC.ZIP
 put @WORK@/DFIRST.ZIP /zt/nd/DFIRST.ZIP
-put @WORK@/SFIRST.ZIP /zt/ns/SFIRST.ZIP
 autostart ON ERROR ERROR TO e,l: SAVE "c:/zt/err"+STR$ l CODE 0,1: GO TO l+10
 autostart .spunzip /zt/a/ASK.ZIP /zt/a
 autostart .spunzip /zt/aq/ASK.ZIP /zt/aq
@@ -69,8 +66,6 @@ autostart CD "c:/zt/mu"
 autostart .unzip MAC.ZIP
 autostart CD "c:/zt/nd"
 autostart .unzip DFIRST.ZIP
-autostart CD "c:/zt/ns"
-autostart .unzip SFIRST.ZIP
 autostart FOR i=0 TO 1 STEP 0: NEXT i
 steps
 wait basic 20
@@ -85,6 +80,5 @@ wait basic 40
 type q
 limit 60
 wait basic 190
-# The stock .unzip, and its reset
-wait basic 240
-wait reset
+# The stock .unzip
+wait basic 230

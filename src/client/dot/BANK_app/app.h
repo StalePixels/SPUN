@@ -95,6 +95,7 @@ unsigned char *app_install(void);
 void app_advanced(void);
 void app_stop_updates(void);
 void app_offer(void);
+void app_auto(void);
 void offers_end(void);
 unsigned char *missing_offer(void);
 bool queue_has(void);

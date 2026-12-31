@@ -77,6 +77,8 @@ extern uint32_t minCore;
 extern bool overwriteAll;
 // "Auto" installs the missing apps: no confirmations, and existing files are overwritten
 extern bool savedAuto;
+// A fault in a dependency comes back as an error and does not end .spun, for the dependencies of .spun itself
+extern bool keepGoing;
 // Set when a dependency is not on SPUN; the browser shows it after the install or the update
 extern unsigned char *depWarning;
 // Where a new dependency with no suggested directory goes: the directory of the app that names it
@@ -96,12 +98,15 @@ extern char *getName;
 
 bool choose_dir(void);
 unsigned char *core_check(unsigned char *name, uint32_t need);
+unsigned char *fail(unsigned char *error);
 
 #ifdef __ZXNEXT
+unsigned char *drive_error(void);
 void check_install_drive(void);
 void check_start_drive(void);
 void gui_end(void);
 #else
+#define drive_error() NULL
 #define check_install_drive()
 #define gui_end()
 #define progress(stage, done, total, name)

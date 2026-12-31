@@ -136,10 +136,10 @@ function judge(c, folder, image, seen, log) {
   const event = (name) => seen.find((e) => e.event === name)
   const pair = event('pair')
 
-  // NextZXOS fetches $0000 once when ON ERROR catches the error of a dot command. The step "noreset" is after the boot
+  // The step "noreset" is after the boot
   const output = log.split('\n')
   const resets = output.slice(output.findIndex((line) => /^harness: step .* noreset/.test(line))).filter((line) => line.startsWith('harness: reset'))
-  need(resets.length <= (c.error ? 1 : 0) && !resets.some((line) => line.includes('machine reset')), `reset: ${resets}`)
+  need(resets.length === 0, `reset: ${resets}`)
   need(state('before') && state('before') === state('after'), `state: ${state('before')} -> ${state('after')}`)
   if (c.error) need(texts.some((t) => t.endsWith('TRAPPED')) && state('message') === c.error, `error: ${state('message')}`)
   else need(texts.some((t) => t.endsWith('AFTER')), 'no AFTER')
@@ -199,7 +199,7 @@ async function test(name) {
     scenario.push(`put ${join(folder, 'old.key')} /sys/nbnid.key`)
   }
   // The limit is for .nbnid's own clock: it waits 30 seconds for a reply. The last step gives probe.lua its last look
-  scenario.push('steps', 'wait basic 20', c.error ? 'noreset machine' : 'noreset', 'limit 90',
+  scenario.push('steps', 'wait basic 20', 'noreset', 'limit 90',
     ...(c.steps ?? []).map((line) => line.replace('ANSWER', answer).replace('STEPS', stepsAt)), `wait screen ${c.error ? 'TRAPPED' : 'AFTER'}`, 'snap end')
   writeFileSync(join(folder, `nbnid-${name}.scn`), scenario.join('\n') + '\n')
 

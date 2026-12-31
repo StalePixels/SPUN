@@ -141,6 +141,7 @@ unsigned char *gui_get(struct l2_target *file) {
     uint32_t size;
     uint32_t blocks;
     uint16_t remainder;
+    uint16_t blockSize;
 
     target = file;
     at.palette = file->width ? NXI_PALETTE : 0;
@@ -165,11 +166,12 @@ unsigned char *gui_get(struct l2_target *file) {
     NET_GetUInt32((uint8_t *)&blocks);
     NET_GetUInt16((uint8_t *)&remainder);
     while(NET_GetUChar());
+    blockSize = block_size(size, blocks);
 
     for(; blocks; blocks--) {
         NET_PutCh(NBN_BLOCK_SUCCESS);
         NET_Send("\x0D\x0A", 2);
-        block(nbnFileBlockSize);
+        block(blockSize);
     }
     NET_Send("!", 1);
     NET_Send("\x0D\x0A", 2);

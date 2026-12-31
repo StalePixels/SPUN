@@ -133,5 +133,4 @@ for name in README.TXT __MACOSX/._README.TXT ._SPARE.TXT .DS_Store sub/.DS_Store
     unzipped .unzip "/zt/mu/$name" "$work/mac/$name"
 done
 pair .unzip /zt/nd
-pair .unzip /zt/ns
 suite_end

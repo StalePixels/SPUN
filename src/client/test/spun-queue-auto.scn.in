@@ -1,0 +1,42 @@
+# Auto in the install queue, with no key file: two apps go in from their pages,
+# and Auto installs both with no question. mym002 is installed already, in another directory, and stays there.
+put @SPUN@ /dot/SPUN
+put @CAT@ /sys/spun.cat
+autostart .spun -p @PORT@ -q
+autostart PRINT "SPUNQUEUEDONE"
+autostart FOR i=0 TO 1 STEP 0: NEXT i
+steps
+wait basic 20
+noreset
+
+@BUTTONS schq
+type s
+type Myapps O
+type {ENTER}
+ready
+@TEXT 4 1 4 myo001
+type {ENTER}
+type u
+type b
+@BUTTONS schqu
+type {DOWN}{ENTER}
+type u
+type b
+@BUTTONS schqu
+type u
+ready
+@TEXT 4 1 0 myo001 Myapps Old
+@TEXT 5 1 0 mym002 Myapps Other
+@TEXT 30 20 4 uto
+@TEXT 30 27 4 lear
+type a
+limit 60
+wait file @LOG@ 1 GET e2emyapps/myo001
+@TEXT 27 1 0 Hold BREAK to stop
+@BLANK 30
+wait file @LOG@ 1 GET e2emyapps/mym002
+@BUTTONS schq
+@NOULA
+type q
+wait screen SPUNQUEUEDONE
+wait basic 40

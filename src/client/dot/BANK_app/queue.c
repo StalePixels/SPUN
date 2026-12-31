@@ -8,15 +8,18 @@
 
 #define QUEUE_BACK      0
 #define QUEUE_INSTALL   1
-#define QUEUE_CLEAR      2
+#define QUEUE_AUTO       2
+#define QUEUE_CLEAR      3
+#define QUEUE_BUTTONS    4
 
 static unsigned char ids[QUEUE_MAX][7];
 static unsigned char titles[QUEUE_MAX][33];
 
-static const struct gui_button queueButtons[] = {
+static const struct gui_button queueButtons[QUEUE_BUTTONS] = {
     { QUEUE_BACK, 1, BUTTON_ROW, 'b', "Back" },
     { QUEUE_INSTALL, 8, BUTTON_ROW, 'i', "Install" },
-    { QUEUE_CLEAR, 18, BUTTON_ROW, 'c', "Clear" },
+    { QUEUE_AUTO, 18, BUTTON_ROW, 'a', "Auto" },
+    { QUEUE_CLEAR, 25, BUTTON_ROW, 'c', "Clear" },
 };
 
 static void said(const unsigned char *text) {
@@ -72,19 +75,21 @@ static void queue_draw(void) {
         tm_text(1, QUEUE_ROW + at, ids[at], ATTR_TEXT);
         tm_text(8, QUEUE_ROW + at, titles[at], ATTR_TEXT);
     }
-    for(at = 0; at != sizeof(queueButtons) / sizeof(queueButtons[0]); at++) button_draw(&queueButtons[at]);
+    for(at = 0; at != QUEUE_BUTTONS; at++) button_draw(&queueButtons[at]);
 }
 
 // Each app leaves the queue after its turn, installed or not. BREAK keeps the ones that had no turn,
-// and the one whose dialog it closed
+// and the one whose dialog it closed. With savedAuto there are no questions
 unsigned char *queue_install(void) {
     while(queueCount) {
         strcpy(appid, ids[0]);
-        app_offer();
+        if(savedAuto) app_auto();
+        else app_offer();
         if(stopped) break;
         queue_drop(0);
         if(break_seen()) break;
     }
+    savedAuto = false;
     offers_end();
     return NULL;
 }
@@ -99,13 +104,14 @@ unsigned char *queue_run(void) {
         event = input_poll();
         if(!event) continue;
         if(event == KEY_EDIT) return NULL;
-        action = event == INPUT_CLICK ? button_at(queueButtons, 3) : button_key(queueButtons, 3, event);
+        action = event == INPUT_CLICK ? button_at(queueButtons, QUEUE_BUTTONS) : button_key(queueButtons, QUEUE_BUTTONS, event);
         if(action == QUEUE_BACK) return NULL;
         if(action == QUEUE_CLEAR) {
             queueCount = 0;
             return NULL;
         }
-        if(action == QUEUE_INSTALL) {
+        if(action == QUEUE_INSTALL || action == QUEUE_AUTO) {
+            savedAuto = action == QUEUE_AUTO;
             return queue_install();
         }
     }

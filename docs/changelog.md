@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 - 20261231
 
 ### CMS
 
@@ -51,18 +51,28 @@
 - Shows a new message of the day once, when the browser starts. MOTD on the
   title bar shows it again, and the earlier ones.
 - Install queue: Queue on an app's page adds it, Unqueue takes it out, and
-  Queue on the list installs all of them.
+  Queue on the list installs all of them, one by one or, with Auto, without
+  questions.
 - BREAK stops the installs of the saved apps and of the queue, after the app
   in progress. It says so at once, while you hold the key. The apps that are
   left stay in the queue.
 - Cancel in the question for the install directory.
-- After `.spun` updates itself, the new one starts at once and does the
-  command you typed.
 - `.spun update` with many installed apps is much faster.
+- Fixed pictures and downloads that stopped with "Timed out waiting for byte"
+  when `.spun` had been idle for ten minutes.
 - Fixed updates and reinstalls that stopped with an error when the app's
   install directory was missing. The directory is made again.
 - The key hints on an app's page are hidden during an install, and its
   buttons too when more than one app installs.
+
+## 0.9.10 - 20261230
+
+### `.spun`
+
+- After `.spun` updates itself, the new one starts at once and does the
+  command you typed.
+- When `.spun` updates or repairs itself, the apps it depends on are
+  installed too. If one cannot be installed, `.spun` updates all the same.
 
 ## 0.9.9 - 20261225
 

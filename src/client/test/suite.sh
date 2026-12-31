@@ -55,7 +55,7 @@ trap finish EXIT
 server_up() {
     server=up
     [ -z "${SPUN_TEST_SERVER_UP:-}" ] || eval "$SPUN_TEST_SERVER_UP" > "$work/up.log" 2>&1 || { cat "$work/up.log"; exit 1; }
-    apps remove als001 als002 bomb01 dir001 drop01 many01 rep001 self01
+    apps remove als001 als002 bomb01 dep001 dep002 dep003 dep005 dir001 drop01 many01 rep001 self01
     data remove
     motds clear
     (cd "$web" && node e2e/gui-catalogue.mts remove) > /dev/null

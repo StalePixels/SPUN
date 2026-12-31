@@ -1,7 +1,9 @@
 check_version.c
 download.c
+block_size.c
 latest.c
 net_close.c
+net_again.c
 net_open.c
 page_request.c
 print_wrapped.c
