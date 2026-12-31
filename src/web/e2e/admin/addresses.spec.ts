@@ -159,7 +159,8 @@ test("an address over the limit shows as limited; Clear resets its count and All
   const names = [ip, second].flatMap((address) => [`ip:${address}`, `oauth:${address}`]);
   const since = new Date().toISOString();
   try {
-    for (const name of names) await setRateCount(name, ipPerMinute);
+    // Over the limit, not at it: the test can go into the next minute, which has had no request of its own.
+    for (const name of names) await setRateCount(name, ipPerMinute + 1);
     expect(await statusFrom(request, ip, "/api/apps")).toBe(429);
     expect(await statusFrom(request, ip, "/api/apps")).toBe(429);
     expect(await statusFrom(request, ip, "/oauth/token", "POST")).toBe(429);

@@ -37,7 +37,7 @@ void offers_end(void) {
 }
 
 // The page of appid, as app_offer, and its install with no question, but for the directory of a new app that suggests none.
-// An installed app stays where it is
+// An installed app stays where it is, and one that is up to date is not installed again
 void app_auto(void) {
     unsigned char *error;
 
@@ -45,7 +45,7 @@ void app_auto(void) {
     error = os_call(BANK_PACKAGES, (far_ptr_fn_t)install_check, appid);
     if(!error && installCase == INSTALL_NEW && !*suggestDir) {
         error = app_install();
-    } else if(!error) {
+    } else if(!error && installCase != INSTALL_AGAIN) {
         if(installCase == INSTALL_NEW) sprintf(installDir, "C:%s", suggestDir);
         error = os_call(BANK_PACKAGES, (far_ptr_fn_t)gui_install, appid);
         if(!error) error = depWarning;

@@ -19,7 +19,7 @@
 #                              BREAK during Auto, in the browser and in .spun update
 #   spun-queue.scn.in          the install queue in the browser, with no key file
 #   spun-queue-break.scn.in    Cancel and BREAK in the queue
-#   spun-queue-auto.scn.in     Auto in the queue, with an app that is installed already
+#   spun-queue-auto.scn.in     Auto in the queue, with an app that is up to date already
 #   spun-saved-yes-break.scn.in
 #                              Yes to the question for the saved apps, then BREAK
 # Before the runs it adds the user e2emyapps with its apps to the e2e database
@@ -129,8 +129,8 @@ if wanted queue; then
     installed queue-break mym002
     check "queue-auto spun.cat" "$(lines "mym002 0001 1.0 C:/apps/elsewhere" "myo001 0001 1.0 C:/apps/myapps/myo001")" "$(catalogue queue-auto /sys/spun.cat | sort)"
     installed queue-auto myo001
-    echo "mym002 for mame-myapps.sh" > "$work/mym002.txt"
-    file queue-auto /apps/elsewhere/mym002.txt "$work/mym002.txt"
+    check "queue-auto commands" "GET e2emyapps/myo001-0001.zip" "$(commands queue-auto)"
+    file queue-auto /apps/elsewhere/mym002.txt none
     file queue-auto /apps/myapps/mym002/mym002.txt none
 fi
 

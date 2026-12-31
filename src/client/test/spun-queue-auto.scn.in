@@ -1,5 +1,5 @@
 # Auto in the install queue, with no key file: two apps go in from their pages,
-# and Auto installs both with no question. mym002 is installed already, in another directory, and stays there.
+# and Auto brings both up to date with no question. mym002 is installed and up to date, so it is not downloaded.
 put @SPUN@ /dot/SPUN
 put @CAT@ /sys/spun.cat
 autostart .spun -p @PORT@ -q
@@ -34,7 +34,6 @@ limit 60
 wait file @LOG@ 1 GET e2emyapps/myo001
 @TEXT 27 1 0 Hold BREAK to stop
 @BLANK 30
-wait file @LOG@ 1 GET e2emyapps/mym002
 @BUTTONS schq
 @NOULA
 type q

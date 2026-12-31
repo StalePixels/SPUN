@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 - 20261231
+
+### `.spun`
+
+- Fixed Auto in the install queue, which installed apps again when they were
+  already up to date. It now skips them.
+
 ## 1.0.0 - 20261231
 
 ### CMS
