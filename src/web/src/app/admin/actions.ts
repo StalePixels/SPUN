@@ -58,47 +58,33 @@ import {
   adminUpdateUser,
   adminUploadRelease,
   requireAdmin,
-  type CategoryFields,
-  type FeatureFields,
-  type TermsFields,
 } from "@/lib/admin";
+import {
+  checkAppChanges,
+  checkCategoryFields,
+  checkFeatureFields,
+  checkReleaseChanges,
+  checkTermsFields,
+  checkUserLimits,
+  type CategoryInput,
+  type PublicationInput,
+} from "@/lib/adminfields";
 import { parseAddressLimit } from "@/lib/addresses";
 import { parseAppId } from "@/lib/apps";
 import { liveCategories } from "@/lib/categories";
 import { clientIpFrom } from "@/lib/clientip";
 import type { DependsApp } from "@/lib/depends";
-import { appUploadLimit } from "@/lib/limits";
-import { parseMinCore } from "@/lib/mincore";
 import { checkMotd } from "@/lib/motd";
 import { parseRuleAction } from "@/lib/networks";
 import { parseNameKind } from "@/lib/reservednames";
-import { checkUpload, formFile, uploadNames } from "@/lib/releases";
+import { checkAppUpload, formFile } from "@/lib/releases";
 import { checkScreenshot } from "@/lib/screenshots";
 import {
   dependsFromText,
-  checkArticle,
-  checkCategoryChoice,
-  checkCategoryName,
-  checkCategorySlug,
-  checkChangelog,
-  checkDescription,
-  checkCategoryInstallDir,
-  checkRequiredInstallDir,
-  checkTags,
-  checkPublishAt,
-  checkReleaseDate,
-  checkTermsText,
-  checkTitle,
   checkUsernameInput,
-  checkVersion,
-  checkVisibility,
-  lineFeeds,
   parseLimit,
-  type LimitInput,
   parseSerial,
-  parseUploadLimit,
   parseSlot,
-  parseSpecificity,
 } from "@/lib/rules";
 import { DEFAULT_APP_LIMIT } from "@/lib/settings";
 import type { Problem } from "@/lib/problems";
@@ -122,57 +108,23 @@ export async function saveUser(userId: string, _prev: FormState, formData: FormD
   if (!user) {
     return { error: { code: "user.notFound" } };
   }
-  const limit =
-    formData.get("ownLimit") === "on"
-      ? parseLimit(String(formData.get("appLimit") ?? ""))
-      : ({ ok: true, limit: null } as const);
-  if (!limit.ok) {
-    return { error: limit.error };
-  }
-  if (formData.get("ownLimit") === "on" && limit.limit === null) {
-    return { error: { code: "limit.missing" } };
-  }
-  const uploadLimit =
-    formData.get("ownUploadLimit") === "on"
-      ? parseUploadLimit(String(formData.get("uploadLimitMb") ?? ""))
-      : ({ ok: true, mb: null } as const);
-  if (!uploadLimit.ok) {
-    return { error: uploadLimit.error };
-  }
-  const requestLimit = ownRateLimit(formData, "ownRequestLimit", "requestsPerMinute", "requestLimit.missing");
-  if (!requestLimit.ok) {
-    return { error: requestLimit.error };
-  }
-  const uploadRate = ownRateLimit(formData, "ownUploadRate", "uploadsPerHour", "uploadRate.missing");
-  if (!uploadRate.ok) {
-    return { error: uploadRate.error };
-  }
-  const result = await adminUpdateUser(userId, {
-    appLimit: limit.limit,
-    uploadLimitMb: uploadLimit.mb,
-    requestsPerMinute: requestLimit.limit,
-    uploadsPerHour: uploadRate.limit,
-    isAdmin: formData.get("isAdmin") === "on",
+  const own = (toggle: string, field: string) => (formData.get(toggle) === "on" ? text(formData, field) : null);
+  const checked = checkUserLimits({
+    appLimit: own("ownLimit", "appLimit"),
+    uploadLimitMb: own("ownUploadLimit", "uploadLimitMb"),
+    requestsPerMinute: own("ownRequestLimit", "requestsPerMinute"),
+    uploadsPerHour: own("ownUploadRate", "uploadsPerHour"),
   });
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  const result = await adminUpdateUser(userId, { ...checked.changes, isAdmin: formData.get("isAdmin") === "on" });
   if (result.error) {
     return { error: result.error };
   }
   revalidatePath("/admin/users");
   revalidatePath(`/admin/users/${userId}`);
   return { saved: true };
-}
-
-function ownRateLimit(
-  formData: FormData,
-  toggle: string,
-  field: string,
-  missing: "requestLimit.missing" | "uploadRate.missing",
-): LimitInput {
-  if (formData.get(toggle) !== "on") {
-    return { ok: true, limit: null };
-  }
-  const parsed = parseLimit(String(formData.get(field) ?? ""));
-  return parsed.ok && parsed.limit === null ? { ok: false, error: { code: missing } } : parsed;
 }
 
 function text(formData: FormData, name: string): string {
@@ -190,41 +142,26 @@ export async function saveAdminApp(rawId: string, _prev: FormState, formData: Fo
   if (!appId) {
     return { error: { code: "app.notFound" } };
   }
-  const title = text(formData, "title");
-  const description = lineFeeds(text(formData, "description"));
-  const error = checkTitle(title) ?? checkDescription(description);
-  if (error) {
-    return { error };
-  }
-  const tags = checkTags(text(formData, "tags"));
-  if (!tags.ok) {
-    return { error: tags.error };
-  }
-  const dir = checkRequiredInstallDir(text(formData, "installDir"));
-  if (!dir.ok) {
-    return { error: dir.error };
-  }
-  const core = parseMinCore(text(formData, "minCore"));
-  if (!core.ok) {
-    return { error: core.error };
-  }
-  const values = formData
+  const categories = formData
     .getAll("categories")
     .filter((value) => typeof value === "string")
     .map(Number);
-  const choice = checkCategoryChoice(values, await liveCategories());
-  if (!choice.ok) {
-    return { error: choice.error };
-  }
-  const shown = checkVisibility(text(formData, "visibility"));
-  if (!shown.ok) {
-    return { error: shown.error };
-  }
-  const result = await adminUpdateApp(
-    appId,
-    { title, description, tags: tags.tags, installDir: dir.installDir, minCore: core.minCore, visibility: shown.visibility },
-    choice.ids,
+  const checked = checkAppChanges(
+    {
+      title: text(formData, "title"),
+      description: text(formData, "description"),
+      tags: text(formData, "tags"),
+      installDir: text(formData, "installDir"),
+      minCore: text(formData, "minCore"),
+      categories,
+      visibility: text(formData, "visibility"),
+    },
+    await liveCategories(),
   );
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  const result = await adminUpdateApp(appId, checked.changes, checked.categoryIds);
   if (result.error) {
     return { error: result.error };
   }
@@ -242,13 +179,14 @@ export async function uploadAdminRelease(
   if (!appId) {
     return { error: { code: "app.notFound" } };
   }
-  const checked = await checkUpload(
-    text(formData, "version"),
-    text(formData, "releaseDate"),
-    text(formData, "changelog"),
+  const checked = await checkAppUpload(
+    appId,
+    {
+      version: text(formData, "version"),
+      releaseDate: text(formData, "releaseDate"),
+      changelog: text(formData, "changelog"),
+    },
     await formFile(formData.get("file")),
-    await uploadNames(appId),
-    await appUploadLimit(appId),
   );
   if (!checked.ok) {
     return { error: checked.error };
@@ -462,24 +400,15 @@ export async function saveAdminRelease(
   if (!appId || !serial) {
     return { error: { code: "app.notFound" } };
   }
-  const version = text(formData, "version");
-  const versionError = checkVersion(version);
-  if (versionError) {
-    return { error: versionError };
-  }
-  const date = checkReleaseDate(text(formData, "releaseDate"));
-  if (!date.ok) {
-    return { error: date.error };
-  }
-  const log = checkChangelog(text(formData, "changelog"));
-  if (!log.ok) {
-    return { error: log.error };
-  }
-  const result = await adminUpdateRelease(appId, serial, {
-    version,
-    releasedAt: date.releasedAt,
-    changelog: log.changelog,
+  const checked = checkReleaseChanges({
+    version: text(formData, "version"),
+    releaseDate: text(formData, "releaseDate"),
+    changelog: text(formData, "changelog"),
   });
+  if (!checked.ok) {
+    return { error: checked.error };
+  }
+  const result = await adminUpdateRelease(appId, serial, checked.changes);
   if (result.error) {
     return { error: result.error };
   }
@@ -543,7 +472,10 @@ export async function disableAdminUser(userId: string): Promise<FormState> {
 
 export async function enableAdminUser(userId: string): Promise<FormState> {
   await requireAdmin();
-  await adminEnableUser(userId);
+  const result = await adminEnableUser(userId);
+  if (result.error) {
+    return { error: result.error };
+  }
   userPaths(userId);
   return {};
 }
@@ -558,34 +490,24 @@ export async function deleteAdminUser(userId: string): Promise<FormState> {
   return {};
 }
 
-function categoryInput(formData: FormData): { fields: CategoryFields; error: Problem | null } {
-  const slug = text(formData, "slug");
-  const name = text(formData, "name");
+function categoryInput(formData: FormData): CategoryInput {
   const parent = text(formData, "parent");
-  const dir = checkCategoryInstallDir(text(formData, "installDir"), parent !== "");
-  const specificity = parseSpecificity(text(formData, "specificity"));
-  const fields = {
-    slug,
-    name,
+  return {
+    slug: text(formData, "slug"),
+    name: text(formData, "name"),
     parentId: parent === "" ? null : Number(parent),
-    installDir: dir.ok ? dir.installDir : "",
-    specificity: specificity.ok ? specificity.specificity : 0,
+    installDir: text(formData, "installDir"),
+    specificity: text(formData, "specificity"),
   };
-  const error =
-    checkCategorySlug(slug) ??
-    checkCategoryName(name) ??
-    (dir.ok ? null : dir.error) ??
-    (specificity.ok ? null : specificity.error);
-  return { fields, error };
 }
 
 export async function addAdminCategory(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
-  const { fields, error } = categoryInput(formData);
-  if (error) {
-    return { error };
+  const checked = checkCategoryFields(categoryInput(formData));
+  if (!checked.ok) {
+    return { error: checked.error };
   }
-  const result = await adminAddCategory(fields);
+  const result = await adminAddCategory(checked.changes);
   if (result.error) {
     return { error: result.error };
   }
@@ -595,11 +517,11 @@ export async function addAdminCategory(_prev: FormState, formData: FormData): Pr
 
 export async function saveAdminCategory(id: number, _prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
-  const { fields, error } = categoryInput(formData);
-  if (error) {
-    return { error };
+  const checked = checkCategoryFields(categoryInput(formData));
+  if (!checked.ok) {
+    return { error: checked.error };
   }
-  const result = await adminUpdateCategory(id, fields);
+  const result = await adminUpdateCategory(id, checked.changes);
   if (result.error) {
     return { error: result.error };
   }
@@ -683,7 +605,8 @@ export async function setAdminAddressRule(address: string, _prev: FormState, for
 export async function removeAdminIpRule(id: number): Promise<FormState> {
   await requireAdmin();
   const { error } = await adminRemoveIpRule(await ownIp(), Number(id));
-  if (error) {
+  // A rule that another page removed already is gone, as asked.
+  if (error && error.code !== "addressRule.notFound") {
     return { error };
   }
   revalidatePath(ADDRESSES_PATH);
@@ -701,21 +624,9 @@ export async function clearAdminIpRefusal(address: string, rawLimit: string): Pr
 
 const FEATURED_PATH = "/admin/featured";
 
-// A published feature stays published on save; unpublish is its own action.
-function featureFields(
-  formData: FormData,
-  stored: { published: boolean; publishAt: Date | null } | null,
-): { error: Problem } | FeatureFields {
-  const article = checkArticle(text(formData, "article"));
-  if (!article.ok) {
-    return { error: article.error };
-  }
-  const time = checkPublishAt(text(formData, "publishAt"), stored?.publishAt ?? null, new Date());
-  if (!time.ok) {
-    return { error: time.error };
-  }
-  const published = stored?.published === true || text(formData, "intent") === "publish";
-  return { article: article.article, published, publishAt: time.publishAt ?? (published ? "now" : null) };
+// A published one stays published on save; unpublish is its own action.
+function publicationInput(formData: FormData): PublicationInput {
+  return { publishAt: text(formData, "publishAt"), publish: text(formData, "intent") === "publish" };
 }
 
 export async function createAdminFeature(rawAppId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -724,11 +635,15 @@ export async function createAdminFeature(rawAppId: string, _prev: FormState, for
   if (!appId) {
     return { error: { code: "app.notFound" } };
   }
-  const fields = featureFields(formData, null);
-  if ("error" in fields) {
-    return { error: fields.error };
+  const checked = checkFeatureFields(
+    { article: text(formData, "article"), ...publicationInput(formData) },
+    null,
+    new Date(),
+  );
+  if (!checked.ok) {
+    return { error: checked.error };
   }
-  const result = await adminCreateFeature(appId, fields);
+  const result = await adminCreateFeature(appId, checked.changes);
   if (result.error) {
     return { error: result.error };
   }
@@ -742,11 +657,15 @@ export async function saveAdminFeature(id: number, _prev: FormState, formData: F
   if (!feature) {
     return { error: { code: "feature.notFound" } };
   }
-  const fields = featureFields(formData, feature);
-  if ("error" in fields) {
-    return { error: fields.error };
+  const checked = checkFeatureFields(
+    { article: text(formData, "article"), ...publicationInput(formData) },
+    feature,
+    new Date(),
+  );
+  if (!checked.ok) {
+    return { error: checked.error };
   }
-  const result = await adminUpdateFeature(id, fields);
+  const result = await adminUpdateFeature(id, checked.changes);
   if (result.error) {
     return { error: result.error };
   }
@@ -776,30 +695,13 @@ export async function deleteAdminFeature(id: number): Promise<FormState> {
 
 const TERMS_PATH = "/admin/terms";
 
-// As featureFields: a scheduled version stays published on save.
-function termsFields(
-  formData: FormData,
-  stored: { published: boolean; publishAt: Date | null } | null,
-): { error: Problem } | TermsFields {
-  const checked = checkTermsText(text(formData, "text"));
+export async function createAdminTerms(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const checked = checkTermsFields({ text: text(formData, "text"), ...publicationInput(formData) }, null, new Date());
   if (!checked.ok) {
     return { error: checked.error };
   }
-  const time = checkPublishAt(text(formData, "publishAt"), stored?.publishAt ?? null, new Date());
-  if (!time.ok) {
-    return { error: time.error };
-  }
-  const published = stored?.published === true || text(formData, "intent") === "publish";
-  return { text: checked.text, published, publishAt: time.publishAt ?? (published ? "now" : null) };
-}
-
-export async function createAdminTerms(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
-  const fields = termsFields(formData, null);
-  if ("error" in fields) {
-    return { error: fields.error };
-  }
-  await adminCreateTerms(fields);
+  await adminCreateTerms(checked.changes);
   revalidatePath(TERMS_PATH);
   redirect(TERMS_PATH);
 }
@@ -810,11 +712,11 @@ export async function saveAdminTerms(id: number, _prev: FormState, formData: For
   if (!version) {
     return { error: { code: "terms.notFound" } };
   }
-  const fields = termsFields(formData, version);
-  if ("error" in fields) {
-    return { error: fields.error };
+  const checked = checkTermsFields({ text: text(formData, "text"), ...publicationInput(formData) }, version, new Date());
+  if (!checked.ok) {
+    return { error: checked.error };
   }
-  const result = await adminUpdateTerms(id, fields);
+  const result = await adminUpdateTerms(id, checked.changes);
   if (result.error) {
     return { error: result.error };
   }

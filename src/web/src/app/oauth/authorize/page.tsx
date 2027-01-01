@@ -8,9 +8,10 @@ import {
   oauthError,
   parseAuthorizeParams,
   redirectHost,
+  resourceUrls,
   type AuthorizeParams,
 } from "@/lib/oauth";
-import { errorUrl, findClient, urls } from "@/lib/oauthserver";
+import { asksForAdmin, errorUrl, findClient, urls } from "@/lib/oauthserver";
 import { mustAcceptTerms } from "@/lib/rules";
 import { currentUser } from "@/lib/session";
 import { currentTermsId } from "@/lib/terms";
@@ -77,7 +78,8 @@ export default async function Authorize({
   }
   const lookup = params.clientId ? await findClient(params.clientId) : { error: { code: "oauth.unknownClient" as const } };
   const client = "client" in lookup ? lookup.client : null;
-  const check = checkAuthorizeRequest(params, client, urls().resource);
+  const forAdmin = await asksForAdmin(user.id, params);
+  const check = checkAuthorizeRequest(params, client, resourceUrls(urls(), forAdmin).resource);
   if (!check.ok && check.redirect && params.redirectUri !== undefined) {
     redirect(errorUrl(params.redirectUri, oauthError(check.error), params.state));
   }
@@ -100,10 +102,19 @@ export default async function Authorize({
           {redirectHost(params.redirectUri)}
         </dd>
       </dl>
+      {forAdmin ? (
+        <Alert variant="danger" data-testid="oauth-admin-warning">
+          If you allow it, this client gets admin access to all of SPUN: every user, every app and every setting, not
+          only your own.
+        </Alert>
+      ) : (
+        <p>
+          If you allow it, this client can do all that you can do with your apps on SPUN, as an API key can: make,
+          change and delete apps, releases and screenshots.
+        </p>
+      )}
       <p>
-        If you allow it, this client can do all that you can do with your apps on SPUN, as an API key can: make,
-        change and delete apps, releases and screenshots. You can disconnect it at any time on the{" "}
-        <Link href="/me/keys">API keys</Link> page.
+        You can disconnect it at any time on the <Link href="/me/keys">API keys</Link> page.
       </p>
       <Alert variant="warning" data-testid="oauth-local-warning">
         The answer goes to a program on this computer. Allow it only if you started this connection yourself just now.

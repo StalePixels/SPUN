@@ -60,7 +60,15 @@ export default async function Keys() {
         </div>
       </div>
       <h2 className="h4 mb-3" data-testid="grants-heading">MCP clients</h2>
-      <p>An MCP client that you allowed on SPUN can do all that an API key can. Disconnect it here.</p>
+      <p>
+        An MCP client that you allowed on SPUN can do all that an API key can.{" "}
+        {grants.some((grant) => grant.isAdmin) && (
+          <span data-testid="grants-admin-help">
+            One with the Admin mark works as an admin instead, on every user and every app.{" "}
+          </span>
+        )}
+        Disconnect a client here.
+      </p>
       {grants.length === 0 ? (
         <p className="text-body-secondary mb-4" data-testid="grants-empty">
           You have no connected MCP clients.
@@ -78,7 +86,14 @@ export default async function Keys() {
           <tbody>
             {grants.map((grant) => (
               <tr key={grant.id} data-testid={`grant-${grant.id}`}>
-                <td data-testid="grant-name">{grant.clientName}</td>
+                <td>
+                  <span data-testid="grant-name">{grant.clientName}</span>
+                  {grant.isAdmin && (
+                    <span className="badge text-bg-danger ms-2" data-testid="grant-admin">
+                      Admin
+                    </span>
+                  )}
+                </td>
                 <td>{formatDay(isoDay(grant.createdAt))}</td>
                 <td>{grant.lastUsedAt ? formatDay(isoDay(grant.lastUsedAt)) : ""}</td>
                 <td className="text-end">

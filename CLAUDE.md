@@ -49,8 +49,11 @@ of `.spun` uses.
   `FormError`, which sets `data-error` to the code.
 - Admin: `src/lib/admin.ts` and `src/app/admin/`. `requireAdmin()` is the
   real check in every admin page, action and data function; lint allows
-  imports of `admin.ts` only from `src/app/admin/`. `src/proxy.ts` is a
-  cheap cookie gate.
+  imports of `admin.ts` only from `src/app/admin/` and the tool files of the
+  admin MCP server, `src/lib/adminmcpusers.ts`, `adminmcpapps.ts` and
+  `adminmcpsite.ts` (`/mcp/admin`, admin grants only). The checks that the
+  admin forms and tools share are in `src/lib/adminfields.ts`.
+  `src/proxy.ts` is a cheap cookie gate.
 - Themes: one directory per theme in `src/themes/`, with a `theme.scss`
   that is a complete Bootstrap build. A new theme is listed in `THEMES` in
   `src/themes/index.ts`. `scripts/themes.mts` compiles each theme to
@@ -68,6 +71,9 @@ of `.spun` uses.
   nothing inside function bodies. Tests may comment freely.
 - Every app function in the GUI has its API call and its MCP tool, through
   the same src/lib function, and is in /api.md and `MCP_TOOL_OF_ROUTE`.
+- An admin function has a tool on `/mcp/admin` and no API call, and is in
+  `TOOLS_OF_EXPORT` in `src/lib/adminmcp.test.ts`. No tool changes who is an
+  admin, or enables, disables or deletes one.
 - `throw` is for exceptions only, never routine behaviour such as quitting,
   ending a session or an expected error reply.
 - The repo is public. Committed files carry placeholders; real hosts,

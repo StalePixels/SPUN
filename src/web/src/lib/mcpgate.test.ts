@@ -13,8 +13,10 @@ function grantFor(id: string, overrides: Partial<McpGrant> = {}): McpGrant {
   return {
     id,
     clientIdHash: `client-of-${id}`,
+    isAdmin: false,
     userId: "user-1",
     username: "Fanny",
+    userIsAdmin: false,
     userDisabled: false,
     deletedAt: null,
     accessExpiresAt: new Date(START_MS + 60 * 60 * 1000),
@@ -95,7 +97,7 @@ describe("checkMcpCall: token", () => {
   });
 
   it("accepts a live token and gives the grant's user", async () => {
-    expect(await checkMcpCall(call(), fake.deps)).toEqual({
+    expect(await checkMcpCall(call(), fake.deps, false)).toEqual({
       ok: true,
       user: { id: "user-1", username: "Fanny" },
       grant: { id: "grant-1", clientIdHash: "client-of-grant-1", accessExpiresAt: new Date(START_MS + 60 * 60 * 1000) },
@@ -105,7 +107,7 @@ describe("checkMcpCall: token", () => {
   });
 
   it("takes the scheme in any case", async () => {
-    expect((await checkMcpCall(call({ authorization: `bearer ${TOKEN}` }), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({ authorization: `bearer ${TOKEN}` }), fake.deps, false)).ok).toBe(true);
   });
 
   it.each([
@@ -114,7 +116,7 @@ describe("checkMcpCall: token", () => {
     ["Bearer with no token", "Bearer "],
     ["a token in two parts", `Bearer ${TOKEN} extra`],
   ])("gives 401 mcp.noToken for %s, without a lookup", async (_name, authorization) => {
-    expect(await checkMcpCall(call({ authorization }), fake.deps)).toEqual({
+    expect(await checkMcpCall(call({ authorization }), fake.deps, false)).toEqual({
       ok: false,
       status: 401,
       error: { code: "mcp.noToken" },
@@ -123,12 +125,12 @@ describe("checkMcpCall: token", () => {
   });
 
   it("gives 401 mcp.badToken for an unknown token", async () => {
-    const result = await checkMcpCall(call({ authorization: `Bearer ${ACCESS_TOKEN_PREFIX}unknown` }), fake.deps);
+    const result = await checkMcpCall(call({ authorization: `Bearer ${ACCESS_TOKEN_PREFIX}unknown` }), fake.deps, false);
     expect(result).toEqual({ ok: false, status: 401, error: { code: "mcp.badToken" } });
   });
 
   it("gives 401 mcp.badToken for a token without the access token prefix, without a lookup", async () => {
-    const result = await checkMcpCall(call({ authorization: "Bearer nbnspun-rt-refresh" }), fake.deps);
+    const result = await checkMcpCall(call({ authorization: "Bearer nbnspun-rt-refresh" }), fake.deps, false);
     expect(result).toMatchObject({ status: 401, error: { code: "mcp.badToken" } });
     expect(fake.lookups).toEqual([]);
   });
@@ -140,26 +142,68 @@ describe("checkMcpCall: token", () => {
     ["a user with no username", { username: null }],
   ])("gives 401 mcp.badToken for %s", async (_name, overrides) => {
     fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", overrides));
-    expect(await checkMcpCall(call(), fake.deps)).toEqual({ ok: false, status: 401, error: { code: "mcp.badToken" } });
+    expect(await checkMcpCall(call(), fake.deps, false)).toEqual({ ok: false, status: 401, error: { code: "mcp.badToken" } });
     expect(fake.touches).toEqual([]);
   });
 
   it("refuses a token once its expiry time has passed", async () => {
-    expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
     fake.advance(60 * 60);
-    expect(await checkMcpCall(call(), fake.deps)).toMatchObject({ status: 401, error: { code: "mcp.badToken" } });
+    expect(await checkMcpCall(call(), fake.deps, false)).toMatchObject({ status: 401, error: { code: "mcp.badToken" } });
   });
 
   it("gives 403 api.termsNotAccepted when the user has not accepted the current terms", async () => {
     fake.terms.current = 3;
     fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", { acceptedTermsId: 2 }));
-    expect(await checkMcpCall(call(), fake.deps)).toEqual({
+    expect(await checkMcpCall(call(), fake.deps, false)).toEqual({
       ok: false,
       status: 403,
       error: { code: "api.termsNotAccepted" },
     });
     fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", { acceptedTermsId: 3 }));
-    expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
+  });
+});
+
+describe("checkMcpCall: grant type", () => {
+  const badToken = { ok: false, status: 401, error: { code: "mcp.badToken" } };
+  const adminGrant = { isAdmin: true, userIsAdmin: true };
+
+  it("accepts an admin grant at /mcp/admin only", async () => {
+    const fake = fakeDeps();
+    fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", adminGrant));
+    expect((await checkMcpCall(call(), fake.deps, true)).ok).toBe(true);
+    expect(await checkMcpCall(call(), fake.deps, false)).toEqual(badToken);
+  });
+
+  it("refuses a normal grant at /mcp/admin, also an admin's own", async () => {
+    const fake = fakeDeps();
+    fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", { userIsAdmin: true }));
+    expect(await checkMcpCall(call(), fake.deps, true)).toEqual(badToken);
+    expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
+  });
+
+  it.each([
+    ["is no longer an admin", { userIsAdmin: false }],
+    ["is disabled", { userDisabled: true }],
+    ["disconnected the client", { deletedAt: new Date(START_MS - 1000) }],
+  ])("refuses an admin grant on the next call after its user %s", async (_name, change) => {
+    const fake = fakeDeps();
+    fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", adminGrant));
+    expect((await checkMcpCall(call(), fake.deps, true)).ok).toBe(true);
+    fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", { ...adminGrant, ...change }));
+    expect(await checkMcpCall(call(), fake.deps, true)).toEqual(badToken);
+  });
+
+  it("keeps the Origin, size, rate and terms checks at /mcp/admin", async () => {
+    const fake = fakeDeps();
+    fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", adminGrant));
+    expect(await checkMcpCall(call({ origin: "null" }), fake.deps, true)).toMatchObject({ status: 403, error: { code: "mcp.origin" } });
+    expect(await checkMcpCall(call({ "content-length": String(API_JSON_BODY_MAX + 1) }), fake.deps, true)).toMatchObject({ status: 413 });
+    fake.terms.current = 1;
+    expect(await checkMcpCall(call(), fake.deps, true)).toMatchObject({ status: 403, error: { code: "api.termsNotAccepted" } });
+    fake.terms.current = null;
+    expect(await checkMcpCall(call({}, "192.0.2.9", batch(API_KEY_PER_MINUTE)), fake.deps, true)).toMatchObject({ status: 429 });
   });
 });
 
@@ -167,25 +211,25 @@ describe("checkMcpCall: Origin", () => {
   it.each(["https://evil.example", "null", ""])("gives 403 mcp.origin for Origin %j, before the rate limit and the lookup", async (origin) => {
     const fake = fakeDeps();
     for (let n = 0; n < API_IP_PER_MINUTE + 5; n += 1) {
-      expect(await checkMcpCall(call({ origin }), fake.deps)).toEqual({ ok: false, status: 403, error: { code: "mcp.origin" } });
+      expect(await checkMcpCall(call({ origin }), fake.deps, false)).toEqual({ ok: false, status: 403, error: { code: "mcp.origin" } });
     }
     expect(fake.lookups).toEqual([]);
-    expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
   });
 });
 
 describe("checkMcpCall: body", () => {
   it("gives the parsed body, and null for a body that is not JSON", async () => {
     const fake = fakeDeps();
-    expect(await checkMcpCall(call({}, "192.0.2.1", batch(2)), fake.deps)).toMatchObject({ ok: true, body: { value: JSON.parse(batch(2)) } });
-    expect(await checkMcpCall(call({}, "192.0.2.1", "{not json"), fake.deps)).toMatchObject({ ok: true, body: null });
-    expect(await checkMcpCall(call({}, "192.0.2.1", ""), fake.deps)).toMatchObject({ ok: true, body: null });
+    expect(await checkMcpCall(call({}, "192.0.2.1", batch(2)), fake.deps, false)).toMatchObject({ ok: true, body: { value: JSON.parse(batch(2)) } });
+    expect(await checkMcpCall(call({}, "192.0.2.1", "{not json"), fake.deps, false)).toMatchObject({ ok: true, body: null });
+    expect(await checkMcpCall(call({}, "192.0.2.1", ""), fake.deps, false)).toMatchObject({ ok: true, body: null });
   });
 
   it("gives 413 api.bodyTooLarge when the body read is over the limit, whatever Content-Length said", async () => {
     const fake = fakeDeps();
     const big = JSON.stringify({ ...MESSAGE, params: { pad: "x".repeat(API_JSON_BODY_MAX) } });
-    expect(await checkMcpCall(call({}, "192.0.2.1", big), fake.deps)).toEqual({
+    expect(await checkMcpCall(call({}, "192.0.2.1", big), fake.deps, false)).toEqual({
       ok: false,
       status: 413,
       error: { code: "api.bodyTooLarge", max: API_JSON_BODY_MAX },
@@ -198,24 +242,24 @@ describe("checkMcpCall: body size", () => {
   it("gives 411 api.lengthRequired with no Content-Length, before the rate limit and the lookup", async () => {
     const fake = fakeDeps();
     for (let n = 0; n < API_IP_PER_MINUTE + 5; n += 1) {
-      expect(await checkMcpCall(call({ "content-length": null }), fake.deps)).toEqual({
+      expect(await checkMcpCall(call({ "content-length": null }), fake.deps, false)).toEqual({
         ok: false,
         status: 411,
         error: { code: "api.lengthRequired" },
       });
     }
     expect(fake.lookups).toEqual([]);
-    expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
   });
 
   it("gives 413 api.bodyTooLarge over the JSON limit, and accepts the limit itself", async () => {
     const fake = fakeDeps();
-    expect(await checkMcpCall(call({ "content-length": String(API_JSON_BODY_MAX + 1) }), fake.deps)).toEqual({
+    expect(await checkMcpCall(call({ "content-length": String(API_JSON_BODY_MAX + 1) }), fake.deps, false)).toEqual({
       ok: false,
       status: 413,
       error: { code: "api.bodyTooLarge", max: API_JSON_BODY_MAX },
     });
-    expect((await checkMcpCall(call({ "content-length": String(API_JSON_BODY_MAX) }), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({ "content-length": String(API_JSON_BODY_MAX) }), fake.deps, false)).ok).toBe(true);
   });
 });
 
@@ -224,20 +268,20 @@ describe("checkMcpCall: rate limits", () => {
     const fake = fakeDeps();
     for (let n = 0; n < API_IP_PER_MINUTE; n += 1) {
       const token = n % 2 === 0 ? TOKEN : OTHER_TOKEN;
-      const result = await checkMcpCall(call({ authorization: n === 0 ? null : `Bearer ${token}` }), fake.deps);
+      const result = await checkMcpCall(call({ authorization: n === 0 ? null : `Bearer ${token}` }), fake.deps, false);
       expect(result).not.toMatchObject({ status: 429 });
     }
     const lookups = fake.lookups.length;
-    expect(await checkMcpCall(call(), fake.deps)).toEqual({
+    expect(await checkMcpCall(call(), fake.deps, false)).toEqual({
       ok: false,
       status: 429,
       error: { code: "api.tooManyRequests" },
       retryAfter: 60,
     });
     expect(fake.lookups).toHaveLength(lookups);
-    expect((await checkMcpCall(call({}, "192.0.2.2"), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({}, "192.0.2.2"), fake.deps, false)).ok).toBe(true);
     fake.advance(60);
-    expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
   });
 
   it("has no address limit for an allowed address, keeps the grant's, and tells only refusals of an address", async () => {
@@ -245,98 +289,98 @@ describe("checkMcpCall: rate limits", () => {
     fake.allowed.add("192.0.2.1");
     fake.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "3" });
     for (let n = 0; n < 3; n += 1) {
-      expect((await checkMcpCall(call(), fake.deps)).ok).toBe(true);
+      expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
     }
-    expect(await checkMcpCall(call(), fake.deps)).toMatchObject({ status: 429 });
+    expect(await checkMcpCall(call(), fake.deps, false)).toMatchObject({ status: 429 });
     expect(fake.refusals).toEqual([]);
-    await checkMcpCall(call({}, "192.0.2.2", batch(2)), fake.deps);
+    await checkMcpCall(call({}, "192.0.2.2", batch(2)), fake.deps, false);
     expect(fake.refusals).toEqual(["mcp 192.0.2.2"]);
   });
 
   it("limits one grant to the API's per-key number a minute, from any address", async () => {
     const fake = fakeDeps();
     for (let n = 0; n < API_KEY_PER_MINUTE; n += 1) {
-      expect((await checkMcpCall(call({}, `198.51.100.${n}`), fake.deps)).ok).toBe(true);
+      expect((await checkMcpCall(call({}, `198.51.100.${n}`), fake.deps, false)).ok).toBe(true);
     }
     fake.advance(30);
-    expect(await checkMcpCall(call({}, "203.0.113.1"), fake.deps)).toEqual({
+    expect(await checkMcpCall(call({}, "203.0.113.1"), fake.deps, false)).toEqual({
       ok: false,
       status: 429,
       error: { code: "api.tooManyRequests" },
       retryAfter: 30,
     });
-    expect((await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }, "203.0.113.2"), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }, "203.0.113.2"), fake.deps, false)).ok).toBe(true);
     fake.advance(30);
-    expect((await checkMcpCall(call({}, "203.0.113.3"), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({}, "203.0.113.3"), fake.deps, false)).ok).toBe(true);
   });
 
   it("holds a grant to the user's own per-minute limit when one is set", async () => {
     const fake = fakeDeps();
     fake.grants.set(tokenHash(TOKEN), grantFor("grant-1", { requestsPerMinute: API_KEY_PER_MINUTE + 5 }));
     for (let n = 0; n < API_KEY_PER_MINUTE + 5; n += 1) {
-      expect((await checkMcpCall(call({}, `198.51.100.${n}`), fake.deps)).ok).toBe(true);
+      expect((await checkMcpCall(call({}, `198.51.100.${n}`), fake.deps, false)).ok).toBe(true);
     }
-    expect(await checkMcpCall(call({}, "203.0.113.1"), fake.deps)).toMatchObject({ status: 429 });
+    expect(await checkMcpCall(call({}, "203.0.113.1"), fake.deps, false)).toMatchObject({ status: 429 });
   });
 
   it("counts each message of a batch against the address", async () => {
     const fake = fakeDeps();
-    expect((await checkMcpCall(call({}, "192.0.2.1", batch(API_IP_PER_MINUTE - 1)), fake.deps)).ok).toBe(true);
-    expect((await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }), fake.deps)).ok).toBe(true);
-    expect(await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }), fake.deps)).toMatchObject({ status: 429 });
-    expect(await checkMcpCall(call({}, "192.0.2.2", batch(API_IP_PER_MINUTE + 1)), fakeDeps().deps)).toMatchObject({
+    expect((await checkMcpCall(call({}, "192.0.2.1", batch(API_IP_PER_MINUTE - 1)), fake.deps, false)).ok).toBe(true);
+    expect((await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }), fake.deps, false)).ok).toBe(true);
+    expect(await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }), fake.deps, false)).toMatchObject({ status: 429 });
+    expect(await checkMcpCall(call({}, "192.0.2.2", batch(API_IP_PER_MINUTE + 1)), fakeDeps().deps, false)).toMatchObject({
       status: 429,
     });
   });
 
   it("counts each message of a batch against the grant, from any address", async () => {
     const fake = fakeDeps();
-    expect((await checkMcpCall(call({}, "198.51.100.1", batch(API_KEY_PER_MINUTE - 2)), fake.deps)).ok).toBe(true);
-    expect((await checkMcpCall(call({}, "198.51.100.2", batch(2)), fake.deps)).ok).toBe(true);
-    expect(await checkMcpCall(call({}, "198.51.100.3"), fake.deps)).toMatchObject({ status: 429, error: { code: "api.tooManyRequests" } });
-    expect((await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }, "198.51.100.4"), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({}, "198.51.100.1", batch(API_KEY_PER_MINUTE - 2)), fake.deps, false)).ok).toBe(true);
+    expect((await checkMcpCall(call({}, "198.51.100.2", batch(2)), fake.deps, false)).ok).toBe(true);
+    expect(await checkMcpCall(call({}, "198.51.100.3"), fake.deps, false)).toMatchObject({ status: 429, error: { code: "api.tooManyRequests" } });
+    expect((await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }, "198.51.100.4"), fake.deps, false)).ok).toBe(true);
   });
 
   it("counts an empty batch and a body that is not JSON as one message", async () => {
     const fake = fakeDeps();
     for (let n = 0; n < API_KEY_PER_MINUTE; n += 1) {
       const body = n % 2 === 0 ? "[]" : "{not json";
-      expect((await checkMcpCall(call({}, `198.51.100.${n}`, body), fake.deps)).ok).toBe(true);
+      expect((await checkMcpCall(call({}, `198.51.100.${n}`, body), fake.deps, false)).ok).toBe(true);
     }
-    expect(await checkMcpCall(call({}, "203.0.113.1"), fake.deps)).toMatchObject({ status: 429 });
+    expect(await checkMcpCall(call({}, "203.0.113.1"), fake.deps, false)).toMatchObject({ status: 429 });
   });
 
   it("does not count a refused token against a grant", async () => {
     const fake = fakeDeps();
     for (let n = 0; n < API_KEY_PER_MINUTE + 5; n += 1) {
-      await checkMcpCall(call({ authorization: `Bearer ${ACCESS_TOKEN_PREFIX}unknown` }, `198.51.100.${n}`), fake.deps);
+      await checkMcpCall(call({ authorization: `Bearer ${ACCESS_TOKEN_PREFIX}unknown` }, `198.51.100.${n}`), fake.deps, false);
     }
-    expect((await checkMcpCall(call({}, "203.0.113.1"), fake.deps)).ok).toBe(true);
+    expect((await checkMcpCall(call({}, "203.0.113.1"), fake.deps, false)).ok).toBe(true);
   });
 });
 
 describe("checkMcpCall: last used time", () => {
   it(`writes last_used_at at most once in ${MCP_TOUCH_SECONDS} seconds for each grant`, async () => {
     const fake = fakeDeps();
-    await checkMcpCall(call(), fake.deps);
+    await checkMcpCall(call(), fake.deps, false);
     fake.advance(10);
-    await checkMcpCall(call(), fake.deps);
-    await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }), fake.deps);
+    await checkMcpCall(call(), fake.deps, false);
+    await checkMcpCall(call({ authorization: `Bearer ${OTHER_TOKEN}` }), fake.deps, false);
     fake.advance(MCP_TOUCH_SECONDS - 10 - 1);
-    await checkMcpCall(call(), fake.deps);
+    await checkMcpCall(call(), fake.deps, false);
     expect(fake.touches).toEqual([
       { id: "grant-1", at: START_MS },
       { id: "grant-2", at: START_MS + 10_000 },
     ]);
     fake.advance(1);
-    await checkMcpCall(call(), fake.deps);
+    await checkMcpCall(call(), fake.deps, false);
     expect(fake.touches.at(-1)).toEqual({ id: "grant-1", at: START_MS + MCP_TOUCH_SECONDS * 1000 });
   });
 
   it("does not write it for a refused call", async () => {
     const fake = fakeDeps();
     fake.terms.current = 1;
-    await checkMcpCall(call(), fake.deps);
+    await checkMcpCall(call(), fake.deps, false);
     expect(fake.touches).toEqual([]);
   });
 });

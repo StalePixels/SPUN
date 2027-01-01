@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminAppsHref, apiAppFilter, appsHref, NO_CATEGORY, parseAppFilter, parseOwnAppFilter } from "./appfilter";
+import { adminAppFilter, adminAppsHref, apiAppFilter, appsHref, NO_CATEGORY, parseAppFilter, parseOwnAppFilter } from "./appfilter";
 
 const parse = (params: Record<string, string | string[]>) => parseAppFilter(params, ["StalePixels"], ["games"]);
 const none = { q: "", owner: "", category: "", visibility: "", status: "live", page: 1 };
@@ -38,6 +38,20 @@ describe("apiAppFilter", () => {
     expect(apiAppFilter({ category: NO_CATEGORY }, categories).category).toBe(NO_CATEGORY);
     expect(apiAppFilter({ category: "games" }, categories).category).toBe("");
     expect(apiAppFilter({}, categories)).toEqual({ q: "", category: "", visibility: "" });
+  });
+});
+
+describe("adminAppFilter", () => {
+  it("takes a category by its id, and the owner, status and page too", () => {
+    const filter = (params: Record<string, string>) => adminAppFilter(params, ["StalePixels"], [{ id: 7, slug: "games" }]);
+    expect(filter({ category: "7", owner: "stalepixels", status: "deleted", page: "2" })).toEqual({
+      ...none,
+      category: "games",
+      owner: "StalePixels",
+      status: "deleted",
+      page: 2,
+    });
+    expect(filter({ category: "games" })).toEqual(none);
   });
 });
 

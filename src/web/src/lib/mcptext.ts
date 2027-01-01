@@ -112,14 +112,14 @@ const APP_FIELD_RULES = [
 const APP_FIELD_ERRORS =
   "title.length, title.invalidCharacters, description.length, description.invalidCharacters, tags.invalidCharacters, tags.length, installDir.drive, installDir.invalidCharacters, installDir.dots, installDir.partEnd, installDir.banned, installDir.length, minCore.format, minCore.range, category.missing and visibility.unknown";
 
-const CHANGELOG_RULES = `People read the changelog on the Next, an 8-bit machine, so write it for the Next: short, with the new features and fixes a user will notice, not internal work. Plain ASCII only, no UTF-8, no markdown and no links. Up to ${CHANGELOG_MAX} characters of printable ASCII and line feeds (changelog.length, changelog.invalidCharacters).`;
+export const CHANGELOG_RULES = `People read the changelog on the Next, an 8-bit machine, so write it for the Next: short, with the new features and fixes a user will notice, not internal work. Plain ASCII only, no UTF-8, no markdown and no links. Up to ${CHANGELOG_MAX} characters of printable ASCII and line feeds (changelog.length, changelog.invalidCharacters).`;
 
-const VERSION_RULES = `version is 1 to ${VERSION_MAX} characters (version.length) from A-Z, a-z, 0-9 and _ . , # - (version.invalidCharacters). It must differ from every earlier version of the app, deleted releases included, and capitals do not count: 1.0A and 1.0a are the same version (version.taken).`;
+export const VERSION_RULES = `version is 1 to ${VERSION_MAX} characters (version.length) from A-Z, a-z, 0-9 and _ . , # - (version.invalidCharacters). It must differ from every earlier version of the app, deleted releases included, and capitals do not count: 1.0A and 1.0a are the same version (version.taken).`;
 
 const RELEASE_DATE_RULES =
   "releaseDate is UTC: YYYY-MM-DD, which is 00:00, or YYYY-MM-DDTHH:MM:SSZ (releaseDate.invalid). It can be in the past or the future. A release with a future date comes out at that time, and until then only the user and the admins see it. Left out or empty, it is the time of the upload.";
 
-const TICKET_MINUTES = MCP_UPLOAD_TICKET_SECONDS / 60;
+export const TICKET_MINUTES = MCP_UPLOAD_TICKET_SECONDS / 60;
 
 const UPLOAD_URL_RULES = [
   `The URL works for one upload, within ${TICKET_MINUTES} minutes, and stops working when the user disconnects this client. An upload uses it up, also one that the checks then refuse: after an error, fix the cause and get a new URL from this tool. Only two refusals leave the URL working: 413 api.bodyTooLarge (the body is over the limit in max) and 429 api.tooManyRequests (wait for the seconds in the Retry-After header). A 403 api.termsNotAccepted means that the user must accept the current terms on the SPUN site, at /terms. Do not send the user's SPUN access token or API key with the upload; the URL is enough. Do not show the URL to anyone else.`,
@@ -139,7 +139,15 @@ export const MCP_UPLOAD_FIELDS = {
   },
 };
 
-const UPLOAD_RETURNS = (kind: "release" | "screenshot") =>
+export function zipRules(ownLimit: string): string[] {
+  return [
+    `The zip: up to ${MAX_UPLOAD_TEXT}, or up to ${ownLimit} (file.tooLarge, max gives the limit in bytes), and the Next must be able to unzip it (file.incompatible). Its files may add up to at most ${MAX_UNPACKED_TEXT} unpacked (file.unpackedTooLarge). Each name in it must be printable ASCII (space to }) without any of " * < > ? | ~, and no part of a name may end with a dot or a space (file.badNames). No entry may carry a second, Unicode name that differs from its own (file.twoNames). No macOS files: nothing in __MACOSX, no .DS_Store, no file whose name starts with ._ (file.macFiles). The files must be at the root of the zip, not all in one directory other than a .core folder (file.oneDirectory). For these errors, names lists what to fix.`,
+    "A file at the root of the zip whose name ends .dot, in any case, is a dot command. After SPUN on the Next installs or updates the app, it moves each one to C:/dot/ without the extension: wifi.dot goes to C:/dot/wifi. Admins keep a list of reserved dot command names, such as ls and spun; such a name, in any case, is refused unless an admin has given the app an override for it (file.dotCommandTaken), and such a name may not end with a dot or a space (file.dotNameEnd).",
+    "A folder at the root of the zip whose name ends .core, in any case, is a core. After SPUN on the Next installs or updates the app, it puts what is in that folder in /machines/ on the drive the app installs to, in a folder named without the extension: MyCore.core/core.bit goes to /machines/MyCore/core.bit. A file at the root with such a name is not a core. Admins keep a list of reserved core names, such as next; such a name, in any case, is refused unless an admin has given the app an override for it (file.coreNameTaken), and such a name may not end with a dot or a space (file.coreNameEnd). A zip that holds only dot commands and cores at its root is refused (file.installEmpty): SPUN moves all of them out, which leaves the app's own directory empty.",
+  ];
+}
+
+export const UPLOAD_RETURNS = (kind: "release" | "screenshot") =>
   `Returns { "url", "expiresAt", "method": "POST", "fields", "curl" }: the one-time URL; when it stops working (ISO 8601, UTC); the multipart/form-data fields to send to it, each with what it takes; and a curl command that sends them. In the curl command, replace ${kind === "release" ? "ZIP_PATH" : "IMAGE_PATH"}. Run it from a shell that can read the file.`;
 
 export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
@@ -275,9 +283,7 @@ export const MCP_DESCRIPTIONS: Record<keyof typeof MCP_TOOLS, string> = {
     VERSION_RULES,
     RELEASE_DATE_RULES,
     CHANGELOG_RULES,
-    `The zip: up to ${MAX_UPLOAD_TEXT}, or up to the user's own zip limit when an admin has set one (file.tooLarge, max gives the limit in bytes), and the Next must be able to unzip it (file.incompatible). Its files may add up to at most ${MAX_UNPACKED_TEXT} unpacked (file.unpackedTooLarge). Each name in it must be printable ASCII (space to }) without any of " * < > ? | ~, and no part of a name may end with a dot or a space (file.badNames). No entry may carry a second, Unicode name that differs from its own (file.twoNames). No macOS files: nothing in __MACOSX, no .DS_Store, no file whose name starts with ._ (file.macFiles). The files must be at the root of the zip, not all in one directory other than a .core folder (file.oneDirectory). For these errors, names lists what to fix.`,
-    "A file at the root of the zip whose name ends .dot, in any case, is a dot command. After SPUN on the Next installs or updates the app, it moves each one to C:/dot/ without the extension: wifi.dot goes to C:/dot/wifi. Admins keep a list of reserved dot command names, such as ls and spun; such a name, in any case, is refused unless an admin has given the app an override for it (file.dotCommandTaken), and such a name may not end with a dot or a space (file.dotNameEnd).",
-    "A folder at the root of the zip whose name ends .core, in any case, is a core. After SPUN on the Next installs or updates the app, it puts what is in that folder in /machines/ on the drive the app installs to, in a folder named without the extension: MyCore.core/core.bit goes to /machines/MyCore/core.bit. A file at the root with such a name is not a core. Admins keep a list of reserved core names, such as next; such a name, in any case, is refused unless an admin has given the app an override for it (file.coreNameTaken), and such a name may not end with a dot or a space (file.coreNameEnd). A zip that holds only dot commands and cores at its root is refused (file.installEmpty): SPUN moves all of them out, which leaves the app's own directory empty.",
+    ...zipRules("the user's own zip limit when an admin has set one"),
     'The URL answers as the API does: 201 and { "serial": 1, "dotMoves": [{ "file": "wifi.dot", "to": "C:/dot/wifi" }], "coreMoves": [{ "folder": "MyCore.core", "to": "/machines/MyCore" }] }, the new release serial, each dot command that SPUN on the Next moves to C:/dot/ after install, and each core folder that SPUN installs to /machines/ on the drive the app installs to. Tell the user about each move and each core. An error is a status from 400 up and { "error": { "code": ... } }: version.taken, release.waiting (a release with a later date waits, names gives its version: give this one the same date or a later one, or delete that one), file.missing, file.tooLarge, file.notZip and the file errors above, app.releasesFull, upload.tooMany (429; wait gives the seconds until uploads work again: tell the user, and do not try again before then), app.notFound, and upload.badTicket (404: the URL is unknown, used or expired, the user can no longer publish, or the user disconnected this client).',
     "Errors of this tool: app.notFound (no such app, it is deleted, or it is another user's), version.length, version.invalidCharacters, releaseDate.invalid, changelog.length and changelog.invalidCharacters.",
   ].join("\n\n"),

@@ -16,13 +16,17 @@ export async function uploadLimit(userId: string): Promise<number> {
   return uploadLimitBytes(row?.mb ?? null);
 }
 
-export async function appUploadLimit(appId: AppId): Promise<number> {
+export async function appUploadLimitMb(appId: AppId): Promise<number | null> {
   const [row] = await db()
     .select({ mb: users.uploadLimitMb })
     .from(apps)
     .innerJoin(users, eq(users.id, apps.userId))
     .where(eq(apps.id, appId));
-  return uploadLimitBytes(row?.mb ?? null);
+  return row?.mb ?? null;
+}
+
+export async function appUploadLimit(appId: AppId): Promise<number> {
+  return uploadLimitBytes(await appUploadLimitMb(appId));
 }
 
 export async function appCount(userId: string): Promise<number> {

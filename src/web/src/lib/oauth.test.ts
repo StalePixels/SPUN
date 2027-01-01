@@ -19,6 +19,7 @@ import {
   readClientId,
   redirectUriMatches,
   resourceMatches,
+  resourceUrls,
   responseUrl,
   s256,
   signClientId,
@@ -30,6 +31,7 @@ import { OAUTH_CLIENT_ID_MAX, OAUTH_CLIENT_NAME_MAX, OAUTH_REDIRECT_URI_MAX, OAU
 
 const urls = oauthUrls("https://spun.example.org/");
 const RESOURCE = "https://spun.example.org/mcp";
+const ADMIN_RESOURCE = "https://spun.example.org/mcp/admin";
 // The example from RFC 7636 appendix B.
 const VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
@@ -40,6 +42,10 @@ describe("oauthUrls and metadata", () => {
       issuer: "http://cms.example:48180",
       resource: "http://cms.example:48180/mcp",
       resourceMetadata: "http://cms.example:48180/.well-known/oauth-protected-resource/mcp",
+      admin: {
+        resource: "http://cms.example:48180/mcp/admin",
+        resourceMetadata: "http://cms.example:48180/.well-known/oauth-protected-resource/mcp/admin",
+      },
       authorization: "http://cms.example:48180/oauth/authorize",
       token: "http://cms.example:48180/oauth/token",
       registration: "http://cms.example:48180/oauth/register",
@@ -49,6 +55,15 @@ describe("oauthUrls and metadata", () => {
   it("names SPUN as the authorization server of /mcp", () => {
     expect(protectedResourceMetadata(urls)).toMatchObject({
       resource: RESOURCE,
+      authorization_servers: ["https://spun.example.org"],
+    });
+  });
+
+  it("describes /mcp/admin as a resource of its own", () => {
+    expect(resourceUrls(urls, false).resource).toBe(RESOURCE);
+    expect(resourceUrls(urls, true).resource).toBe(ADMIN_RESOURCE);
+    expect(protectedResourceMetadata(urls, true)).toMatchObject({
+      resource: ADMIN_RESOURCE,
       authorization_servers: ["https://spun.example.org"],
     });
   });
@@ -125,6 +140,13 @@ describe("redirect URIs", () => {
 });
 
 describe("resourceMatches", () => {
+  it("keeps /mcp and /mcp/admin apart", () => {
+    expect(resourceMatches(ADMIN_RESOURCE, ADMIN_RESOURCE)).toBe(true);
+    expect(resourceMatches(`${ADMIN_RESOURCE}/`, ADMIN_RESOURCE)).toBe(true);
+    expect(resourceMatches(ADMIN_RESOURCE, RESOURCE)).toBe(false);
+    expect(resourceMatches(RESOURCE, ADMIN_RESOURCE)).toBe(false);
+  });
+
   it("accepts the MCP URL, with any case of scheme and host and a trailing slash", () => {
     expect(resourceMatches(RESOURCE, RESOURCE)).toBe(true);
     expect(resourceMatches("HTTPS://SPUN.Example.org/mcp", RESOURCE)).toBe(true);
@@ -363,6 +385,18 @@ describe("token requests", () => {
   it("refreshes a live grant", () => {
     expect(checkRefresh(grant, refresh, RESOURCE, now)).toBeNull();
     expect(checkRefresh(grant, { ...refresh, resource: RESOURCE }, RESOURCE, now)).toBeNull();
+  });
+
+  it("refuses the resource of the other grant type, for a code and a refresh token", () => {
+    expect(checkCodeExchange(code, { ...exchange, resource: ADMIN_RESOURCE }, RESOURCE)?.code).toBe("oauth.resource");
+    expect(checkCodeExchange({ ...code, isAdmin: true }, exchange, ADMIN_RESOURCE)?.code).toBe("oauth.resource");
+    expect(checkRefresh(grant, { ...refresh, resource: ADMIN_RESOURCE }, RESOURCE, now)?.code).toBe("oauth.resource");
+    expect(checkRefresh(grant, { ...refresh, resource: RESOURCE }, ADMIN_RESOURCE, now)?.code).toBe("oauth.resource");
+  });
+
+  it("says nothing of the resource when there is no code or grant", () => {
+    expect(checkCodeExchange(null, { ...exchange, resource: ADMIN_RESOURCE }, RESOURCE)?.code).toBe("oauth.badGrant");
+    expect(checkRefresh(null, { ...refresh, resource: ADMIN_RESOURCE }, RESOURCE, now)?.code).toBe("oauth.badGrant");
   });
 
   it("refuses a revoked grant", () => {

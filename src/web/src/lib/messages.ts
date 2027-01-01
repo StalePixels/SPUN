@@ -116,6 +116,8 @@ export function problemMessage(problem: Problem): string {
       return "A slug cannot be 6 letters and digits: that is the form of an app id. Use another length, or add a hyphen.";
     case "category.taken":
       return "Another category has that slug, or had it before it was deleted.";
+    case "category.notFound":
+      return "Category not found.";
     case "category.missing":
       return "Choose at least one category.";
     case "category.specificity":
@@ -184,6 +186,12 @@ export function problemMessage(problem: Problem): string {
       return `These cores at the root of the zip have names that end with a dot or a space: ${(problem.names ?? []).join(", ")}`;
     case "coreOverride.taken":
       return "This app already has an override for that core name.";
+    case "dotOverride.notFound":
+      return "The app has no override for this dot command name.";
+    case "coreOverride.notFound":
+      return "The app has no override for this core name.";
+    case "reservedName.notFound":
+      return "This name is not in the list of reserved names.";
     case "dotName.missing":
       return "Enter a dot command name, without .dot.";
     case "coreName.missing":
@@ -205,10 +213,14 @@ export function problemMessage(problem: Problem): string {
       return "Enter an IP address or a network, such as 203.0.113.7 or 2001:db8::/32.";
     case "addressRule.taken":
       return "That network has a rule already.";
+    case "addressRule.notFound":
+      return "Rule not found.";
     case "addressRule.own":
       return "That would deny the address you use now.";
     case "addressRule.noteLength":
       return `A note can have at most ${max} characters.`;
+    case "ipRefusal.notFound":
+      return "This limit has not refused this address.";
     case "screenshot.missing":
       return "Choose an image file to upload.";
     case "screenshot.tooLarge":
@@ -261,6 +273,8 @@ export function problemMessage(problem: Problem): string {
       return "User not found.";
     case "admin.lastAdmin":
       return "This is the only admin. Make another user an admin first.";
+    case "admin.webOnly":
+      return "Only the web pages under /admin can make a user an admin, or enable, disable or delete a user who is one.";
     case "api.badKey":
       return "The API key is unknown or deleted, or its user cannot publish.";
     case "api.badSignature":

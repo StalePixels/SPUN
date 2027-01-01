@@ -1,5 +1,14 @@
 # Changelog
 
+## WIP
+
+### CMS
+
+- Admins can connect an agent to the admin area: an MCP server at
+  `/mcp/admin`, with tools for users, apps, releases and the rest of
+  `/admin`. Only the web pages can make a user an admin.
+- `/me/keys` marks the MCP clients that have admin access.
+
 ## 1.0.1 - 20261231
 
 ### `.spun`

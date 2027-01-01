@@ -20,6 +20,8 @@ import {
   parseRegistration,
   readClientId,
   REFRESH_TOKEN_PREFIX,
+  resourceMatches,
+  resourceUrls,
   responseUrl,
   signRegistration,
   tokenHash,
@@ -32,6 +34,7 @@ import { problemMessage } from "./messages";
 import type { Problem } from "./problems";
 import { countHit, readValue, storeNewValue, storeValue, swapValue, takeValue } from "./redis";
 import { OAUTH_ACCESS_SECONDS, OAUTH_CODE_SECONDS, OAUTH_REFRESH_SECONDS, OAUTH_USED_CODE_SECONDS } from "./rules";
+import { isAdmin } from "./session";
 
 export function urls(): OAuthUrls {
   return oauthUrls(requireEnv("AUTH_URL"));
@@ -78,8 +81,18 @@ function codeKey(code: string): string {
   return `oauth:code:${tokenHash(code)}`;
 }
 
+// True only for a user who is an admin now: for anyone else /mcp/admin is an unknown resource.
+export async function asksForAdmin(userId: string, params: AuthorizeParams): Promise<boolean> {
+  return resourceMatches(params.resource, urls().admin.resource) && (await isAdmin(userId));
+}
+
 // The caller has checked the request with checkAuthorizeRequest().
-export async function allowUrl(userId: string, client: OAuthClient, params: AuthorizeParams): Promise<string> {
+export async function allowUrl(
+  userId: string,
+  client: OAuthClient,
+  params: AuthorizeParams,
+  forAdmin: boolean,
+): Promise<string> {
   const code = newSecret();
   const grant: CodeGrant = {
     userId,
@@ -87,6 +100,7 @@ export async function allowUrl(userId: string, client: OAuthClient, params: Auth
     clientName: client.name,
     redirectUri: params.redirectUri ?? "",
     codeChallenge: params.codeChallenge ?? "",
+    isAdmin: forAdmin,
   };
   await storeValue(codeKey(code), JSON.stringify(grant), OAUTH_CODE_SECONDS);
   return responseUrl(grant.redirectUri, { code, state: params.state, iss: urls().issuer });
@@ -160,14 +174,15 @@ async function exchangeCode(params: Record<string, string>): Promise<{ error: Pr
     await revokeCodeGrant(params.code);
   }
   const code = stored === null ? null : (JSON.parse(stored) as CodeGrant);
-  const error = checkCodeExchange(code, params, urls().resource);
+  const forAdmin = code?.isAdmin === true;
+  const error = checkCodeExchange(code, params, resourceUrls(urls(), forAdmin).resource);
   if (error || !code || params.code === undefined) {
     return error ? { error } : BAD_GRANT;
   }
   const [user] = await db()
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.id, code.userId), userCanPublish));
+    .where(and(eq(users.id, code.userId), userCanPublish, forAdmin ? eq(users.isAdmin, true) : undefined));
   if (!user) {
     return BAD_GRANT;
   }
@@ -179,7 +194,14 @@ async function exchangeCode(params: Record<string, string>): Promise<{ error: Pr
   const { reply, columns } = newTokens(new Date());
   await db()
     .insert(oauthGrants)
-    .values({ id, userId: code.userId, clientIdHash: tokenHash(code.clientId), clientName: code.clientName, ...columns });
+    .values({
+      id,
+      userId: code.userId,
+      clientIdHash: tokenHash(code.clientId),
+      clientName: code.clientName,
+      isAdmin: forAdmin,
+      ...columns,
+    });
   if ((await readValue(used)) !== id) {
     await endGrant(id);
     return BAD_GRANT;
@@ -203,6 +225,7 @@ async function refreshTokens(params: Record<string, string>): Promise<{ error: P
         .select({
           id: oauthGrants.id,
           clientIdHash: oauthGrants.clientIdHash,
+          isAdmin: oauthGrants.isAdmin,
           deletedAt: oauthGrants.deletedAt,
           refreshExpiresAt: oauthGrants.refreshExpiresAt,
         })
@@ -211,7 +234,7 @@ async function refreshTokens(params: Record<string, string>): Promise<{ error: P
         .where(and(eq(oauthGrants.refreshHash, hash), userCanPublish))
     : [];
   const now = new Date();
-  const error = checkRefresh(grant ?? null, params, urls().resource, now);
+  const error = checkRefresh(grant ?? null, params, resourceUrls(urls(), grant?.isAdmin === true).resource, now);
   if (hash && (!grant || error)) {
     await revokeReusedRefresh(hash);
   }
@@ -243,13 +266,14 @@ export async function tokenRequest(params: Record<string, string>): Promise<{ er
   }
 }
 
-export type GrantRow = { id: string; clientName: string; createdAt: Date; lastUsedAt: Date | null };
+export type GrantRow = { id: string; clientName: string; isAdmin: boolean; createdAt: Date; lastUsedAt: Date | null };
 
 export async function listGrants(userId: string): Promise<GrantRow[]> {
   return db()
     .select({
       id: oauthGrants.id,
       clientName: oauthGrants.clientName,
+      isAdmin: oauthGrants.isAdmin,
       createdAt: oauthGrants.createdAt,
       lastUsedAt: oauthGrants.lastUsedAt,
     })

@@ -9,10 +9,31 @@ Admin is one flag on a user. There are no lesser levels: an admin can do everyth
 - The first user who logs in to a new site becomes an admin. Every later user is a normal user.
 - An admin sets or clears the flag on the user's page, `/admin/users/<id>`.
 - The last enabled admin cannot lose the flag, be disabled or be deleted. The site refuses with `admin.lastAdmin`. Make another admin first.
-- Admin rights apply only under `/admin`. Everywhere else an admin is a normal user: an admin edits only their own apps on the publisher pages. To change another user's app, use `/admin/apps`.
+- Admin rights apply under `/admin`, and to an MCP client that an admin connected to `/mcp/admin` (see [Connect an agent](#connect-an-agent)). Everywhere else an admin is a normal user: an admin edits only their own apps on the publisher pages, with an API key and with an MCP client on `/mcp`. To change another user's app, use `/admin/apps`.
 - For anyone who is not an admin, `/admin` answers 404, not 403. Every admin page, action and data function checks the flag again on its own (`requireAdmin()` in `src/web/src/lib/admin.ts`).
 - An admin must also have accepted the current terms and conditions, like any user.
 
+
+## Connect an agent
+
+An agent can do the work of the admin area for you, through the MCP server at `/mcp/admin`. To connect an MCP client, give it the URL of your site with that path, for example `https://spun.nextbestnetwork.com/mcp/admin`. The client opens the site in your browser. Log in as an admin, check the client's name and click Allow. The page warns you that the client gets admin access to the whole site. For a user who is not an admin, the site answers as if `/mcp/admin` did not exist.
+
+The client acts as you, on every user and every app. It can read and change what you can under `/admin`: settings, users, apps and their names, dependencies, releases and screenshots, categories, reserved names, IP addresses, featured apps, messages of the day and terms, and it can read both statistics. The same rules apply as on the pages, and a tool that changes something keeps what the agent leaves out. To upload a release or a screenshot, the agent gets a URL that works once, for a short time.
+
+Much of this is public the moment the agent does it, and some of it has no restore (see Delete and restore). Tell the agent to ask you before it deletes, disables or publishes.
+
+The client cannot:
+
+- Make a user an admin, or take that right away.
+- Enable, disable or delete a user who is an admin. The site refuses with `admin.webOnly`. Use the user's page.
+- Deny the IP address that it uses itself.
+- Work on `/mcp` as a publisher. A client for your own apps connects to `/mcp`, and that one cannot use `/mcp/admin`.
+
+When new terms go live, the client stops until you accept them at `/terms`.
+
+Usernames, titles, changelogs and other texts come from the publishers, and one can hold a sentence that is written to look like an order to your agent. The server tells the agent not to follow those. Check what the agent wants to do when it says that a text asked for it.
+
+To stop a client, disconnect it on the API keys tab, `/me/keys`, where it has the mark Admin. It stops at once, and so do the upload URLs that it got. Every admin client of a user also stops while that user is disabled or is not an admin.
 
 ## Settings
 

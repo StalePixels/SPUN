@@ -43,11 +43,24 @@ export function parseOwnAppFilter(params: Params, slugs: string[]): OwnAppFilter
   return { q, category, visibility };
 }
 
+type CategorySlug = { id: number; slug: string };
+
 // The API and MCP name a category by its id, the web pages by its slug.
-export function apiAppFilter(params: Params, categories: { id: number; slug: string }[]): OwnAppFilter {
+function withSlug(params: Params, categories: CategorySlug[]): Params {
   const slug = categories.find(({ id }) => String(id) === params.category)?.slug;
-  const category = params.category === NO_CATEGORY ? NO_CATEGORY : slug;
-  return parseOwnAppFilter({ ...params, category }, categories.map((one) => one.slug));
+  return { ...params, category: params.category === NO_CATEGORY ? NO_CATEGORY : slug };
+}
+
+export function apiAppFilter(params: Params, categories: CategorySlug[]): OwnAppFilter {
+  return parseOwnAppFilter(withSlug(params, categories), categories.map((one) => one.slug));
+}
+
+export function adminAppFilter(
+  params: Params,
+  owners: string[],
+  categories: CategorySlug[],
+): AppFilter & { page: number } {
+  return parseAppFilter(withSlug(params, categories), owners, categories.map((one) => one.slug));
 }
 
 export function adminAppsHref(filter: Partial<AppFilter>, page = 1): string {

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { aliases, apps, categories, clientLog, coreOverrides, dotOverrides, downloadDays, features, ipRefusals, ipRules, motds, releases, reservedNames, sessions, settings, terms, users } from "@/db/schema";
 import { COUNT_NAMES, IP_REFUSALS_SHOWN, isCounted, limitedOnServer, type AddressLimit } from "./addresses";
 import { apiLimits, rateKey } from "./apigate";
+import type { AppChanges, CategoryFields, Publication, ReleaseChanges, UserLimits } from "./adminfields";
+import { adminMcpCaller } from "./adminmcpcaller";
 import { ADMIN_APPS_PAGE_SIZE, type AppFilter } from "./appfilter";
 import { appIdStore, checkAliasFree, deleteApp, moveApp, notifyAppEdit, parseAppId, restoreApp, type AppId } from "./apps";
 import { filteredBy, isPublic, matches } from "./catalogue";
@@ -24,7 +26,7 @@ import { utcNow } from "./released";
 import { addRelease, appBinStore, notifyRelease, notifyReleaseEdit, reservedNameTable, type Upload } from "./releases";
 import { checkOverrideName, checkReservedName, type NameKind, type NameLists } from "./reservednames";
 import { revalidateApp, type AppRevalidation } from "./revalidate";
-import { canChangeTerms, categoryTree, checkAlias, checkCategoryParent, checkVersionUnused, currentTermsOf, hasLiveSubcategories, RULE_NOTE_MAX, type Visibility } from "./rules";
+import { canChangeTerms, categoryTree, checkAlias, checkCategoryParent, checkVersionUnused, currentTermsOf, hasLiveSubcategories, RULE_NOTE_MAX } from "./rules";
 import { currentUser, isAdmin, requireTerms } from "./session";
 import { DEFAULT_APP_LIMIT, getSetting } from "./settings";
 import { databaseNow } from "./terms";
@@ -33,16 +35,38 @@ import { binRelease, moveRelease, moveScreenshots, renameUserDir, unbinRelease, 
 import { usernameTaken } from "./usernames";
 import { renameUser } from "./users";
 
-// Every export calls requireAdmin() itself. Only src/app/admin/ may import this.
+// Every export calls requireAdmin() itself. Only src/app/admin/ and the adminmcp files may import this.
+
+// The caller is only a user id, so the user's rights are read again here, and never from a web session.
+async function requireMcpAdmin(userId: string): Promise<{ id: string; username: string }> {
+  const [user] = await db()
+    .select({ id: users.id, username: users.username, acceptedTermsId: users.acceptedTermsId })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.isAdmin, true), isNull(users.disabledAt)));
+  if (!user?.username) {
+    notFound();
+  }
+  await requireTerms(user);
+  return { id: user.id, username: user.username };
+}
 
 // A 404, so /admin looks absent to non-admins.
 export async function requireAdmin(): Promise<{ id: string; username: string }> {
+  const caller = adminMcpCaller();
+  if (caller !== undefined) {
+    return requireMcpAdmin(caller);
+  }
   const user = await currentUser();
   if (!user?.username || !(await isAdmin(user.id))) {
     notFound();
   }
   await requireTerms(user);
   return { id: user.id, username: user.username };
+}
+
+// Drizzle throws on an update that sets no column.
+function isEmpty(changes: object): boolean {
+  return Object.values(changes).every((value) => value === undefined);
 }
 
 export async function adminAppLimitSetting() {
@@ -161,21 +185,21 @@ async function isLastAdmin(userId: string): Promise<boolean> {
   return (row?.n ?? 0) <= 1;
 }
 
+// Only the web pages say who is an admin, so a change over MCP must leave isAdmin out.
 export async function adminUpdateUser(
   userId: string,
-  changes: {
-    appLimit: number | null;
-    uploadLimitMb: number | null;
-    requestsPerMinute: number | null;
-    uploadsPerHour: number | null;
-    isAdmin: boolean;
-  },
+  changes: Partial<UserLimits & { isAdmin: boolean }>,
 ): Promise<{ error?: Problem }> {
   await requireAdmin();
-  if (!changes.isAdmin && (await isLastAdmin(userId))) {
+  if (changes.isAdmin !== undefined && adminMcpCaller() !== undefined) {
+    return { error: { code: "admin.webOnly" } };
+  }
+  if (changes.isAdmin === false && (await isLastAdmin(userId))) {
     return { error: { code: "admin.lastAdmin" } };
   }
-  await db().update(users).set(changes).where(eq(users.id, userId));
+  if (!isEmpty(changes)) {
+    await db().update(users).set(changes).where(eq(users.id, userId));
+  }
   return {};
 }
 
@@ -213,26 +237,39 @@ export async function adminRenameUser(userId: string, username: string): Promise
   return {};
 }
 
-async function disable(userId: string): Promise<void> {
-  await db()
-    .update(users)
-    .set({ disabledAt: new Date() })
-    .where(and(eq(users.id, userId), isNull(users.disabledAt)));
-  await db().delete(sessions).where(eq(sessions.userId, userId));
+// Each of these adds or removes a working admin when its target is one, which no MCP caller may do.
+// The lock keeps the target's admin right as it is until the change is made.
+async function setDisabled(userId: string, disabled: boolean): Promise<{ error?: Problem }> {
+  const last = disabled && (await isLastAdmin(userId));
+  return db().transaction(async (tx): Promise<{ error?: Problem }> => {
+    const [user] = await tx.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, userId)).for("update");
+    if (user?.isAdmin && adminMcpCaller() !== undefined) {
+      return { error: { code: "admin.webOnly" } };
+    }
+    if (last) {
+      return { error: { code: "admin.lastAdmin" } };
+    }
+    if (!disabled) {
+      await tx.update(users).set({ disabledAt: null }).where(eq(users.id, userId));
+      return {};
+    }
+    await tx
+      .update(users)
+      .set({ disabledAt: new Date() })
+      .where(and(eq(users.id, userId), isNull(users.disabledAt)));
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    return {};
+  });
 }
 
 export async function adminDisableUser(userId: string): Promise<{ error?: Problem }> {
   await requireAdmin();
-  if (await isLastAdmin(userId)) {
-    return { error: { code: "admin.lastAdmin" } };
-  }
-  await disable(userId);
-  return {};
+  return setDisabled(userId, true);
 }
 
-export async function adminEnableUser(userId: string): Promise<void> {
+export async function adminEnableUser(userId: string): Promise<{ error?: Problem }> {
   await requireAdmin();
-  await db().update(users).set({ disabledAt: null }).where(eq(users.id, userId));
+  return setDisabled(userId, false);
 }
 
 // The row stays, so the username stays taken.
@@ -242,10 +279,10 @@ export async function adminDeleteUser(userId: string): Promise<{ error?: Problem
   if (!user) {
     return { error: { code: "user.notFound" } };
   }
-  if (await isLastAdmin(userId)) {
-    return { error: { code: "admin.lastAdmin" } };
+  const { error } = await setDisabled(userId, true);
+  if (error) {
+    return { error };
   }
-  await disable(userId);
   const live = await db()
     .select({ id: apps.id })
     .from(apps)
@@ -342,10 +379,11 @@ export async function adminMoveAlias(appId: AppId, alias: string, rawTarget: str
   return {};
 }
 
-// A hard delete, unlike the rest of the CMS: an alias is meant to be reused.
-export async function adminRemoveAlias(appId: AppId, alias: string): Promise<void> {
+// A hard delete, unlike the rest of the CMS: an alias is meant to be reused. False: there was none.
+export async function adminRemoveAlias(appId: AppId, alias: string): Promise<boolean> {
   await requireAdmin();
-  await db().delete(aliases).where(and(eq(aliases.alias, alias), eq(aliases.appId, appId)));
+  const [result] = await db().delete(aliases).where(and(eq(aliases.alias, alias), eq(aliases.appId, appId)));
+  return result.affectedRows > 0;
 }
 
 export async function adminListDepends(appId: AppId): Promise<AppId[]> {
@@ -413,9 +451,11 @@ export async function adminAddDotOverride(appId: AppId, input: string): Promise<
   return {};
 }
 
-export async function adminRemoveDotOverride(appId: AppId, name: string): Promise<void> {
+// False: there was none.
+export async function adminRemoveDotOverride(appId: AppId, name: string): Promise<boolean> {
   await requireAdmin();
-  await db().delete(dotOverrides).where(and(eq(dotOverrides.appId, appId), eq(dotOverrides.name, name)));
+  const [result] = await db().delete(dotOverrides).where(and(eq(dotOverrides.appId, appId), eq(dotOverrides.name, name)));
+  return result.affectedRows > 0;
 }
 
 export async function adminListCoreOverrides(appId: AppId): Promise<string[]> {
@@ -448,9 +488,13 @@ export async function adminAddCoreOverride(appId: AppId, input: string): Promise
   return {};
 }
 
-export async function adminRemoveCoreOverride(appId: AppId, name: string): Promise<void> {
+// False: there was none.
+export async function adminRemoveCoreOverride(appId: AppId, name: string): Promise<boolean> {
   await requireAdmin();
-  await db().delete(coreOverrides).where(and(eq(coreOverrides.appId, appId), eq(coreOverrides.name, name)));
+  const [result] = await db()
+    .delete(coreOverrides)
+    .where(and(eq(coreOverrides.appId, appId), eq(coreOverrides.name, name)));
+  return result.affectedRows > 0;
 }
 
 export async function adminListReservedNames(): Promise<NameLists> {
@@ -476,9 +520,13 @@ export async function adminAddReservedName(kind: NameKind, input: string): Promi
 }
 
 // The app overrides for the name stay: they matter again only if the name is reserved again.
-export async function adminRemoveReservedName(kind: NameKind, name: string): Promise<void> {
+// False: there was none.
+export async function adminRemoveReservedName(kind: NameKind, name: string): Promise<boolean> {
   await requireAdmin();
-  await db().delete(reservedNames).where(and(eq(reservedNames.kind, kind), eq(reservedNames.name, name)));
+  const [result] = await db()
+    .delete(reservedNames)
+    .where(and(eq(reservedNames.kind, kind), eq(reservedNames.name, name)));
+  return result.affectedRows > 0;
 }
 
 export async function adminListReleases(appId: AppId) {
@@ -502,8 +550,8 @@ export async function adminGetRelease(appId: AppId, serial: number) {
 
 export async function adminUpdateApp(
   appId: AppId,
-  changes: { title: string; description: string; tags: string; installDir: string | null; minCore: number | null; visibility: Visibility },
-  categoryIds: number[],
+  changes: Partial<AppChanges>,
+  categoryIds: number[] | undefined,
 ): Promise<{ error?: Problem }> {
   const admin = await requireAdmin();
   if (!(await adminGetApp(appId))) {
@@ -511,8 +559,12 @@ export async function adminUpdateApp(
   }
   const before = await appSnapshot(appId);
   await db().transaction(async (tx) => {
-    await tx.update(apps).set(changes).where(eq(apps.id, appId));
-    await setAppCategories(tx, appId, categoryIds);
+    if (!isEmpty(changes)) {
+      await tx.update(apps).set(changes).where(eq(apps.id, appId));
+    }
+    if (categoryIds !== undefined) {
+      await setAppCategories(tx, appId, categoryIds);
+    }
   });
   await notifyAppEdit(admin.id, appId, before);
   return {};
@@ -602,38 +654,48 @@ export async function adminPutScreenshot(
   return {};
 }
 
-export async function adminClearScreenshot(appId: AppId, slot: number): Promise<void> {
+// False: the slot had no screenshot, or the app is deleted.
+export async function adminClearScreenshot(appId: AppId, slot: number): Promise<boolean> {
   const admin = await requireAdmin();
   const app = await adminGetApp(appId);
-  if (app && !app.deletedAt) {
-    if (await clearScreenshot(ownerName(appId, app.owner), appId, slot)) {
-      notify({ kind: "screenshot", actorId: admin.id, appId, slot, action: "removed" });
-    }
+  if (!app || app.deletedAt || !(await clearScreenshot(ownerName(appId, app.owner), appId, slot))) {
+    return false;
   }
+  notify({ kind: "screenshot", actorId: admin.id, appId, slot, action: "removed" });
+  return true;
 }
 
 export async function adminUpdateRelease(
   appId: AppId,
   serial: number,
-  changes: { version: string; releasedAt: Date | null; changelog: string | null },
+  changes: Partial<ReleaseChanges>,
 ): Promise<{ error?: Problem }> {
   const admin = await requireAdmin();
   if (!(await adminGetRelease(appId, serial))) {
     return { error: { code: "app.notFound" } };
   }
+  if (isEmpty(changes)) {
+    return {};
+  }
   const before = await releaseSnapshot(appId, serial);
-  const others = await db()
-    .select({ version: releases.version })
-    .from(releases)
-    .where(and(eq(releases.appId, appId), ne(releases.serial, serial)));
-  const taken = checkVersionUnused(changes.version, others.map((row) => row.version));
-  if (taken) {
-    return { error: taken };
+  if (changes.version !== undefined) {
+    const others = await db()
+      .select({ version: releases.version })
+      .from(releases)
+      .where(and(eq(releases.appId, appId), ne(releases.serial, serial)));
+    const taken = checkVersionUnused(changes.version, others.map((row) => row.version));
+    if (taken) {
+      return { error: taken };
+    }
   }
   try {
     await db()
       .update(releases)
-      .set({ version: changes.version, releaseDate: changes.releasedAt ?? utcNow, changelog: changes.changelog })
+      .set({
+        version: changes.version,
+        releaseDate: changes.releasedAt === null ? utcNow : changes.releasedAt,
+        changelog: changes.changelog,
+      })
       .where(and(eq(releases.appId, appId), eq(releases.serial, serial)));
   } catch (err) {
     if (isDuplicateEntry(err)) {
@@ -689,9 +751,7 @@ async function slugTaken(slug: string, exceptId?: number): Promise<boolean> {
   return rows.some((row) => row.id !== exceptId);
 }
 
-export type CategoryFields = { slug: string; name: string; parentId: number | null; installDir: string; specificity: number };
-
-export async function adminAddCategory(fields: CategoryFields): Promise<{ error?: Problem }> {
+export async function adminAddCategory(fields: CategoryFields): Promise<{ error: Problem } | { error?: undefined; id: number }> {
   await requireAdmin();
   if (await slugTaken(fields.slug)) {
     return { error: { code: "category.taken" } };
@@ -701,24 +761,28 @@ export async function adminAddCategory(fields: CategoryFields): Promise<{ error?
     return { error };
   }
   try {
-    await db().insert(categories).values(fields);
+    const [added] = await db().insert(categories).values(fields).$returningId();
+    return { id: added.id };
   } catch (err) {
     if (isDuplicateEntry(err)) {
       return { error: { code: "category.taken" } };
     }
     throw err;
   }
-  return {};
 }
 
-export async function adminUpdateCategory(id: number, fields: CategoryFields): Promise<{ error?: Problem }> {
+export async function adminUpdateCategory(id: number, fields: Partial<CategoryFields>): Promise<{ error?: Problem }> {
   await requireAdmin();
-  if (await slugTaken(fields.slug, id)) {
+  if (fields.slug !== undefined && (await slugTaken(fields.slug, id))) {
     return { error: { code: "category.taken" } };
   }
-  const error = checkCategoryParent(id, fields.parentId, await adminListCategories());
+  const error =
+    fields.parentId === undefined ? null : checkCategoryParent(id, fields.parentId, await adminListCategories());
   if (error) {
     return { error };
+  }
+  if (isEmpty(fields)) {
+    return {};
   }
   try {
     await db().update(categories).set(fields).where(eq(categories.id, id));
@@ -832,19 +896,19 @@ async function onlyLiveFeature(id: number): Promise<boolean> {
   return rows.length === 1 && rows[0].id === id;
 }
 
-// "now" is the database's clock, which decides when a feature is live.
-export type FeatureFields = { article: string; published: boolean; publishAt: Date | "now" | null };
-
-function publishAtValue(publishAt: FeatureFields["publishAt"]) {
+function publishAtValue(publishAt: Publication["publishAt"]) {
   return publishAt === "now" ? sql`now()` : publishAt;
 }
 
-export async function adminCreateFeature(appId: AppId, fields: FeatureFields): Promise<{ error?: Problem }> {
+export async function adminCreateFeature(
+  appId: AppId,
+  fields: { article: string } & Publication,
+): Promise<{ error: Problem } | { error?: undefined; id: number }> {
   await requireAdmin();
   if (!(await adminFeatureApp(appId))) {
     return { error: { code: "app.notFound" } };
   }
-  await db()
+  const [created] = await db()
     .insert(features)
     .values({
       appId,
@@ -852,17 +916,26 @@ export async function adminCreateFeature(appId: AppId, fields: FeatureFields): P
       articleHtml: renderArticle(fields.article),
       published: fields.published,
       publishAt: publishAtValue(fields.publishAt),
-    });
-  return {};
+    })
+    .$returningId();
+  return { id: created.id };
 }
 
-export async function adminUpdateFeature(id: number, fields: FeatureFields): Promise<{ error?: Problem }> {
+export async function adminUpdateFeature(
+  id: number,
+  fields: { article?: string } & Publication,
+): Promise<{ error?: Problem }> {
   await requireAdmin();
   const feature = await adminGetFeature(id);
   if (!feature) {
     return { error: { code: "feature.notFound" } };
   }
-  const leavesNow = !fields.published || (fields.publishAt instanceof Date && fields.publishAt > new Date());
+  if (isEmpty(fields)) {
+    return {};
+  }
+  const published = fields.published ?? feature.published;
+  const publishAt = fields.publishAt === undefined ? feature.publishAt : fields.publishAt;
+  const leavesNow = !published || (publishAt instanceof Date && publishAt > new Date());
   if (leavesNow && (await onlyLiveFeature(id))) {
     return { error: { code: "feature.lastLive" } };
   }
@@ -870,7 +943,7 @@ export async function adminUpdateFeature(id: number, fields: FeatureFields): Pro
     .update(features)
     .set({
       article: fields.article,
-      articleHtml: renderArticle(fields.article),
+      articleHtml: fields.article === undefined ? undefined : renderArticle(fields.article),
       published: fields.published,
       publishAt: publishAtValue(fields.publishAt),
       updatedAt: sql`now()`,
@@ -932,18 +1005,18 @@ export async function adminGetTerms(id: number) {
   return version;
 }
 
-export type TermsFields = { text: string; published: boolean; publishAt: Date | "now" | null };
-
-export async function adminCreateTerms(fields: TermsFields): Promise<void> {
+export async function adminCreateTerms(fields: { text: string } & Publication): Promise<number> {
   await requireAdmin();
-  await db()
+  const [created] = await db()
     .insert(terms)
     .values({
       text: fields.text,
       textHtml: renderArticle(fields.text),
       published: fields.published,
       publishAt: publishAtValue(fields.publishAt),
-    });
+    })
+    .$returningId();
+  return created.id;
 }
 
 // The where clause also guards the moment a scheduled version goes live.
@@ -963,17 +1036,23 @@ async function termsChangeProblem(id: number): Promise<Problem | null> {
   return canChangeTerms(version, await databaseNow()) ? null : { code: "terms.live" };
 }
 
-export async function adminUpdateTerms(id: number, fields: TermsFields): Promise<{ error?: Problem }> {
+export async function adminUpdateTerms(
+  id: number,
+  fields: { text?: string } & Publication,
+): Promise<{ error?: Problem }> {
   await requireAdmin();
   const error = await termsChangeProblem(id);
   if (error) {
     return { error };
   }
+  if (isEmpty(fields)) {
+    return {};
+  }
   await db()
     .update(terms)
     .set({
       text: fields.text,
-      textHtml: renderArticle(fields.text),
+      textHtml: fields.text === undefined ? undefined : renderArticle(fields.text),
       published: fields.published,
       publishAt: publishAtValue(fields.publishAt),
       updatedAt: sql`now()`,
@@ -1085,7 +1164,8 @@ export async function adminUpdateMotd(id: number, text: string): Promise<{ error
 }
 
 // The select locks every message, in one order, so a second publish waits and then reads this one's serial.
-export async function adminPublishMotd(id: number, text: string): Promise<{ error?: Problem }> {
+// With no text, the message keeps the text it has.
+export async function adminPublishMotd(id: number, text?: string): Promise<{ error?: Problem }> {
   await requireAdmin();
   return db().transaction(async (tx) => {
     const rows = await tx
@@ -1186,10 +1266,11 @@ export async function adminSetAddressRule(ownIp: string, input: string, action: 
 
 export async function adminRemoveIpRule(ownIp: string, id: number): Promise<{ error?: Problem }> {
   await requireAdmin();
-  const left = await db()
-    .select({ network: ipRules.network, action: ipRules.action })
-    .from(ipRules)
-    .where(ne(ipRules.id, id));
+  const rules = await db().select({ id: ipRules.id, network: ipRules.network, action: ipRules.action }).from(ipRules);
+  if (!rules.some((rule) => rule.id === id)) {
+    return { error: { code: "addressRule.notFound" } };
+  }
+  const left = rules.filter((rule) => rule.id !== id);
   if (actionFor(parseRules(left), ownIp) === "deny") {
     return { error: { code: "addressRule.own" } };
   }
@@ -1229,13 +1310,14 @@ export async function adminAddressAction(ip: string): Promise<RuleAction | null>
   return actionFor(await readRules(), ip);
 }
 
-export async function adminClearIpRefusal(address: string, limit: AddressLimit): Promise<void> {
+// False: the address had no refusal by that limit, and no count.
+export async function adminClearIpRefusal(address: string, limit: AddressLimit): Promise<boolean> {
   await requireAdmin();
-  if (isCounted(limit)) {
-    await takeValue(rateKey(`${COUNT_NAMES[limit]}:${address}`, Date.now(), 60));
-  }
-  await db()
+  const counted =
+    isCounted(limit) && (await takeValue(rateKey(`${COUNT_NAMES[limit]}:${address}`, Date.now(), 60))) !== null;
+  const [result] = await db()
     .delete(ipRefusals)
     .where(and(eq(ipRefusals.address, address), eq(ipRefusals.limit, limit)))
     .catch((err) => Promise.reject(withoutValues(err)));
+  return counted || result.affectedRows > 0;
 }

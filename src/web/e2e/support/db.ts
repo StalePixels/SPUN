@@ -130,6 +130,21 @@ export async function userRow(userId: string) {
   return row;
 }
 
+export async function userLimits(userId: string) {
+  const [row] = await query<{
+    is_admin: number;
+    app_limit: number | null;
+    upload_limit_mb: number | null;
+    requests_per_minute: number | null;
+    uploads_per_hour: number | null;
+  }>("select is_admin, app_limit, upload_limit_mb, requests_per_minute, uploads_per_hour from users where id = ?", [userId]);
+  return row;
+}
+
+export async function setUserAdmin(userId: string, isAdmin: boolean): Promise<void> {
+  await query("update users set is_admin = ? where id = ?", [isAdmin, userId]);
+}
+
 export async function setUserDisabled(userId: string, disabled: boolean): Promise<void> {
   await query(`update users set disabled_at = ${disabled ? "now()" : "null"} where id = ?`, [userId]);
 }
@@ -415,10 +430,11 @@ export async function removeApps(appIds: string[]): Promise<void> {
   }
 }
 
-// Removes a user that a test inserted, with their apps and sessions.
+// Removes a user that a test inserted, with their apps, sessions and MCP clients.
 export async function removeTestUser(userId: string): Promise<void> {
   await removeApps(await appIdsOf(userId));
   await query("delete from sessions where user_id = ?", [userId]);
+  await query("delete from oauth_grants where user_id = ?", [userId]);
   await query("delete from users where id = ?", [userId]);
 }
 
@@ -594,6 +610,7 @@ export type GrantRow = {
   user_id: string;
   client_id_hash: string;
   client_name: string;
+  is_admin: number;
   last_used_at: Date | null;
   deleted_at: Date | null;
   access_hash: string;
@@ -603,7 +620,7 @@ export type GrantRow = {
 
 export async function grantRowsOfClient(clientId: string): Promise<GrantRow[]> {
   return query<GrantRow>(
-    "select id, user_id, client_id_hash, client_name, last_used_at, deleted_at, access_hash, refresh_hash, previous_refresh_hash from oauth_grants where client_id_hash = ?",
+    "select id, user_id, client_id_hash, client_name, is_admin, last_used_at, deleted_at, access_hash, refresh_hash, previous_refresh_hash from oauth_grants where client_id_hash = ?",
     [createHash("sha256").update(clientId).digest("hex")],
   );
 }
@@ -672,6 +689,11 @@ export async function acceptedTermsOf(userId: string): Promise<number | null> {
     userId,
   ]);
   return row?.accepted_terms_id ?? null;
+}
+
+// Only on a user that the test made.
+export async function acceptCurrentTerms(userId: string): Promise<void> {
+  await query(`update users set accepted_terms_id = (${CURRENT_TERMS_SQL}) where id = ?`, [userId]);
 }
 
 export async function currentTermsId(): Promise<number | null> {

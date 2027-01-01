@@ -21,7 +21,7 @@ import {
 } from "./rules";
 import { binScreenshots, unbinScreenshots } from "./screenshots";
 import { apiLimits } from "./apigate";
-import { uploadLimit } from "./limits";
+import { appUploadLimit, uploadLimit } from "./limits";
 import { countHit } from "./redis";
 import { binRelease, readRelease, releasePath, removeFile, unbinRelease, writeRelease } from "./storage";
 import { checkUploadRate } from "./uploadlimit";
@@ -139,6 +139,22 @@ export async function uploadNames(appId: AppId): Promise<UploadNames> {
     reserved: await reservedNameTable(),
     overrides: { dot: dot.map((row) => row.name), core: core.map((row) => row.name) },
   };
+}
+
+// An admin's upload to any user's app. The zip limit is the owner's.
+export async function checkAppUpload(
+  appId: AppId,
+  text: { version: string; releaseDate: string; changelog: string },
+  file: UploadFile | null,
+): Promise<UploadCheck> {
+  return checkUpload(
+    text.version,
+    text.releaseDate,
+    text.changelog,
+    file,
+    await uploadNames(appId),
+    await appUploadLimit(appId),
+  );
 }
 
 export async function uploadRate(userId: string): Promise<Problem | null> {

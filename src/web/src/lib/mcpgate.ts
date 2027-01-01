@@ -14,8 +14,11 @@ export type McpCall = {
 export type McpGrant = {
   id: string;
   clientIdHash: string;
+  // The grant is for /mcp/admin.
+  isAdmin: boolean;
   userId: string;
   username: string | null;
+  userIsAdmin: boolean;
   userDisabled: boolean;
   deletedAt: Date | null;
   accessExpiresAt: Date;
@@ -75,9 +78,12 @@ function messageCount(body: { value: unknown } | null): number {
   return body !== null && Array.isArray(body.value) ? Math.max(1, body.value.length) : 1;
 }
 
-function grantUsable(grant: McpGrant | null, now: Date): grant is McpGrant & { username: string } {
+// A grant works at one endpoint only: an admin grant at /mcp/admin, any other at /mcp.
+function grantUsable(grant: McpGrant | null, now: Date, forAdmin: boolean): grant is McpGrant & { username: string } {
   return (
     grant !== null &&
+    grant.isAdmin === forAdmin &&
+    (!forAdmin || grant.userIsAdmin) &&
     grant.deletedAt === null &&
     grant.accessExpiresAt > now &&
     !grant.userDisabled &&
@@ -85,8 +91,8 @@ function grantUsable(grant: McpGrant | null, now: Date): grant is McpGrant & { u
   );
 }
 
-// Only local programs use /mcp, and they send no Origin; a browser always does (MCP transports, Origin check).
-export async function checkMcpCall(call: McpCall, deps: McpDeps): Promise<McpGateResult> {
+// Only local programs use /mcp and /mcp/admin, and they send no Origin; a browser always does (MCP transports, Origin check).
+export async function checkMcpCall(call: McpCall, deps: McpDeps, forAdmin: boolean): Promise<McpGateResult> {
   if (call.header("origin") !== null) {
     return refuse(403, { code: "mcp.origin" });
   }
@@ -110,7 +116,7 @@ export async function checkMcpCall(call: McpCall, deps: McpDeps): Promise<McpGat
   }
   const grant = token.startsWith(ACCESS_TOKEN_PREFIX) ? await deps.findGrant(tokenHash(token)) : null;
   const now = new Date(deps.nowMs());
-  if (!grantUsable(grant, now)) {
+  if (!grantUsable(grant, now, forAdmin)) {
     return refuse(401, { code: "mcp.badToken" });
   }
   const grantLimit = grant.requestsPerMinute ?? deps.limits.keyPerMinute;

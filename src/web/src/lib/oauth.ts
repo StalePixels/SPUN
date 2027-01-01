@@ -10,10 +10,11 @@ import {
 export const ACCESS_TOKEN_PREFIX = "nbnspun-at-";
 export const REFRESH_TOKEN_PREFIX = "nbnspun-rt-";
 
-export type OAuthUrls = {
+export type ResourceUrls = { resource: string; resourceMetadata: string };
+
+export type OAuthUrls = ResourceUrls & {
   issuer: string;
-  resource: string;
-  resourceMetadata: string;
+  admin: ResourceUrls;
   authorization: string;
   token: string;
   registration: string;
@@ -25,18 +26,26 @@ export function oauthUrls(authUrl: string): OAuthUrls {
     issuer,
     resource: `${issuer}/mcp`,
     resourceMetadata: `${issuer}/.well-known/oauth-protected-resource/mcp`,
+    admin: {
+      resource: `${issuer}/mcp/admin`,
+      resourceMetadata: `${issuer}/.well-known/oauth-protected-resource/mcp/admin`,
+    },
     authorization: `${issuer}/oauth/authorize`,
     token: `${issuer}/oauth/token`,
     registration: `${issuer}/oauth/register`,
   };
 }
 
-export function protectedResourceMetadata(urls: OAuthUrls) {
+export function resourceUrls(urls: OAuthUrls, isAdmin: boolean): ResourceUrls {
+  return isAdmin ? urls.admin : urls;
+}
+
+export function protectedResourceMetadata(urls: OAuthUrls, isAdmin = false) {
   return {
-    resource: urls.resource,
+    resource: resourceUrls(urls, isAdmin).resource,
     authorization_servers: [urls.issuer],
     bearer_methods_supported: ["header"],
-    resource_name: "SPUN",
+    resource_name: isAdmin ? "SPUN admin" : "SPUN",
   };
 }
 
@@ -354,8 +363,11 @@ export type CodeGrant = {
   clientName: string;
   redirectUri: string;
   codeChallenge: string;
+  // Not in a code stored before admin grants: such a code is for /mcp.
+  isAdmin?: boolean;
 };
 
+// resource is the one of the code's own type. With no code there is no type, so that comes first.
 export function checkCodeExchange(
   code: CodeGrant | null,
   params: Record<string, string>,
@@ -364,11 +376,13 @@ export function checkCodeExchange(
   if (params.code_verifier === undefined) {
     return { code: "oauth.pkce" };
   }
+  if (!code) {
+    return { code: "oauth.badGrant" };
+  }
   if (params.resource !== undefined && !resourceMatches(params.resource, resource)) {
     return { code: "oauth.resource" };
   }
   if (
-    !code ||
     params.client_id !== code.clientId ||
     (params.redirect_uri !== undefined && params.redirect_uri !== code.redirectUri) ||
     !pkceMatches(params.code_verifier, code.codeChallenge)
@@ -386,11 +400,13 @@ export function checkRefresh(
   resource: string,
   now: Date,
 ): Problem | null {
+  if (!grant) {
+    return { code: "oauth.badGrant" };
+  }
   if (params.resource !== undefined && !resourceMatches(params.resource, resource)) {
     return { code: "oauth.resource" };
   }
   if (
-    !grant ||
     params.client_id === undefined ||
     tokenHash(params.client_id) !== grant.clientIdHash ||
     grant.deletedAt !== null ||

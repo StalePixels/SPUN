@@ -303,7 +303,7 @@ export const apiKeys = mysqlTable("api_keys", {
 });
 
 // One row for each time a user allowed an MCP client. The client_id and the
-// tokens are SHA-256 hashes; a refresh replaces both tokens.
+// tokens are SHA-256 hashes; a refresh replaces both tokens. isAdmin: for /mcp/admin only.
 export const oauthGrants = mysqlTable(
   "oauth_grants",
   {
@@ -313,6 +313,7 @@ export const oauthGrants = mysqlTable(
       .references(() => users.id),
     clientIdHash: char("client_id_hash", { length: 64 }).notNull(),
     clientName: varchar("client_name", { length: 64 }).notNull(),
+    isAdmin: boolean("is_admin").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     lastUsedAt: timestamp("last_used_at"),
     deletedAt: timestamp("deleted_at"),

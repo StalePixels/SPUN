@@ -1,125 +1,40 @@
 import "server-only";
-import { createMcpHandler, McpServer, type AuthInfo, type CallToolResult, type McpHttpHandler } from "@modelcontextprotocol/server";
-import { eq } from "drizzle-orm";
+import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import type { NextRequest } from "next/server";
 import * as z from "zod";
-import { oauthGrants, users } from "@/db/schema";
 import {
   apiAppFields,
   apiChangelog, apiReleaseDate,
   apiDependsIds,
-  apiError,
   apiForm,
   apiReleaseParams,
   apiReleaseUpload,
   apiRepublishFields,
   apiScreenshotParams,
   apiScreenshotUpload,
-  clientIp,
 } from "./api";
-import { apiLimits, type ApiUser } from "./apigate";
+import type { ApiUser } from "./apigate";
 import { addApp, deleteOwnApp, editApp, ownAppView, ownedApp, parseAppId, withCategoryInstallDir, type AppId } from "./apps";
 import { liveCategories } from "./categories";
 import { apiAppFilter, NO_CATEGORY } from "./appfilter";
 import { ownAppRows, savedAppRows } from "./catalogue";
 import { parseStatsRange } from "./clientstats";
-import { db } from "./db";
 import { searchOwnDepends, setOwnDepends } from "./depends";
 import { downloadsAnswer, ownDownloads } from "./downloads";
-import { addressDeps } from "./iprules";
-import { bearerToken, checkMcpCall, wwwAuthenticate, type McpDeps, type McpGrant } from "./mcpgate";
+import { ADDS, ADDS_ONCE, mcpEndpoint, READ_ONLY, REPLACES, safe, toolDone, toolProblem, toolValue, type McpContext } from "./mcphttp";
 import {
   MCP_DESCRIPTIONS,
   MCP_FIELDS,
   MCP_INSTRUCTIONS,
   MCP_SERVER_INFO,
   MCP_TOOLS,
-  MCP_UPLOAD_FIELDS,
-  uploadCurl,
 } from "./mcptext";
-import { problemMessage } from "./messages";
-import { urls } from "./oauthserver";
-import type { Problem } from "./problems";
-import { claimOnce, countHit, readValue, storeValue, takeValue } from "./redis";
+import { uploadEndpoint, uploadUrl } from "./mcpupload";
 import { checkReleaseText } from "./rules";
 import { deleteOwnRelease, editChangelog, editReleaseDate, ownReleaseView, republishOwnRelease } from "./releases";
 import { saveApp, unsaveApp } from "./saved";
 import { clearOwnScreenshot } from "./screenshots";
-import { currentTermsId } from "./terms";
-import {
-  makeTicket,
-  takeTicket,
-  type ReleaseText,
-  type TicketDeps,
-  type TicketGrant,
-  type TicketUser,
-  type UploadTicket,
-} from "./uploadticket";
-
-async function findGrant(accessHash: string): Promise<McpGrant | null> {
-  const [row] = await db()
-    .select({
-      id: oauthGrants.id,
-      clientIdHash: oauthGrants.clientIdHash,
-      userId: oauthGrants.userId,
-      username: users.username,
-      disabledAt: users.disabledAt,
-      deletedAt: oauthGrants.deletedAt,
-      accessExpiresAt: oauthGrants.accessExpiresAt,
-      acceptedTermsId: users.acceptedTermsId,
-      requestsPerMinute: users.requestsPerMinute,
-    })
-    .from(oauthGrants)
-    .innerJoin(users, eq(users.id, oauthGrants.userId))
-    .where(eq(oauthGrants.accessHash, accessHash));
-  return row ? { ...row, userDisabled: row.disabledAt !== null } : null;
-}
-
-async function touchGrant(grantId: string, now: Date): Promise<void> {
-  await db().update(oauthGrants).set({ lastUsedAt: now }).where(eq(oauthGrants.id, grantId));
-}
-
-function deps(): McpDeps {
-  return {
-    nowMs: () => Date.now(),
-    limits: apiLimits(),
-    findGrant,
-    currentTermsId,
-    claimOnce,
-    count: countHit,
-    ...addressDeps,
-    touchGrant,
-  };
-}
-
-function toolValue(value: unknown): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(value) }] };
-}
-
-function toolProblem(error: Problem): CallToolResult {
-  return { isError: true, content: [{ type: "text", text: JSON.stringify({ error, message: problemMessage(error) }) }] };
-}
-
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
-const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
-const ADDS_ONCE = { ...ADDS, idempotentHint: true };
-const REPLACES = { ...ADDS, destructiveHint: true, idempotentHint: true };
-
-function toolDone(result: { error?: Problem }): CallToolResult {
-  return result.error ? toolProblem(result.error) : toolValue({});
-}
-
-// The SDK would send an exception's message, which can hold SQL, to the client.
-function safe<A extends unknown[]>(handler: (...args: A) => Promise<CallToolResult>): (...args: A) => Promise<CallToolResult> {
-  return async (...args) => {
-    try {
-      return await handler(...args);
-    } catch (error) {
-      console.error("MCP tool failed:", error);
-      return toolProblem({ code: "mcp.internal" });
-    }
-  };
-}
+import type { ReleaseText } from "./uploadticket";
 
 const appIdInput = z.string().describe(MCP_FIELDS.appId);
 const serialInput = z.union([z.number().int(), z.string()]).describe(MCP_FIELDS.serial);
@@ -133,8 +48,6 @@ const appFieldsInput = {
   visibility: z.string().optional().describe(MCP_FIELDS.visibility),
   tags: z.string().optional().describe(MCP_FIELDS.tags),
 };
-
-type McpContext = { user: ApiUser; grantId: string };
 
 function mcpServer({ user, grantId }: McpContext): McpServer {
   const server = new McpServer(MCP_SERVER_INFO, {
@@ -366,61 +279,6 @@ function registerWriteTools(server: McpServer, user: ApiUser): void {
   );
 }
 
-async function findTicketUser(userId: string): Promise<TicketUser | null> {
-  const [row] = await db()
-    .select({
-      username: users.username,
-      disabledAt: users.disabledAt,
-      acceptedTermsId: users.acceptedTermsId,
-      uploadLimitMb: users.uploadLimitMb,
-    })
-    .from(users)
-    .where(eq(users.id, userId));
-  return row
-    ? {
-        username: row.username,
-        disabled: row.disabledAt !== null,
-        acceptedTermsId: row.acceptedTermsId,
-        uploadLimitMb: row.uploadLimitMb,
-      }
-    : null;
-}
-
-async function findTicketGrant(grantId: string): Promise<TicketGrant | null> {
-  const [row] = await db()
-    .select({ deletedAt: oauthGrants.deletedAt, refreshExpiresAt: oauthGrants.refreshExpiresAt })
-    .from(oauthGrants)
-    .where(eq(oauthGrants.id, grantId));
-  return row ?? null;
-}
-
-function ticketDeps(): TicketDeps {
-  return {
-    nowMs: () => Date.now(),
-    limits: apiLimits(),
-    count: countHit,
-    ...addressDeps,
-    storeValue,
-    readValue,
-    takeValue,
-    findUser: findTicketUser,
-    findGrant: findTicketGrant,
-    currentTermsId,
-  };
-}
-
-async function uploadUrl(ticket: UploadTicket): Promise<CallToolResult> {
-  const { token, expiresAt } = await makeTicket(ticket, ticketDeps());
-  const url = `${urls().issuer}/upload/${token}`;
-  return toolValue({
-    url,
-    expiresAt: expiresAt.toISOString(),
-    method: "POST",
-    fields: MCP_UPLOAD_FIELDS[ticket.kind],
-    curl: uploadCurl(ticket.kind, url),
-  });
-}
-
 function registerUploadTools(server: McpServer, user: ApiUser, grantId: string): void {
   server.registerTool(
     MCP_TOOLS.uploadRelease,
@@ -442,7 +300,7 @@ function registerUploadTools(server: McpServer, user: ApiUser, grantId: string):
       const error = checkReleaseText(version, releaseDate, changelog);
       return error
         ? toolProblem(error)
-        : uploadUrl({ userId: user.id, grantId, appId, kind: "release", slot: null, version, releaseDate, changelog });
+        : uploadUrl({ forAdmin: false, userId: user.id, grantId, appId, kind: "release", slot: null, version, releaseDate, changelog });
     }),
   );
   server.registerTool(
@@ -458,7 +316,7 @@ function registerUploadTools(server: McpServer, user: ApiUser, grantId: string):
         return toolProblem(target.error);
       }
       return (await ownedApp(user.id, target.appId))
-        ? uploadUrl({ userId: user.id, grantId, appId: target.appId, kind: "screenshot", slot: target.slot })
+        ? uploadUrl({ forAdmin: false, userId: user.id, grantId, appId: target.appId, kind: "screenshot", slot: target.slot })
         : toolProblem({ code: "app.notFound" });
     }),
   );
@@ -478,85 +336,10 @@ async function ticketForm(text: ReleaseText, request: NextRequest): Promise<Form
   return form;
 }
 
-export async function uploadPost(request: NextRequest, context: { params: Promise<{ token: string }> }): Promise<Response> {
-  const { token } = await context.params;
-  const gate = await takeTicket({ ip: clientIp(request), header: (name) => request.headers.get(name) }, token, ticketDeps());
-  if (!gate.ok) {
-    return apiError(gate.status, gate.error, gate.retryAfter);
-  }
-  const { ticket, user } = gate;
-  const appId = parseAppId(ticket.appId);
-  if (!appId) {
-    return apiError(404, { code: "upload.badTicket" });
-  }
-  return ticket.kind === "release"
+export const uploadPost = uploadEndpoint(false, (user, appId, ticket, request) =>
+  ticket.kind === "release"
     ? apiReleaseUpload(user.id, appId, request, () => ticketForm(ticket, request))
-    : apiScreenshotUpload(user, appId, ticket.slot, request);
-}
+    : apiScreenshotUpload(user, appId, ticket.slot, request),
+);
 
-// The gate has checked the token; the handler only passes authInfo through to the factory.
-function contextOf(authInfo: AuthInfo | undefined): McpContext {
-  const user = authInfo?.extra?.user as ApiUser | undefined;
-  const grantId = authInfo?.extra?.grantId;
-  if (!user || typeof grantId !== "string") {
-    throw new Error("An MCP request reached the handler without a user.");
-  }
-  return { user, grantId };
-}
-
-let handler: McpHttpHandler | undefined;
-
-function mcpHandler(): McpHttpHandler {
-  handler ??= createMcpHandler(({ authInfo }) => mcpServer(contextOf(authInfo)), {
-    legacy: "stateless",
-    responseMode: "json",
-    maxRequestBodySize: apiLimits().jsonBody,
-    onerror: (error) => console.error("MCP request failed:", error),
-  });
-  return handler;
-}
-
-// Next compresses event streams and nginx buffers them; either would hold back each event.
-function unbuffered(response: Response): Response {
-  if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
-    return response;
-  }
-  const headers = new Headers(response.headers);
-  headers.set("Cache-Control", "no-cache, no-transform");
-  headers.set("X-Accel-Buffering", "no");
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-}
-
-export async function mcpPost(request: NextRequest): Promise<Response> {
-  const gate = await checkMcpCall(
-    { ip: clientIp(request), header: (name) => request.headers.get(name), text: () => request.text() },
-    deps(),
-  );
-  if (!gate.ok) {
-    const response = apiError(gate.status, gate.error, gate.retryAfter);
-    if (gate.status === 401) {
-      response.headers.set("WWW-Authenticate", wwwAuthenticate(urls().resourceMetadata, gate.error));
-    }
-    return response;
-  }
-  const authInfo: AuthInfo = {
-    token: bearerToken(request.headers.get("authorization")) ?? "",
-    clientId: gate.grant.clientIdHash,
-    scopes: [],
-    expiresAt: Math.floor(gate.grant.accessExpiresAt.getTime() / 1000),
-    resource: new URL(urls().resource),
-    resourceMetadataUrl: urls().resourceMetadata,
-    extra: { user: gate.user, grantId: gate.grant.id },
-  };
-  if (gate.body === null) {
-    return Response.json(
-      { jsonrpc: "2.0", error: { code: -32700, message: "Parse error: the request body is not valid JSON" }, id: null },
-      { status: 400 },
-    );
-  }
-  return unbuffered(await mcpHandler().fetch(request, { authInfo, parsedBody: gate.body.value }));
-}
-
-export function mcpMethodNotAllowed(): Response {
-  return new Response(null, { status: 405, headers: { Allow: "POST" } });
-}
+export const mcpPost = mcpEndpoint(false, mcpServer);
