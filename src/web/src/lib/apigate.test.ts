@@ -384,13 +384,20 @@ describe("checkApiCall: the allow list", () => {
     expect(clock.refusals).toEqual(["api 192.0.2.9", "api 192.0.2.9"]);
   });
 
-  it("has no limit for an allowed address, and keeps the limit of the key", async () => {
-    clock.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "3" });
+  it("has no limit at an allowed address, for the address or any key there, and the normal ones outside", async () => {
+    clock.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "2" });
     clock.allowed.add("192.0.2.9");
-    for (let i = 0; i < 3; i++) {
-      expect((await checkApiCall(signedCall(clock, { ip: "192.0.2.9" }), JSON_CALL, clock.deps)).ok).toBe(true);
+    for (const own of [null, 1, 0]) {
+      clock.user.requestsPerMinute = own;
+      for (let i = 0; i < 5; i++) {
+        expect((await checkApiCall(signedCall(clock, { ip: "192.0.2.9" }), JSON_CALL, clock.deps)).ok).toBe(true);
+      }
     }
-    expect(await checkApiCall(signedCall(clock, { ip: "192.0.2.9" }), JSON_CALL, clock.deps)).toMatchObject({ status: 429 });
+    clock.user.requestsPerMinute = null;
+    for (let i = 0; i < 2; i++) {
+      expect((await checkApiCall(signedCall(clock, { ip: `198.51.100.${i}` }), JSON_CALL, clock.deps)).ok).toBe(true);
+    }
+    expect(await checkApiCall(signedCall(clock, { ip: "198.51.100.9" }), JSON_CALL, clock.deps)).toMatchObject({ status: 429 });
     expect(clock.refusals).toEqual([]);
   });
 });

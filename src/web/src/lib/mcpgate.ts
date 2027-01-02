@@ -1,4 +1,4 @@
-import { addressCheck, rateCheck, type AddressDeps, type ApiLimits, type ApiRefusal, type ApiUser } from "./apigate";
+import { addressCheck, rateCheck, userLimit, type AddressDeps, type ApiLimits, type ApiRefusal, type ApiUser } from "./apigate";
 import { ACCESS_TOKEN_PREFIX, tokenHash } from "./oauth";
 import type { Problem } from "./problems";
 import { mustAcceptTerms } from "./rules";
@@ -119,7 +119,7 @@ export async function checkMcpCall(call: McpCall, deps: McpDeps, forAdmin: boole
   if (!grantUsable(grant, now, forAdmin)) {
     return refuse(401, { code: "mcp.badToken" });
   }
-  const grantLimit = grant.requestsPerMinute ?? deps.limits.keyPerMinute;
+  const grantLimit = await userLimit(deps, call.ip, grant.requestsPerMinute, deps.limits.keyPerMinute);
   const grantWait = await rateCheck(deps, `grant:${grant.id}`, grantLimit, 60, hits);
   if (grantWait !== null) {
     return refuse(429, { code: "api.tooManyRequests" }, grantWait);

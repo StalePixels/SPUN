@@ -8,6 +8,8 @@
   `/mcp/admin`, with tools for users, apps, releases and the rest of
   `/admin`. Only the web pages can make a user an admin.
 - `/me/keys` marks the MCP clients that have admin access.
+- An allowed IP address has no request or upload limits for anyone who works
+  from there. Before, the limits of each API key, MCP client and user stayed.
 
 ## 1.0.1 - 20261231
 

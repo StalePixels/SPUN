@@ -93,7 +93,7 @@ export const ADMIN_MCP_DESCRIPTIONS: Record<AdminMcpTool, string> = {
     'Returns { "ownAddress", "ownAction", "rules": [{ "id", "network", "action", "note", "addedBy", "createdAt" }] }. ownAddress is the address that SPUN sees for this client, or null when it is unknown, and ownAction is the rule that applies to it: allow, deny or null. The most specific rule that has an address in its network wins.',
   ),
   addIpRule: text(
-    "Adds a permanent rule that allows or denies an address or a network. deny closes every connection to SPUNServer from there and makes the site answer 403 to every request. allow switches off the limits for each address. A rule works within a minute. admin_remove_ip_rule removes it.",
+    "Adds a permanent rule that allows or denies an address or a network. deny closes every connection to SPUNServer from there and makes the site answer 403 to every request. allow switches off the limits for the address and the request and upload limits of every user there, also a user's own limit of 0. A rule works within a minute. admin_remove_ip_rule removes it.",
     "Input: network, action and note.",
     DONE,
     "Errors: addressRule.invalid, addressRule.taken (the network has a rule), addressRule.noteLength, and addressRule.own (it would deny the address that this client uses now).",

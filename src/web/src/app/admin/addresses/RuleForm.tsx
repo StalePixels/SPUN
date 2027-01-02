@@ -30,7 +30,7 @@ export function RuleForm() {
       <Field
         controlId="rule-action"
         label="Rule"
-        help="Allow: the limits per address do not apply. Deny: the CMS answers 403, and SPUNServer closes the connection."
+        help="Allow: no rate limits for the address or its users. Deny: the CMS answers 403, and SPUNServer closes the connection."
       >
         <Form.Select data-testid="rule-action" name="action" defaultValue="allow">
           <option value="allow">Allow</option>

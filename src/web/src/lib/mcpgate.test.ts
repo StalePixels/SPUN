@@ -284,14 +284,20 @@ describe("checkMcpCall: rate limits", () => {
     expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
   });
 
-  it("has no address limit for an allowed address, keeps the grant's, and tells only refusals of an address", async () => {
+  it("has no limit at an allowed address, for the address or any grant there, and the normal ones outside", async () => {
     const fake = fakeDeps();
     fake.allowed.add("192.0.2.1");
-    fake.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "3" });
-    for (let n = 0; n < 3; n += 1) {
-      expect((await checkMcpCall(call(), fake.deps, false)).ok).toBe(true);
+    fake.deps.limits = apiLimits({ API_IP_PER_MINUTE: "1", API_KEY_PER_MINUTE: "2" });
+    fake.grants.set(tokenHash(OTHER_TOKEN), grantFor("grant-2", { requestsPerMinute: 0 }));
+    for (const token of [TOKEN, OTHER_TOKEN]) {
+      for (let n = 0; n < 5; n += 1) {
+        expect((await checkMcpCall(call({ authorization: `Bearer ${token}` }), fake.deps, false)).ok).toBe(true);
+      }
     }
-    expect(await checkMcpCall(call(), fake.deps, false)).toMatchObject({ status: 429 });
+    for (let n = 0; n < 2; n += 1) {
+      expect((await checkMcpCall(call({}, `198.51.100.${n}`), fake.deps, false)).ok).toBe(true);
+    }
+    expect(await checkMcpCall(call({}, "198.51.100.9"), fake.deps, false)).toMatchObject({ status: 429 });
     expect(fake.refusals).toEqual([]);
     await checkMcpCall(call({}, "192.0.2.2", batch(2)), fake.deps, false);
     expect(fake.refusals).toEqual(["mcp 192.0.2.2"]);

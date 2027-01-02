@@ -117,7 +117,7 @@ export const ADMIN_MCP_FIELDS = {
   defaultAppLimit: "How many apps a user with no limit of their own can have, a whole number. 0: none. null: no limit.",
   network: "One IP address or one network, IPv4 or IPv6, such as 203.0.113.7, 203.0.113.0/24 or 2001:db8::/32.",
   address: "One IP address, IPv4 or IPv6.",
-  ruleAction: "allow: no limit for each address applies. deny: SPUN refuses every connection and request.",
+  ruleAction: "allow: no rate limit applies there, for the address or its users. deny: SPUN refuses every connection and request.",
   note: `A note for the admins, up to ${RULE_NOTE_MAX} characters. Left out, there is none.`,
   ruleId: "The rule's id, from admin_list_ip_rules.",
   refusalLimit: "The limit that refused the address, from admin_list_ip_refusals.",

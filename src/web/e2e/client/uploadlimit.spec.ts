@@ -3,7 +3,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { makeApiKey, signedFetch, type ApiKey } from "../support/api";
-import { releaseRow, screenshotRows, setUserUploadLimit, userByUsername } from "../support/db";
+import { insertIpRule, releaseRow, removeIpRows, screenshotRows, setUserUploadLimit, userByUsername } from "../support/db";
 import { readyNxi } from "../support/images";
 import { clickHydrated, expect, test, uploadRelease, waitForHydration } from "../support/pages";
 import { clearUploadCount, setUploadCount, uploadsPerHour } from "../support/redis";
@@ -70,6 +70,43 @@ test("one upload limit for each user: the web forms and every key count together
     await clearUploadCount(user.id);
     files.remove();
   }
+});
+
+test.describe("at an allowed address", () => {
+  // Each run has its own address: the CMS can still hold the rule of the run before.
+  const address = (run: number) => `203.0.113.${30 + run}`;
+  test.use({
+    extraHTTPHeaders: async ({}, provide, { repeatEachIndex }) => provide({ "X-Forwarded-For": address(repeatEachIndex) }),
+  });
+
+  test("the IP rule goes before the user's upload limit, for the web form and the API", async ({ page, apps }, { repeatEachIndex }) => {
+    test.setTimeout(60_000);
+    const files = tempFiles();
+    const user = await userByUsername(client.username);
+    const key = await makeApiKey(page);
+    const id = await apps.create("Upload allowed");
+    try {
+      await setUploadCount(user.id, uploadsPerHour);
+      expect((await apiRelease(page, key, id, "1.0")).status).toBe(429);
+      await insertIpRule(address(repeatEachIndex), "allow", user.id);
+      // The CMS reads the rules every 15 seconds, for the API and for the web forms on their own.
+      await expect
+        .poll(async () => (await apiRelease(page, key, id, "1.0")).status, { timeout: 25_000, intervals: [500] })
+        .toBe(201);
+      expect((await apiScreenshot(page, key, id, 1)).status).toBe(200);
+      const zip = files.write("two.zip", makeZip(sampleEntries()));
+      await expect(async () => {
+        await page.goto(`/publish/apps/${id}`);
+        await uploadRelease(page, { version: "2.0", file: zip });
+        await expect(page.getByTestId("form-error").first().or(page.getByTestId("release-version"))).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/publish/apps/${id}/releases/2$`), { timeout: 2000 });
+      }).toPass({ timeout: 25_000 });
+    } finally {
+      await removeIpRows();
+      await clearUploadCount(user.id);
+      files.remove();
+    }
+  });
 });
 
 // Next cuts a body off at 10 MB before src/proxy.ts, unless next.config.ts sets proxyClientMaxBodySize.

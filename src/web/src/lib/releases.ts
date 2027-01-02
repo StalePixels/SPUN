@@ -1,11 +1,14 @@
 import "server-only";
 import { and, asc, desc, eq, gt, isNull, lt, max } from "drizzle-orm";
+import { headers } from "next/headers";
 import { appDepends, apps, coreOverrides, dotOverrides, releases, reservedNames, users } from "@/db/schema";
 import { ownedApp, type AppBinStore, type AppId } from "./apps";
+import { clientIpFrom } from "./clientip";
 import { db } from "./db";
 import { checkCoreMoves, coreMoves, type CoreMove } from "./cores";
 import { checkDotMoves, dotMoves, type DotMove } from "./dotcommands";
 import { installDirEmpty } from "./installdir";
+import { addressDeps } from "./iprules";
 import type { Problem } from "./problems";
 import type { NameLists } from "./reservednames";
 import { utcNow } from "./released";
@@ -20,7 +23,7 @@ import {
   SERIAL_MAX,
 } from "./rules";
 import { binScreenshots, unbinScreenshots } from "./screenshots";
-import { apiLimits } from "./apigate";
+import { apiLimits, userLimit } from "./apigate";
 import { appUploadLimit, uploadLimit } from "./limits";
 import { countHit } from "./redis";
 import { binRelease, readRelease, releasePath, removeFile, unbinRelease, writeRelease } from "./storage";
@@ -159,8 +162,11 @@ export async function checkAppUpload(
 
 export async function uploadRate(userId: string): Promise<Problem | null> {
   const [row] = await db().select({ perHour: users.uploadsPerHour }).from(users).where(eq(users.id, userId));
-  const limit = row?.perHour ?? apiLimits().uploadsPerHour;
-  return checkUploadRate({ nowMs: () => Date.now(), count: countHit }, userId, limit);
+  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
+  const limit = await userLimit(addressDeps, ip, row?.perHour ?? null, apiLimits().uploadsPerHour);
+  return limit === null
+    ? null
+    : checkUploadRate({ nowMs: () => Date.now(), count: countHit }, userId, limit);
 }
 
 export async function formFile(value: FormDataEntryValue | null): Promise<UploadFile | null> {

@@ -121,13 +121,17 @@ export function rateKey(name: string, nowMs: number, windowSeconds: number): str
   return `rate:${name}:${Math.floor(nowMs / 1000 / windowSeconds)}`;
 }
 
+// limit null: none.
 export async function rateCheck(
   deps: RateDeps,
   name: string,
-  limit: number,
+  limit: number | null,
   windowSeconds: number,
   hits = 1,
 ): Promise<number | null> {
+  if (limit === null) {
+    return null;
+  }
   const nowMs = deps.nowMs();
   const now = nowMs / 1000;
   const window = Math.floor(now / windowSeconds);
@@ -152,6 +156,16 @@ export async function addressCheck(
     deps.refused(ip, kind);
   }
   return wait;
+}
+
+// The IP rule goes before the user's own number, 0 included.
+export async function userLimit(
+  deps: Pick<AddressDeps, "isAllowed">,
+  ip: string,
+  own: number | null,
+  fallback: number,
+): Promise<number | null> {
+  return (await deps.isAllowed(ip)) ? null : (own ?? fallback);
 }
 
 // A chunked body has no Content-Length, on any method, so its size cannot be checked before it is read.
@@ -223,7 +237,7 @@ export async function checkApiCall(call: ApiCall, options: ApiOptions, deps: Api
     return userSize;
   }
   const keyId = call.header("x-spun-key") ?? "";
-  const keyLimit = signed.user.requestsPerMinute ?? deps.limits.keyPerMinute;
+  const keyLimit = await userLimit(deps, call.ip, signed.user.requestsPerMinute, deps.limits.keyPerMinute);
   const keyWait = await rateCheck(deps, `key:${keyId}`, keyLimit, 60);
   if (keyWait !== null) {
     return refuse(429, { code: "api.tooManyRequests" }, keyWait);
